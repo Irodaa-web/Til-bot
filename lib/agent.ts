@@ -124,6 +124,8 @@ export function agentName(): "gemini" | "claude" | null {
   return null;
 }
 export const hasAgent = () => agentName() !== null;
+/** Oxirgi javob bergan model (tekshiruv uchun). */
+export let lastModel = "";
 
 function buildPrompt(level: Level, target: Lang, userTopic?: string): string {
   const brief = userTopic
@@ -191,6 +193,7 @@ async function callGemini(system: string, prompt: string, stop?: AbortSignal): P
         const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("");
         if (text && toStory(text)) {
           if (i > 0) console.log(`agent(gemini): ${model} javob berdi (${i + 1}-urinish)`);
+          lastModel = model;
           return text;
         }
         console.warn(`agent(gemini): ${model} yaroqsiz javob berdi`);
