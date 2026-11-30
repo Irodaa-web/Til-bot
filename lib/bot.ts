@@ -36,7 +36,7 @@ function stepKeyboard(level: Level): Keyboard {
   ];
 }
 
-function storyKeyboard(story: Story, stage: number, step: number): Keyboard {
+function storyKeyboard(story: Story, stage: number, step: number, showDict = false): Keyboard {
   const stages = stageCount(rankedCount(story.segments), step);
   const rows: Keyboard = [];
   if (stage < stages) {
@@ -47,6 +47,12 @@ function storyKeyboard(story: Story, stage: number, step: number): Keyboard {
   } else {
     rows.push([{ text: "🔄 Yangi hikoya", callback_data: `w:${story.level}:${story.id}:${step}` }]);
   }
+  rows.push([
+    {
+      text: showDict ? "🙈 Lug'atni yopish" : "📖 Lug'at",
+      callback_data: `d:${story.id}:${stage}:${story.level}:${step}:${showDict ? 0 : 1}`,
+    },
+  ]);
   rows.push([
     { text: `🎚 Daraja: ${story.level}`, callback_data: "c" },
     { text: `🔢 So'z: ${step} ta`, callback_data: `k:${story.level}` },
@@ -144,7 +150,7 @@ async function onCallback(cb: TgCallback) {
   const data = cb.data ?? "";
   if (!msg) return tg.answer(cb.id);
   const chatId = msg.chat.id;
-  const [kind, a, b, c, d] = data.split(":");
+  const [kind, a, b, c, d, e] = data.split(":");
 
   // daraja tanlandi -> so'z sonini so'raymiz
   if (kind === "l" && isLevel(a)) {
@@ -188,6 +194,23 @@ async function onCallback(cb: TgCallback) {
     const step = c ? parseStep(c) : steps.get(chatId) ?? DEFAULT_STEP;
     await tg.clearButtons(chatId, msg.message_id);
     await sendNewStory(chatId, level, step, { lastId: b });
+    return;
+  }
+
+  // lug'atni ochish / yopish (o'sha xabarning o'zida)
+  if (kind === "d") {
+    const level = isLevel(c) ? c : DEFAULT_LEVEL;
+    const step = parseStep(d);
+    const show = e === "1";
+    const found = await getStory(a ?? "");
+    if (!found) {
+      await tg.answer(cb.id, "Bu matn eskirib qolibdi — 🔄 Yangisi ni bosing 🙂");
+      return;
+    }
+    const story = { ...found, level };
+    const stage = Math.max(1, Number(b) || 1);
+    await tg.answer(cb.id);
+    await tg.edit(chatId, msg.message_id, renderStory(story, stage, step, show), storyKeyboard(story, stage, step, show));
     return;
   }
 

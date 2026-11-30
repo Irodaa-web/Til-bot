@@ -121,7 +121,7 @@ export function dictionary(segments: Segment[], stage: number, step: number): st
   return [...rows.filter((r) => r.fresh), ...rows.filter((r) => !r.fresh)].map((r) => (r.fresh ? `✨ ${r.line}` : `• ${r.line}`));
 }
 
-export function renderStory(story: Story, stage: number, step: number): string {
+export function renderStory(story: Story, stage: number, step: number, showDict = false): string {
   const total = rankedCount(story.segments);
   const stages = stageCount(total, step);
   const cut = cutoffFor(total, stage, step);
@@ -133,16 +133,16 @@ export function renderStory(story: Story, stage: number, step: number): string {
     `🇬🇧 ${cut}/${total} so'z inglizcha  ·  ${stage}/${stages} bosqich  ·  ${story.level}`,
   ];
 
-  const dict = dictionary(story.segments, stage, step);
-  if (dict.length) {
-    lines.push("", "📖 <b>Lug'at</b> <i>(avval o'zingiz topishga urining, keyin bosib oching)</i>");
-    lines.push(`<tg-spoiler>${dict.join("\n")}</tg-spoiler>`);
+  if (showDict) {
+    const dict = dictionary(story.segments, stage, step);
+    lines.push("", "📖 <b>Lug'at</b> — taxminlaringiz to'g'rimi? (✨ — yangi so'zlar)");
+    lines.push(dict.length ? dict.join("\n") : "<i>Hali inglizcha so'z yo'q.</i>");
   }
 
   if (stage >= stages) {
     lines.push("", "🏆 <b>Barakalla!</b> Butun hikoyani inglizcha o'qidingiz. Yangisini sinab ko'ring!");
   } else if (stage === 1) {
-    lines.push("", "💡 <i>Tarjima qilmang — shunchaki o'qing. Ma'nosini miyangiz o'zi topadi.</i>");
+    lines.push("", "💡 <i>Tarjima qilmang — shunchaki o'qing. O'qib bo'lgach, 📖 Lug'at tugmasi bilan o'zingizni tekshiring.</i>");
   }
   return lines.join("\n");
 }

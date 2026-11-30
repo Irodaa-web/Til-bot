@@ -119,7 +119,20 @@ while (data.startsWith("n:") && guard++ < 50) {
 }
 assert.match(data, /^w:A1:o\d+:3$/, "oxirida faqat 'Yangi hikoya' qoladi");
 assert.match(lastEdit().body.text, /Butun hikoyani inglizcha o'qidingiz/);
-assert.match(lastEdit().body.text, /tg-spoiler/);
+assert.doesNotMatch(lastEdit().body.text, /Lug'at/, "lug'at yopiq bo'lishi kerak");
+// lug'at tugmasi: ochish va yopish
+const kb = (): string[] => lastEdit().body.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data as string);
+const openDict = kb().find((x) => x.startsWith("d:") && x.endsWith(":1"))!;
+assert.ok(openDict, "Lug'at tugmasi yo'q");
+for (const k of kb()) assert.ok(Buffer.byteLength(k) <= 64, `callback juda uzun: ${k}`);
+await handleUpdate(cb(openDict));
+assert.match(lastEdit().body.text, /📖 <b>Lug'at<\/b>/);
+assert.doesNotMatch(lastEdit().body.text, /tg-spoiler/);
+console.log("\nlug'at ochilganda ->\n" + strip(lastEdit().body.text).split("📖")[1]?.split("\n").slice(0, 6).join("\n"));
+const closeDict = kb().find((x) => x.startsWith("d:") && x.endsWith(":0"))!;
+await handleUpdate(cb(closeDict));
+assert.doesNotMatch(lastEdit().body.text, /Lug'at<\/b>/);
+data = kb()[0];
 console.log("\nbot (oxirgi) ->\n" + strip(lastEdit().body.text).split("\n").slice(0, 3).join("\n"));
 
 await handleUpdate(cb(data));
