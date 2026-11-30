@@ -1,0 +1,23 @@
+{
+  "name": "til-bot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx local.ts",
+    "test": "tsx tests/smoke.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@vercel/blob": "^2.9.0",
+    "@vercel/functions": "^3.11.4",
+    "tsx": "^4.19.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}

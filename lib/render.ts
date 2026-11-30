@@ -1,0 +1,120 @@
+import type { Segment, Story } from "./types.js";
+
+export function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/** Bo'laklarni tartibga keltiradi: rank'larni 1..M qilib qayta raqamlaydi. */
+export function normalizeSegments(raw: Segment[]): Segment[] {
+  const segs = raw
+    .filter((s) => typeof s.text === "string" && s.text.length > 0)
+    .map((s) => ({
+      text: s.text,
+      en: (s.en ?? "").trim(),
+      rank: Number.isFinite(s.rank) ? Math.max(0, Math.floor(s.rank)) : 0,
+    }));
+  const ranked = segs
+    .map((s, i) => ({ s, i }))
+    .filter(({ s }) => s.en.length > 0 && s.rank > 0)
+    .sort((a, b) => a.s.rank - b.s.rank || a.i - b.i);
+  for (const s of segs) if (!s.en || s.rank <= 0) { s.en = ""; s.rank = 0; }
+  ranked.forEach(({ s }, k) => (s.rank = k + 1));
+  return segs;
+}
+
+export function rankedCount(segments: Segment[]): number {
+  return segments.filter((s) => s.rank > 0).length;
+}
+
+/** Nechta bosqich bo'ladi (har bosqichda `step` ta yangi so'z). */
+export function stageCount(total: number, step: number): number {
+  return Math.max(1, Math.ceil(total / Math.max(1, step)));
+}
+
+/** `stage` bosqichida rank <= cutoff bo'lgan so'zlar inglizcha. */
+export function cutoffFor(total: number, stage: number, step: number): number {
+  return Math.min(total, Math.max(0, stage) * step);
+}
+
+function capitalize(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function joinSmart(parts: string[]): string {
+  let out = "";
+  for (const p of parts) {
+    if (out && /[\p{L}\p{N}>]$/u.test(out) && /^[\p{L}\p{N}<]/u.test(p)) out += " ";
+    out += p;
+  }
+  return out.replace(/[ \t]{2,}/g, " ").trim();
+}
+
+/** Matnni Telegram HTML ko'rinishida chiqaradi. Yangi qo'shilgan so'zlar tagiga chiziladi. */
+export function renderText(segments: Segment[], stage: number, step: number): string {
+  const total = rankedCount(segments);
+  const cut = cutoffFor(total, stage, step);
+  const prevCut = cutoffFor(total, stage - 1, step);
+  let sentenceStart = true;
+  const parts = segments.map((s) => {
+    let out: string;
+    if (s.rank > 0 && s.rank <= cut) {
+      const word = escapeHtml(sentenceStart ? capitalize(s.en) : s.en);
+      out = s.rank > prevCut && stage > 1 ? `<b><u>${word}</u></b>` : `<b>${word}</b>`;
+      sentenceStart = false;
+    } else {
+      out = escapeHtml(s.text);
+      if (s.rank > 0) sentenceStart = false;
+      else if (/[.!?:«—]\s*$/.test(s.text)) sentenceStart = true;
+      else if (/\S/.test(s.text)) sentenceStart = false;
+    }
+    return out;
+  });
+  return joinSmart(parts);
+}
+
+const UZ_SUFFIX = /-(ga|ka|qa|da|ta|dan|tan|ni|ning)$/;
+
+/** Hozir ko'rinib turgan inglizcha so'zlar lug'ati (yangilari birinchi). */
+export function dictionary(segments: Segment[], stage: number, step: number): string[] {
+  const total = rankedCount(segments);
+  const cut = cutoffFor(total, stage, step);
+  const prevCut = cutoffFor(total, stage - 1, step);
+  const seen = new Set<string>();
+  const rows: { line: string; fresh: boolean }[] = [];
+  for (const s of segments) {
+    if (s.rank === 0 || s.rank > cut) continue;
+    const en = s.en.replace(UZ_SUFFIX, "");
+    const key = en.toLowerCase();
+    if (seen.has(key) || en.toLowerCase() === s.text.toLowerCase()) continue;
+    seen.add(key);
+    rows.push({ line: `${escapeHtml(en)} — ${escapeHtml(s.text.toLowerCase())}`, fresh: s.rank > prevCut });
+  }
+  return [...rows.filter((r) => r.fresh), ...rows.filter((r) => !r.fresh)].map((r) => (r.fresh ? `✨ ${r.line}` : `• ${r.line}`));
+}
+
+export function renderStory(story: Story, stage: number, step: number): string {
+  const total = rankedCount(story.segments);
+  const stages = stageCount(total, step);
+  const cut = cutoffFor(total, stage, step);
+  const lines = [
+    `<b>${escapeHtml(story.title)}</b>`,
+    "",
+    renderText(story.segments, stage, step),
+    "",
+    `🇬🇧 ${cut}/${total} so'z inglizcha  ·  ${stage}/${stages} bosqich  ·  ${story.level}`,
+  ];
+
+  const dict = dictionary(story.segments, stage, step);
+  if (dict.length) {
+    lines.push("", "📖 <b>Lug'at</b> <i>(avval o'zingiz topishga urining, keyin bosib oching)</i>");
+    lines.push(`<tg-spoiler>${dict.join("\n")}</tg-spoiler>`);
+  }
+
+  if (stage >= stages) {
+    if (story.full) lines.push("", "✅ <b>To'g'ri inglizcha tarjimasi:</b>", `<i>${escapeHtml(story.full)}</i>`);
+    lines.push("", "🏆 <b>Barakalla!</b> Hamma so'zlar inglizcha bo'ldi. Yangisini sinab ko'ring!");
+  } else if (stage === 1) {
+    lines.push("", "💡 <i>Tarjima qilmang — shunchaki o'qing. Ma'nosini miyangiz o'zi topadi.</i>");
+  }
+  return lines.join("\n");
+}

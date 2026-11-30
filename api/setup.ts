@@ -1,0 +1,24 @@
+import { tg, webhookSecret } from "../lib/telegram.js";
+
+// Bir marta oching: https://<loyiha>.vercel.app/api/setup — bot Telegram'ga ulanadi.
+export async function GET(request: Request): Promise<Response> {
+  const html = (body: string) =>
+    new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;padding:24px;font-size:18px">${body}</body>`, {
+      headers: { "content-type": "text/html; charset=utf-8" },
+    });
+
+  if (!process.env.TELEGRAM_BOT_TOKEN) {
+    return html("❌ <b>TELEGRAM_BOT_TOKEN</b> topilmadi. Vercel → Settings → Environment Variables ga qo'shing va qayta deploy qiling.");
+  }
+  const host =
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ?? request.headers.get("x-forwarded-host") ?? new URL(request.url).host;
+  const url = `https://${host}/api/telegram`;
+  const ok = await tg.setWebhook(url, await webhookSecret());
+  await tg.setCommands();
+  const agent = process.env.ANTHROPIC_API_KEY ? "✅ ulangan (har safar yangi hikoya)" : "⚠️ ANTHROPIC_API_KEY yo'q — bot tayyor matnlar bilan ishlaydi";
+  const blob = process.env.BLOB_READ_WRITE_TOKEN ? "✅ ulangan" : "⚠️ ulanmagan";
+  return html(
+    (ok ? `✅ Bot ulandi!<br><br>Webhook: <code>${url}</code>` : "❌ Ulanmadi — token to'g'rimi?") +
+      `<br><br>Agent: ${agent}<br>Saqlash (Blob): ${blob}<br><br>Endi Telegram'da botingizga <b>/start</b> yozing.`,
+  );
+}
