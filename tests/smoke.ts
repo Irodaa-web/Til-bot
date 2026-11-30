@@ -14,6 +14,7 @@ globalThis.fetch = (async (url: string, init: any) => {
 const { handleUpdate } = await import("../lib/bot.js");
 const { offlineStory, randomOfflineStory, OFFLINE_COUNT } = await import("../lib/offline.js");
 const { renderText, renderStory, rankedCount, stageCount } = await import("../lib/render.js");
+const { toStory, generateStory } = await import("../lib/agent.js");
 
 const strip = (s: string) => s.replace(/<[^>]+>/g, "");
 const perLevel: Record<string, number> = {};
@@ -26,6 +27,9 @@ for (let i = 0; i < OFFLINE_COUNT; i++) {
   for (const seg of st.segments)
     if (seg.rank === 0) assert.match(seg.text, /^[\s.,!?:;—«»]*$/, `${st.title}: tarjimasiz qism "${seg.text}"`);
   assert.ok(st.full && st.full.length > 20, `${st.title}: tarjima yo'q`);
+  // gaplar soni mos va oxirgi bosqich = to'g'ri inglizcha matn
+  assert.equal(new Set(st.segments.map((x) => x.s)).size, st.sentences!.length, `${st.title}: gaplar soni mos emas`);
+  assert.equal(strip(renderText(st.segments, 999, 5, st.sentences)), st.full, `${st.title}: oxirgi bosqich noto'g'ri`);
   for (const step of [3, 5, 20]) {
     const n = stageCount(rankedCount(st.segments), step);
     const html = renderStory(st, n, step);
@@ -34,8 +38,8 @@ for (let i = 0; i < OFFLINE_COUNT; i++) {
   }
   if (i % 9 === 0) {
     console.log(`\n=== ${st.level} ${st.title}`);
-    for (const s of [1, 2, 4]) console.log(`[${s}]`, strip(renderText(st.segments, s, 5)));
-    console.log("[oxiri]", strip(renderText(st.segments, 99, 5)));
+    for (const s of [1, 3, 5]) console.log(`[${s}]`, strip(renderText(st.segments, s, 5, st.sentences)));
+    console.log("[oxiri]", strip(renderText(st.segments, 99, 5, st.sentences)));
   }
 }
 console.log("\nHikoyalar:", OFFLINE_COUNT, perLevel, "· jami so'zlar:", words);
@@ -46,6 +50,53 @@ for (let k = 0; k < perLevel.A2; k++) {
   assert.ok(!seen.has(st.id)); assert.equal(st.level, "A2");
   seen.add(st.id);
 }
+
+// ---- AI javobini qayta ishlash (Gemini/Claude formati) ----
+const sample = JSON.stringify({
+  title: "🍞 Novvoyxonada",
+  sentences: [
+    { en: "This morning I went to the bakery.", words: [
+      { uz: "Bugun", en: "today", tier: 1, punct: "" }, { uz: "ertalab", en: "morning", tier: 1, punct: "" },
+      { uz: "men", en: "I", tier: 1, punct: "" }, { uz: "novvoyxonaga", en: "bakery-ga", tier: 2, punct: "" },
+      { uz: "bordim", en: "went", tier: 2, punct: "." } ] },
+    { en: "The bread was hot and soft.", words: [
+      { uz: "Non", en: "the bread", tier: 1, punct: "" }, { uz: "issiq", en: "hot", tier: 1, punct: "" },
+      { uz: "va", en: "and", tier: 1, punct: "" }, { uz: "yumshoq", en: "soft", tier: 2, punct: "" },
+      { uz: "edi", en: "was", tier: 3, punct: "." } ] },
+    { en: "I bought two loaves.", words: [
+      { uz: "Men", en: "I", tier: 1, punct: "" }, { uz: "ikkita", en: "two", tier: 1, punct: "" },
+      { uz: "non", en: "loaves", tier: 1, punct: "" }, { uz: "oldim", en: "bought", tier: 2, punct: "!" } ] },
+  ],
+});
+const gen = toStory(sample)!;
+assert.ok(gen, "AI javobi qabul qilinmadi");
+assert.equal(strip(renderText(gen.segments, 1, 0, gen.sentences)), "Bugun ertalab men novvoyxonaga bordim. Non issiq va yumshoq edi. Men ikkita non oldim!");
+assert.equal(strip(renderText(gen.segments, 99, 5, gen.sentences)), gen.full);
+console.log("\nAI hikoya [2]:", strip(renderText(gen.segments, 2, 5, gen.sentences)));
+assert.equal(toStory("{yaroqsiz json"), null);
+assert.equal(toStory(JSON.stringify({ title: "x", sentences: [] })), null);
+
+// Gemini ulanganda: soxta javob bilan to'liq oqim
+process.env.GEMINI_API_KEY = "test-key";
+const realFetch = globalThis.fetch;
+globalThis.fetch = (async (url: string, init: any) => {
+  if (String(url).includes("generativelanguage.googleapis.com")) {
+    const body = JSON.parse(init.body);
+    assert.equal(body.generationConfig.responseMimeType, "application/json");
+    assert.equal(body.generationConfig.responseSchema.type, "OBJECT");
+    assert.equal(init.headers["x-goog-api-key"], "test-key");
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: sample }] } }] }));
+  }
+  return realFetch(url, init);
+}) as any;
+const viaGemini = await generateStory("A2");
+assert.equal(viaGemini?.title, "🍞 Novvoyxonada");
+// Gemini xato qaytarsa -> null (bot tayyor hikoyaga o'tadi)
+globalThis.fetch = (async (url: string, init: any) =>
+  String(url).includes("generativelanguage") ? new Response(JSON.stringify({ error: { message: "quota" } }), { status: 429 }) : realFetch(url, init)) as any;
+assert.equal(await generateStory("A2"), null);
+globalThis.fetch = realFetch;
+delete process.env.GEMINI_API_KEY;
 
 const chat = { id: 42 };
 let n = 1;
@@ -67,7 +118,7 @@ while (data.startsWith("n:") && guard++ < 50) {
   data = lastEdit().body.reply_markup.inline_keyboard[0][0].callback_data;
 }
 assert.match(data, /^w:A1:o\d+:3$/, "oxirida faqat 'Yangi hikoya' qoladi");
-assert.match(lastEdit().body.text, /To'g'ri inglizcha tarjimasi/);
+assert.match(lastEdit().body.text, /Butun hikoyani inglizcha o'qidingiz/);
 assert.match(lastEdit().body.text, /tg-spoiler/);
 console.log("\nbot (oxirgi) ->\n" + strip(lastEdit().body.text).split("\n").slice(0, 3).join("\n"));
 

@@ -68,7 +68,7 @@ async function makeStory(chatId: number, level: Level, topic?: string, lastId?: 
   const seen = new Set(recent.get(chatId) ?? []);
   if (lastId) seen.add(lastId);
   const story: Story = gen
-    ? { id: newId(), level, title: gen.title, segments: gen.segments }
+    ? { id: newId(), level, title: gen.title, segments: gen.segments, sentences: gen.sentences, full: gen.full }
     : { ...randomOfflineStory(level, seen), level }; // tugmalarda foydalanuvchi darajasi qoladi
   remember(chatId, story.id);
   if (gen) {

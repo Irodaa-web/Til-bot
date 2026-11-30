@@ -12,6 +12,7 @@ export function normalizeSegments(raw: Segment[]): Segment[] {
       text: s.text,
       en: (s.en ?? "").trim(),
       rank: Number.isFinite(s.rank) ? Math.max(0, Math.floor(s.rank)) : 0,
+      ...(Number.isInteger(s.s) ? { s: s.s } : {}),
     }));
   const ranked = segs
     .map((s, i) => ({ s, i }))
@@ -49,11 +50,8 @@ function joinSmart(parts: string[]): string {
   return out.replace(/[ \t]{2,}/g, " ").trim();
 }
 
-/** Matnni Telegram HTML ko'rinishida chiqaradi. Yangi qo'shilgan so'zlar tagiga chiziladi. */
-export function renderText(segments: Segment[], stage: number, step: number): string {
-  const total = rankedCount(segments);
-  const cut = cutoffFor(total, stage, step);
-  const prevCut = cutoffFor(total, stage - 1, step);
+/** Bitta bo'laklar guruhini (gap yoki butun matn) so'zma-so'z chiqaradi. */
+function renderWords(segments: Segment[], cut: number, prevCut: number, stage: number): string {
   let sentenceStart = true;
   const parts = segments.map((s) => {
     let out: string;
@@ -70,6 +68,37 @@ export function renderText(segments: Segment[], stage: number, step: number): st
     return out;
   });
   return joinSmart(parts);
+}
+
+/**
+ * Matnni Telegram HTML ko'rinishida chiqaradi. Yangi qo'shilgan so'zlar tagiga chiziladi.
+ * Agar gap tarjimalari bo'lsa: gapning hamma so'zi inglizchaga o'tgach, o'sha gap
+ * to'g'ri tartibdagi inglizcha gapga almashadi (grammatika buzilmasligi uchun).
+ */
+export function renderText(segments: Segment[], stage: number, step: number, sentences?: string[]): string {
+  const total = rankedCount(segments);
+  const cut = cutoffFor(total, stage, step);
+  const prevCut = cutoffFor(total, stage - 1, step);
+  if (!sentences?.length || segments.some((s) => s.s === undefined)) {
+    return renderWords(segments, cut, prevCut, stage);
+  }
+  const groups: Segment[][] = [];
+  for (const seg of segments) (groups[seg.s!] ??= []).push(seg);
+  return groups
+    .filter(Boolean)
+    .map((g, i) => {
+      const ranked = g.filter((x) => x.rank > 0);
+      const done = ranked.length > 0 && ranked.every((x) => x.rank <= cut);
+      const sentence = sentences[g[0].s!];
+      if (done && sentence) {
+        const fresh = ranked.some((x) => x.rank > prevCut) && stage > 1;
+        return fresh ? `<b><u>${escapeHtml(sentence)}</u></b>` : `<b>${escapeHtml(sentence)}</b>`;
+      }
+      return renderWords(g, cut, prevCut, stage);
+    })
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .join(" ");
 }
 
 const UZ_SUFFIX = /-(ga|ka|qa|da|ta|dan|tan|ni|ning)$/;
@@ -99,7 +128,7 @@ export function renderStory(story: Story, stage: number, step: number): string {
   const lines = [
     `<b>${escapeHtml(story.title)}</b>`,
     "",
-    renderText(story.segments, stage, step),
+    renderText(story.segments, stage, step, story.sentences),
     "",
     `🇬🇧 ${cut}/${total} so'z inglizcha  ·  ${stage}/${stages} bosqich  ·  ${story.level}`,
   ];
@@ -111,8 +140,7 @@ export function renderStory(story: Story, stage: number, step: number): string {
   }
 
   if (stage >= stages) {
-    if (story.full) lines.push("", "✅ <b>To'g'ri inglizcha tarjimasi:</b>", `<i>${escapeHtml(story.full)}</i>`);
-    lines.push("", "🏆 <b>Barakalla!</b> Hamma so'zlar inglizcha bo'ldi. Yangisini sinab ko'ring!");
+    lines.push("", "🏆 <b>Barakalla!</b> Butun hikoyani inglizcha o'qidingiz. Yangisini sinab ko'ring!");
   } else if (stage === 1) {
     lines.push("", "💡 <i>Tarjima qilmang — shunchaki o'qing. Ma'nosini miyangiz o'zi topadi.</i>");
   }

@@ -212,18 +212,28 @@ const RAW: { level: Level; title: string; body: string; full: string }[] = [
 
 const WORD = /([\p{L}\p{N}'ʻ’-]+)\{([^}|]+)(?:\|(\d))?\}/gu;
 
+/** Matndagi gaplar chegarasi: . ! ? dan keyin. */
+export function splitSentences(text: string): string[] {
+  return text.trim().split(/(?<=[.!?])\s+/).filter(Boolean);
+}
+
 function parse(body: string): Segment[] {
   const segs: Segment[] = [];
   let last = 0;
   let i = 0;
+  let sentence = 0;
+  const plain = (text: string) => {
+    segs.push({ text, en: "", rank: 0, s: sentence });
+    if (/[.!?]/.test(text)) sentence++;
+  };
   for (let m; (m = WORD.exec(body)); i++) {
-    if (m.index > last) segs.push({ text: body.slice(last, m.index), en: "", rank: 0 });
+    if (m.index > last) plain(body.slice(last, m.index));
     const tier = Number(m[3] ?? 2);
     // bir xil darajadagi so'zlar matn bo'ylab aralash tartibda o'tadi
-    segs.push({ text: m[1], en: m[2].trim(), rank: tier * 1000 + (Math.imul(i + 1, 2654435761) >>> 0) % 997 + 1 });
+    segs.push({ text: m[1], en: m[2].trim(), rank: tier * 1000 + (Math.imul(i + 1, 2654435761) >>> 0) % 997 + 1, s: sentence });
     last = WORD.lastIndex;
   }
-  if (last < body.length) segs.push({ text: body.slice(last), en: "", rank: 0 });
+  if (last < body.length) plain(body.slice(last));
   return normalizeSegments(segs);
 }
 
@@ -232,7 +242,10 @@ export const OFFLINE_COUNT = RAW.length;
 export function offlineStory(index: number): Story | null {
   const raw = RAW[index];
   if (!raw) return null;
-  return { id: `o${index}`, level: raw.level, title: raw.title, segments: parse(raw.body), full: raw.full };
+  return {
+    id: `o${index}`, level: raw.level, title: raw.title,
+    segments: parse(raw.body), full: raw.full, sentences: splitSentences(raw.full),
+  };
 }
 
 /**

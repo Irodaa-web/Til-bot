@@ -34,9 +34,11 @@ if (!me.ok) {
 }
 await api("deleteWebhook"); // agar oldin serverga ulangan bo'lsa, uzib qo'yamiz
 await tg.setCommands();
-console.log("Til-bot v3 (lug'at + so'z soni)");
+console.log("Til-bot v4 (AI agent + to'g'ri grammatika)");
 console.log(`✅ Bot ishga tushdi: https://t.me/${me.result.username}`);
-console.log(process.env.ANTHROPIC_API_KEY ? "🤖 Agent: Claude ulangan" : "📚 Rejim: bepul (tayyor hikoyalar)");
+const { agentName } = await import("./lib/agent.js");
+const agent = agentName();
+console.log(agent ? `🤖 Agent: ${agent === "gemini" ? "Google Gemini (bepul)" : "Claude"} ulangan` : "📚 Rejim: tayyor hikoyalar (agent ulanmagan)");
 console.log("To'xtatish uchun: Ctrl + C");
 
 let offset = 0;

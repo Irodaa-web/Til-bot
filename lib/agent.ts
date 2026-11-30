@@ -3,9 +3,15 @@ import type { Level, Segment } from "./types.js";
 import { normalizeSegments, rankedCount } from "./render.js";
 
 /**
- * "Hikoyachi agent": har safar tasodifiy kundalik vaziyat, qahramon va
- * kichik burilish tanlaydi, so'ng Claude'dan o'zbekcha matn + inglizcha
- * almashtiriladigan bo'laklarni oladi.
+ * Hikoyachi agent.
+ * Har safar tasodifiy kundalik vaziyat, qahramon va kayfiyat tanlaydi, so'ng AI'dan
+ * o'zbekcha hikoyani so'zma-so'z inglizcha tarjimasi va har bir gapning to'g'ri
+ * inglizcha tarjimasi bilan oladi.
+ *
+ * Qaysi AI ishlatiladi (.env / Vercel sozlamasi):
+ *   GEMINI_API_KEY     — Google Gemini, BEPUL tarif (asosiy variant)
+ *   ANTHROPIC_API_KEY  — Claude (pullik, ixtiyoriy)
+ *   ikkalasi ham bo'lmasa — bot tayyor hikoyalar bilan ishlaydi.
  */
 
 const SCENES = [
@@ -22,7 +28,7 @@ const SCENES = [
   "kechki sayr", "uxlashdan oldin", "velosiped haydash", "bog'da ishlash",
 ];
 const HEROES = ["men (birinchi shaxsda)", "men (birinchi shaxsda)", "do'stim Aziz", "opam Madina", "ukam Sardor", "qo'shnimiz Karim aka", "buvim"];
-const TWISTS = [
+const MOODS = [
   "oxirida kichik kutilmagan voqea bo'lsin",
   "biroz kulgili holat bo'lsin",
   "oddiy, xotirjam kun bo'lsin",
@@ -31,113 +37,200 @@ const TWISTS = [
 ];
 
 const LEVEL_GUIDE: Record<Level, string> = {
-  A1: "8-10 swappable items. Only very common single words: concrete nouns (sun, tea, bread, school), colors, numbers, very basic adjectives (big, happy).",
-  A2: "10-12 swappable items. Common nouns, simple verbs (went, ate, saw), adjectives, time words (today, in the morning).",
-  B1: "12-15 swappable items. Nouns, verbs, adverbs and short phrases (on the way, at home, decided to).",
-  B2: "14-18 swappable items. Include phrasal verbs and collocations (ran out of, picked up, made a decision), plus everyday vocabulary.",
-  C1: "16-20 swappable items. Richer vocabulary, idiomatic chunks and longer phrases; by the last item most of the text should be English.",
+  A1: "Very short, very simple sentences (4-7 words). Only the most common everyday words.",
+  A2: "Short simple sentences (5-9 words). Common everyday words, simple past and present.",
+  B1: "Normal sentences (6-12 words). Everyday vocabulary, some conjunctions (because, but, when).",
+  B2: "Longer sentences (8-14 words). Richer vocabulary, a few idiomatic expressions.",
+  C1: "Natural, varied sentences (8-16 words). Rich vocabulary and idiomatic expressions.",
 };
 
-const SYSTEM = `You write short, easy, everyday stories in Uzbek (Latin script) for a "diglot weave" language-learning bot.
-The reader reads Uzbek and, inside the Uzbek text, meets English words. From context they understand the English without translating.
+const SYSTEM = `You write short everyday stories in Uzbek (Latin script) for a language-learning Telegram bot.
+The reader reads Uzbek; English words gradually replace the Uzbek words one by one, and when every word of a sentence is replaced, the bot shows your natural English translation of that sentence.
 
-Rules:
-- 4-6 short, simple Uzbek sentences about ordinary daily life. Natural, warm, a little interesting. Use the apostrophe ' for o' and g'.
-- Return the story as an ordered list of segments. Concatenating every segment's "text" in order must give the full Uzbek story exactly (keep spaces and punctuation inside plain segments).
-- Plain segments: "en" = "" and "rank" = 0.
-- Swappable segments: one Uzbek word or short phrase WITH its suffixes (e.g. "maktabga", "sumkamni", "uyg'ondim"), and "en" = the English that can be dropped in its place so the sentence still reads naturally (e.g. "to school", "my bag", "woke up"). Never split a word into stem and suffix. Do not put punctuation inside swappable segments.
-- "rank" orders swappable segments 1..N: rank 1 is swapped first. Give low ranks to the words whose meaning is easiest to guess from context, higher ranks to harder ones.
-- Never put two swappable segments directly next to each other without a plain segment (at least a space) between them.
-- "title": a 2-4 word Uzbek title starting with one fitting emoji.`;
+Output rules:
+- 5-6 sentences, first person or about one character, ordinary daily life, warm and slightly interesting. Correct, natural Uzbek with the apostrophe ' (o', g').
+- "sentences": one item per Uzbek sentence, in order.
+  - "en": a natural, grammatically correct English translation of the whole sentence.
+  - "words": EVERY word of the Uzbek sentence, in the original order, nothing skipped.
+    - "uz": the Uzbek word exactly as written in the sentence (no punctuation inside).
+    - "en": its English meaning, usually 1 word (max 3, e.g. "woke up"). If the Uzbek word is a noun with a case suffix (-ga, -da, -dan, -ni, -ning), write the English noun plus the Uzbek suffix with a hyphen: maktabga -> school-ga, parkda -> park-da, uydan -> home-dan.
+    - "tier": 1 = very easy to guess (concrete nouns, numbers, colors, pronouns, "and"), 2 = normal, 3 = hard (grammar words, idioms, auxiliary verbs).
+    - "punct": punctuation that comes right after this word in the Uzbek text ("", ",", ".", "!", "?"). The last word of a sentence must carry the sentence's final punctuation.
+- "title": 2-4 Uzbek words starting with one fitting emoji.`;
 
 const SCHEMA = {
   type: "object",
   properties: {
     title: { type: "string" },
-    segments: {
+    sentences: {
       type: "array",
       items: {
         type: "object",
         properties: {
-          text: { type: "string" },
           en: { type: "string" },
-          rank: { type: "integer" },
+          words: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                uz: { type: "string" },
+                en: { type: "string" },
+                tier: { type: "integer" },
+                punct: { type: "string" },
+              },
+              required: ["uz", "en", "tier", "punct"],
+              additionalProperties: false,
+            },
+          },
         },
-        required: ["text", "en", "rank"],
+        required: ["en", "words"],
         additionalProperties: false,
       },
     },
   },
-  required: ["title", "segments"],
+  required: ["title", "sentences"],
   additionalProperties: false,
 } as const;
 
-function pick<T>(arr: readonly T[]): T {
-  return arr[Math.floor(Math.random() * arr.length)];
-}
-
-export function hasAgent(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY);
-}
-
-let client: Anthropic | null = null;
-function getClient(): Anthropic {
-  client ??= new Anthropic({ timeout: 45_000, maxRetries: 1 });
-  return client;
+interface AgentOutput {
+  title: string;
+  sentences: { en: string; words: { uz: string; en: string; tier: number; punct: string }[] }[];
 }
 
 export interface GeneratedStory {
   title: string;
   segments: Segment[];
+  sentences: string[];
+  full: string;
 }
 
-/** Agent: yangi matn yaratadi. Xato bo'lsa null qaytaradi (bot oflayn matnga o'tadi). */
-export async function generateStory(level: Level, userTopic?: string): Promise<GeneratedStory | null> {
-  if (!hasAgent()) return null;
+const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
+export function agentName(): "gemini" | "claude" | null {
+  if (process.env.GEMINI_API_KEY?.trim()) return "gemini";
+  if (process.env.ANTHROPIC_API_KEY?.trim()) return "claude";
+  return null;
+}
+export const hasAgent = () => agentName() !== null;
+
+function buildPrompt(level: Level, userTopic?: string): string {
   const brief = userTopic
     ? `Topic requested by the reader (in their words): "${userTopic.slice(0, 200)}". Keep it a simple everyday story.`
-    : `Scene: ${pick(SCENES)}. Main character: ${pick(HEROES)}. Mood: ${pick(TWISTS)}.`;
+    : `Scene: ${pick(SCENES)}. Main character: ${pick(HEROES)}. Mood: ${pick(MOODS)}.`;
+  return `Reader's English level: ${level}. ${LEVEL_GUIDE[level]}\n${brief}\nWrite the story now.`;
+}
 
-  const prompt = `Reader's English level: ${level}.
-${LEVEL_GUIDE[level]}
-${brief}
-Write the story now.`;
+// ---------------- Google Gemini (bepul) ----------------
 
+/** Gemini JSON sxemasi (OpenAPI uslubi, katta harfli turlar). */
+function toGeminiSchema(s: any): any {
+  const out: any = { type: String(s.type).toUpperCase() };
+  if (s.properties) {
+    out.properties = Object.fromEntries(Object.entries(s.properties).map(([k, v]) => [k, toGeminiSchema(v)]));
+    out.required = s.required;
+    out.propertyOrdering = Object.keys(s.properties);
+  }
+  if (s.items) out.items = toGeminiSchema(s.items);
+  return out;
+}
+
+async function callGemini(prompt: string): Promise<string | null> {
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest";
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY!.trim() },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM }] },
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: "application/json", responseSchema: toGeminiSchema(SCHEMA) },
+    }),
+    signal: AbortSignal.timeout(40_000),
+  });
+  const data: any = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    // 429 = bepul limit tugadi, 400/403 = kalit noto'g'ri
+    console.error(`agent(gemini): HTTP ${res.status}:`, data?.error?.message ?? "");
+    return null;
+  }
+  const parts = data?.candidates?.[0]?.content?.parts ?? [];
+  return parts.map((p: any) => p.text ?? "").join("") || null;
+}
+
+// ---------------- Claude (pullik, ixtiyoriy) ----------------
+
+let claude: Anthropic | null = null;
+async function callClaude(prompt: string): Promise<string | null> {
+  claude ??= new Anthropic({ timeout: 45_000, maxRetries: 1 });
   try {
-    const response = await getClient().beta.messages.create({
+    const response = await claude.beta.messages.create({
       model: process.env.CLAUDE_MODEL || "claude-opus-5-5",
       max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      output_config: {
-        effort: "low",
-        format: { type: "json_schema", schema: SCHEMA },
-      },
+      output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
       system: SYSTEM,
       messages: [{ role: "user", content: prompt }],
     });
-
     if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens") {
-      console.warn("agent: stop_reason", response.stop_reason);
+      console.warn("agent(claude): stop_reason", response.stop_reason);
       return null;
     }
-    const textBlock = response.content.find((b) => b.type === "text");
-    if (!textBlock || textBlock.type !== "text") return null;
-
-    const data = JSON.parse(textBlock.text) as GeneratedStory;
-    const segments = normalizeSegments(data.segments ?? []);
-    if (rankedCount(segments) < 4 || !data.title) {
-      console.warn("agent: weak output, ranked =", rankedCount(segments));
-      return null;
-    }
-    return { title: data.title.slice(0, 80), segments };
+    const block = response.content.find((b) => b.type === "text");
+    return block && block.type === "text" ? block.text : null;
   } catch (err) {
-    if (err instanceof Anthropic.APIError) {
-      console.error(`agent: API error ${err.status}:`, err.message);
-    } else {
-      console.error("agent: error", err);
-    }
+    if (err instanceof Anthropic.APIError) console.error(`agent(claude): API error ${err.status}:`, err.message);
+    else console.error("agent(claude): error", err);
+    return null;
+  }
+}
+
+// ---------------- natijani bot formatiga o'tkazish ----------------
+
+/** AI javobini tekshiradi va bo'laklarga aylantiradi. Yaroqsiz bo'lsa — null. */
+export function toStory(raw: string): GeneratedStory | null {
+  let data: AgentOutput;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const sentences = (data.sentences ?? []).filter((s) => s?.en?.trim() && s.words?.length);
+  if (sentences.length < 3 || !data.title?.trim()) return null;
+
+  const segs: Segment[] = [];
+  let i = 0;
+  sentences.forEach((sent, si) => {
+    if (si > 0) segs.push({ text: " ", en: "", rank: 0, s: si });
+    sent.words.forEach((w, wi) => {
+      const uz = String(w.uz ?? "").replace(/[.,!?;:]+$/g, "").trim();
+      const en = String(w.en ?? "").trim();
+      if (!uz) return;
+      if (wi > 0) segs.push({ text: " ", en: "", rank: 0, s: si });
+      const tier = [1, 2, 3].includes(w.tier) ? w.tier : 2;
+      const rank = en ? tier * 1000 + (Math.imul(++i, 2654435761) >>> 0) % 997 + 1 : 0;
+      segs.push({ text: uz, en, rank, s: si });
+      const punct = String(w.punct ?? "").trim();
+      if (punct) segs.push({ text: punct, en: "", rank: 0, s: si });
+    });
+  });
+  const segments = normalizeSegments(segs);
+  if (rankedCount(segments) < 12) return null;
+  const en = sentences.map((s) => s.en.trim());
+  return { title: data.title.trim().slice(0, 80), segments, sentences: en, full: en.join(" ") };
+}
+
+/** Agent: yangi hikoya yaratadi. Xato bo'lsa null qaytaradi (bot tayyor hikoyaga o'tadi). */
+export async function generateStory(level: Level, userTopic?: string): Promise<GeneratedStory | null> {
+  const name = agentName();
+  if (!name) return null;
+  const prompt = buildPrompt(level, userTopic);
+  try {
+    const raw = name === "gemini" ? await callGemini(prompt) : await callClaude(prompt);
+    const story = raw ? toStory(raw) : null;
+    if (!story) console.warn(`agent(${name}): javob yaroqsiz, tayyor hikoya ishlatiladi`);
+    return story;
+  } catch (e) {
+    console.error(`agent(${name}): error`, e);
     return null;
   }
 }

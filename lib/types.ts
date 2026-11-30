@@ -21,6 +21,8 @@ export interface Segment {
   text: string;
   en: string;
   rank: number;
+  /** Qaysi gapga tegishli (0 dan). Bo'lsa, gap to'liq inglizchaga o'tganda to'g'ri tarjimasi ko'rsatiladi. */
+  s?: number;
 }
 
 export interface Story {
@@ -30,6 +32,8 @@ export interface Story {
   segments: Segment[];
   /** To'liq inglizcha tarjima (ixtiyoriy). */
   full?: string;
+  /** Har bir gapning to'g'ri inglizcha tarjimasi (segment.s bo'yicha). */
+  sentences?: string[];
 }
 
 /** Har bosqichda nechta yangi so'z inglizchaga o'tadi. */

@@ -1,3 +1,4 @@
+import { agentName } from "../lib/agent.js";
 import { tg, webhookSecret } from "../lib/telegram.js";
 
 // Bir marta oching: https://<loyiha>.vercel.app/api/setup — bot Telegram'ga ulanadi.
@@ -15,7 +16,10 @@ export async function GET(request: Request): Promise<Response> {
   const url = `https://${host}/api/telegram`;
   const ok = await tg.setWebhook(url, await webhookSecret());
   await tg.setCommands();
-  const agent = process.env.ANTHROPIC_API_KEY ? "✅ ulangan (har safar yangi hikoya)" : "⚠️ ANTHROPIC_API_KEY yo'q — bot tayyor matnlar bilan ishlaydi";
+  const name = agentName();
+  const agent = name
+    ? `✅ ${name === "gemini" ? "Google Gemini (bepul)" : "Claude"} — har safar yangi hikoya`
+    : "⚠️ GEMINI_API_KEY yo'q — bot tayyor hikoyalar bilan ishlaydi";
   const blob = process.env.BLOB_READ_WRITE_TOKEN ? "✅ ulangan" : "⚠️ ulanmagan";
   return html(
     (ok ? `✅ Bot ulandi!<br><br>Webhook: <code>${url}</code>` : "❌ Ulanmadi — token to'g'rimi?") +
