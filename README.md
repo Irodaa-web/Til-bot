@@ -3,10 +3,16 @@
 Bot oddiy o'zbekcha hikoya yuboradi, ichida inglizcha so'zlar bo'ladi. Siz shunchaki
 o'qiysiz, inglizcha so'zning ma'nosini esa gapning mazmunidan miyangiz o'zi topadi.
 
-- Daraja: A1, A2, B1, B2, C1
-- ➡️ **Keyingisi** — o'sha matn, lekin inglizcha so'zlar ko'proq (4 bosqich)
-- 🔄 **Yangisi** — boshqa hikoya (takrorlanmaydi)
-- **To'liq bepul**: 32 ta tayyor hikoya ichida bor + ixtiyoriy bepul AI agent (Gemini)
+- **3 til**: 🇺🇿 o'zbek, 🇷🇺 rus, 🇬🇧 ingliz. Foydalanuvchi 2 tilni tanlaydi va qaysi biri
+  asosiy ekanini aytadi: hikoya asosiy tilda, ichida ikkinchi tilning so'zlari (6 yo'nalish).
+  Bot yozuvlari ham asosiy tilda.
+- Daraja (A1–C1) va har bosqichda nechta yangi so'z almashishini foydalanuvchi tanlaydi
+- ➡️ **Keyingisi** — so'zlar ko'payadi; gap to'liq o'tgach to'g'ri tarjimasiga aylanadi
+- 🔄 **Yangisi**, 📖 **Lug'at** (tugma bilan), ⏹ **To'xtatish**, mavzuni o'zi yozish
+- 👋 Telegram profilidagi **ism bilan** murojaat
+- ⏰ **Kunlik eslatma** soat 20:00 da (Toshkent) — bugun shug'ullanmagan, lekin oxirgi
+  7 kunda kirgan foydalanuvchilarga (Vercel Cron: `api/remind.ts`)
+- 32 ta tayyor hikoya (faqat o'zbekcha → inglizcha); boshqa yo'nalishlarni AI yozadi
 
 ## Kompyuterda ishga tushirish (Windows / Mac)
 

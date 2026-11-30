@@ -3,7 +3,7 @@ import { LEVELS } from "./types.js";
 import { normalizeSegments } from "./render.js";
 
 /**
- * Tayyor hikoyalar kutubxonasi (bepul rejim).
+ * Tayyor hikoyalar kutubxonasi (bepul rejim). Faqat o'zbekcha -> inglizcha yo'nalish uchun.
  *
  * Har bir so'z alohida belgilanadi:  so'z{english}  yoki  so'z{english|daraja}
  *   daraja 1 = oson (birinchi bo'lib inglizchaga o'tadi), 2 = o'rta (standart), 3 = qiyin (oxirida)
@@ -243,7 +243,7 @@ export function offlineStory(index: number): Story | null {
   const raw = RAW[index];
   if (!raw) return null;
   return {
-    id: `o${index}`, level: raw.level, title: raw.title,
+    id: `o${index}`, level: raw.level, title: raw.title, base: "uz", target: "en",
     segments: parse(raw.body), full: raw.full, sentences: splitSentences(raw.full),
   };
 }

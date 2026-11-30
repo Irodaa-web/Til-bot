@@ -1,109 +1,141 @@
 import { generateStory, hasAgent } from "./agent.js";
+import { CONTINUE_BTN, FLAG, NATIVE, chooseLangsText, chooseMainText, levelLabel, t } from "./i18n.js";
 import { offlineStory, randomOfflineStory } from "./offline.js";
-import { escapeHtml, rankedCount, renderStory, stageCount } from "./render.js";
-import { isCancelled, loadPrefs, loadStory, markCancelled, newId, savePrefs, saveStory } from "./store.js";
+import { rankedCount, renderStory, stageCount } from "./render.js";
+import {
+  isCancelled, loadPrefs, loadStory, markActive, markCancelled, newId, savePrefs, saveStory,
+} from "./store.js";
 import { tg, type Keyboard } from "./telegram.js";
-import { DEFAULT_STEP, LEVEL_LABELS, LEVELS, STEPS, isLevel, parseStep, type Level, type Story } from "./types.js";
+import {
+  DEFAULT_STEP, LANGS, LEVELS, STEPS, isLang, isLevel, parseStep,
+  type Lang, type Level, type Prefs, type Story,
+} from "./types.js";
+
+/*
+ * Tugmalar (callback_data):
+ *   g:<tillar>          tilni belgilash/olib tashlash (masalan g:uzru)
+ *   b:<2 til>           davom etish -> asosiy tilni so'rash
+ *   p:<asosiy><ikkinchi> asosiy til tanlandi (masalan p:ruen)
+ *   l:<LVL>             daraja        s:<LVL>:<n>   so'z soni
+ *   r:<LVL>:<n>         tasodifiy mavzu    m:<LVL>:<n>  mavzuni o'zi yozadi
+ *   x:<LVL>:<n>         to'xtatish         t:<LVL>:<n>  mavzu bo'yicha qayta urinish
+ *   w:<LVL>:<id>:<n>    yangi hikoya       n:<id>:<bosqich>:<LVL>:<n>  keyingi bosqich
+ *   d:<id>:<bosqich>:<LVL>:<n>:<0|1>  lug'at    c  daraja    k:<LVL>  so'z soni    L  til
+ */
 
 const DEFAULT_LEVEL: Level = "A2";
+const DEFAULT_PREFS: Prefs = { level: DEFAULT_LEVEL, step: DEFAULT_STEP, base: "uz", target: "en" };
 
-const WELCOME =
-  "👋 <b>Salom!</b>\n\n" +
-  "Bu yerda ingliz tilini <b>yodlamasdan</b> o'rganasiz.\n" +
-  "Men sizga oddiy o'zbekcha hikoya yuboraman — ichida inglizcha so'zlar bo'ladi. " +
-  "Siz shunchaki o'qiysiz, ma'nosini esa miyangiz o'zi topadi 🧠✨\n\n" +
-  "➡️ <b>Keyingisi</b> — o'sha matn, lekin inglizcha so'zlar ko'proq. Oxirida hammasi inglizcha!\n" +
-  "🔄 <b>Yangisi</b> — butunlay yangi hikoya\n" +
-  "📖 Har matn ostida <b>lug'at</b> bor\n\n" +
-  "Avval darajangizni tanlang 👇";
+// ---------------- klaviaturalar ----------------
 
-const STEP_QUESTION =
-  "🔢 <b>Har safar nechta yangi so'z inglizchaga o'tsin?</b>\n\n" +
-  "Kam tanlasangiz — sekin va oson, ko'p tanlasangiz — tez o'rganasiz.";
+function langPickKeyboard(selected: Lang[]): Keyboard {
+  const toggle = (l: Lang) => {
+    const next = selected.includes(l) ? selected.filter((x) => x !== l) : [...selected, l].slice(-2);
+    return `g:${next.join("")}`;
+  };
+  const rows: Keyboard = LANGS.map((l) => [
+    { text: `${selected.includes(l) ? "✅" : "▫️"} ${FLAG[l]} ${NATIVE[l]}`, callback_data: toggle(l) },
+  ]);
+  if (selected.length === 2) rows.push([{ text: CONTINUE_BTN, callback_data: `b:${selected.join("")}` }]);
+  return rows;
+}
 
-const TOPIC_QUESTION =
-  "🎯 <b>Hikoya qaysi mavzuda bo'lsin?</b>\n\n" +
-  "🎲 <b>Tasodifiy</b> — AI o'zi kundalik hayotdan mavzu tanlaydi\n" +
-  "✍️ <b>O'zim yozaman</b> — masalan: <i>bozorda</i>, <i>futbol</i>, <i>tug'ilgan kun</i>";
-
-const WRITE_TOPIC =
-  "✍️ <b>Mavzuni yozib yuboring.</b>\n\n" +
-  "Masalan: <i>bozorda</i>, <i>avtobusda</i>, <i>futbol o'yini</i>, <i>oshxonada</i>, <i>sayohat</i>";
-
-function topicKeyboard(level: Level, step: number): Keyboard {
+function mainPickKeyboard(a: Lang, b: Lang): Keyboard {
   return [
-    [{ text: "🎲 Tasodifiy mavzu", callback_data: `r:${level}:${step}` }],
-    [{ text: "✍️ Mavzuni o'zim yozaman", callback_data: `m:${level}:${step}` }],
+    [{ text: `${FLAG[a]} ${NATIVE[a]}`, callback_data: `p:${a}${b}` }],
+    [{ text: `${FLAG[b]} ${NATIVE[b]}`, callback_data: `p:${b}${a}` }],
   ];
 }
 
-function levelKeyboard(): Keyboard {
+function levelKeyboard(ui: Lang): Keyboard {
   return [
-    ...LEVELS.map((l) => [{ text: LEVEL_LABELS[l], callback_data: `l:${l}` }]),
-    [{ text: "🤷 Bilmayman — oson boshlaymiz", callback_data: "l:A1" }],
+    ...LEVELS.map((l) => [{ text: levelLabel(ui, l), callback_data: `l:${l}` }]),
+    [{ text: t(ui).dontKnow, callback_data: "l:A1" }],
   ];
 }
 
-function stepKeyboard(level: Level): Keyboard {
-  const label = (n: number) => (n === DEFAULT_STEP ? `${n} ta ⭐` : `${n} ta`);
+function stepKeyboard(level: Level, ui: Lang): Keyboard {
+  const label = (n: number) => (n === 20 ? `🚀 ${t(ui).words(n)}` : n === DEFAULT_STEP ? `${t(ui).words(n)} ⭐` : t(ui).words(n));
   return [
     STEPS.slice(0, 3).map((n) => ({ text: label(n), callback_data: `s:${level}:${n}` })),
-    STEPS.slice(3).map((n) => ({ text: n === 20 ? "🚀 20 ta" : label(n), callback_data: `s:${level}:${n}` })),
+    STEPS.slice(3).map((n) => ({ text: label(n), callback_data: `s:${level}:${n}` })),
+  ];
+}
+
+function topicKeyboard(level: Level, step: number, ui: Lang): Keyboard {
+  return [
+    [{ text: t(ui).btnRandom, callback_data: `r:${level}:${step}` }],
+    [{ text: t(ui).btnWrite, callback_data: `m:${level}:${step}` }],
   ];
 }
 
 function storyKeyboard(story: Story, stage: number, step: number, showDict = false): Keyboard {
+  const tx = t(story.base ?? "uz");
   const stages = stageCount(rankedCount(story.segments), step);
   const rows: Keyboard = [];
   if (stage < stages) {
     rows.push([
-      { text: "➡️ Keyingisi", callback_data: `n:${story.id}:${stage + 1}:${story.level}:${step}` },
-      { text: "🔄 Yangisi", callback_data: `w:${story.level}:${story.id}:${step}` },
+      { text: tx.btnNext, callback_data: `n:${story.id}:${stage + 1}:${story.level}:${step}` },
+      { text: tx.btnNew, callback_data: `w:${story.level}:${story.id}:${step}` },
     ]);
   } else {
-    rows.push([{ text: "🔄 Yangi hikoya", callback_data: `w:${story.level}:${story.id}:${step}` }]);
+    rows.push([{ text: tx.btnNewStory, callback_data: `w:${story.level}:${story.id}:${step}` }]);
   }
   rows.push([
     {
-      text: showDict ? "🙈 Lug'atni yopish" : "📖 Lug'at",
+      text: showDict ? tx.btnCloseDict : tx.btnDict,
       callback_data: `d:${story.id}:${stage}:${story.level}:${step}:${showDict ? 0 : 1}`,
     },
   ]);
   rows.push([
-    { text: `🎚 Daraja: ${story.level}`, callback_data: "c" },
-    { text: `🔢 So'z: ${step} ta`, callback_data: `k:${story.level}` },
+    { text: tx.btnLevel(story.level), callback_data: "c" },
+    { text: tx.btnWords(step), callback_data: `k:${story.level}` },
+    { text: tx.btnLang, callback_data: "L" },
   ]);
   return rows;
 }
 
-// ---- foydalanuvchi sozlamalari va o'qilgan hikoyalar (xotirada) ----
+// ---------------- hikoya yaratish ----------------
+
 /** AI band bo'lib yozilmay qolgan mavzu ("🔁 Qayta urinish" tugmasi uchun). */
 const pendingTopic = new Map<number, string>();
+/** Har bir foydalanuvchi oxirgi o'qigan hikoyalari (takrorlanmasligi uchun). */
 const recent = new Map<number, string[]>();
 function remember(chatId: number, id: string) {
   const list = (recent.get(chatId) ?? []).filter((x) => x !== id);
   list.push(id);
   recent.set(chatId, list.slice(-20));
 }
+/** Hozir yozilayotgan hikoyalar (shu serverda) — "To'xtatish" ularni darhol uzadi. */
+const running = new Map<string, AbortController>();
+
+/** Tayyor (oflayn) hikoyalar faqat o'zbekcha -> inglizcha uchun bor. */
+const hasOffline = (p: Prefs) => p.base === "uz" && p.target === "en";
 
 async function makeStory(
-  chatId: number, level: Level, topic?: string, lastId?: string, stop?: AbortSignal,
+  chatId: number, prefs: Prefs, level: Level, topic?: string, lastId?: string, stop?: AbortSignal,
 ): Promise<Story | null> {
-  const gen = await generateStory(level, topic, stop);
+  const gen = await generateStory(level, topic, stop, prefs.base, prefs.target);
   if (stop?.aborted) return null;
-  const seen = new Set(recent.get(chatId) ?? []);
-  if (lastId) seen.add(lastId);
-  const story: Story = gen
-    ? { id: newId(), level, title: gen.title, segments: gen.segments, sentences: gen.sentences, full: gen.full }
-    : { ...randomOfflineStory(level, seen), level }; // tugmalarda foydalanuvchi darajasi qoladi
-  remember(chatId, story.id);
   if (gen) {
+    const story: Story = {
+      id: newId(), level, base: prefs.base, target: prefs.target,
+      title: gen.title, segments: gen.segments, sentences: gen.sentences, full: gen.full,
+    };
+    remember(chatId, story.id);
     try {
       await saveStory(story);
     } catch (e) {
       console.error("store: saveStory failed", e);
     }
+    return story;
   }
+  // AI yoza olmadi: mavzu so'ralgan bo'lsa yoki tayyor hikoya yo'q bo'lsa — null
+  if (topic || !hasOffline(prefs)) return null;
+  const seen = new Set(recent.get(chatId) ?? []);
+  if (lastId) seen.add(lastId);
+  const story = { ...randomOfflineStory(level, seen), level }; // tugmalarda foydalanuvchi darajasi qoladi
+  remember(chatId, story.id);
   return story;
 }
 
@@ -112,18 +144,15 @@ async function getStory(id: string): Promise<Story | null> {
   return loadStory(id);
 }
 
-/** Yangi hikoya: avval "yozilmoqda..." xabari, keyin uning o'rniga matn. */
+/** Yangi hikoya: avval "yozilmoqda..." xabari (To'xtatish tugmasi bilan), keyin uning o'rniga matn. */
 async function sendNewStory(
-  chatId: number, level: Level, step: number,
-  opts: { topic?: string; editMessageId?: number; lastId?: string } = {},
+  chatId: number, prefs: Prefs, level: Level, step: number,
+  opts: { topic?: string; editMessageId?: number; lastId?: string; name?: string } = {},
 ) {
-  const waiting = hasAgent()
-    ? `✍️ <i>${opts.topic ? "Siz aytgan mavzuda" : "Yangi"} hikoya yozilmoqda...</i>`
-    : "📖 <i>Hikoya tayyorlanmoqda...</i>";
-  // AI yozayotganda "To'xtatish" tugmasi bo'ladi
-  const stopKb: Keyboard | undefined = hasAgent()
-    ? [[{ text: "⏹ To'xtatish", callback_data: `x:${level}:${step}` }]]
-    : undefined;
+  const tx = t(prefs.base);
+  const agent = hasAgent();
+  const waiting = !agent ? tx.preparing : opts.topic ? tx.writingTopic : tx.writing;
+  const stopKb: Keyboard | undefined = agent ? [[{ text: tx.btnStop, callback_data: `x:${level}:${step}` }]] : undefined;
   let messageId = opts.editMessageId;
   if (messageId) await tg.edit(chatId, messageId, waiting, stopKb);
   else messageId = (await tg.send(chatId, waiting, stopKb))?.message_id;
@@ -134,68 +163,63 @@ async function sendNewStory(
   if (messageId) running.set(key, controller);
   let story: Story | null;
   try {
-    story = await makeStory(chatId, level, opts.topic, opts.lastId, controller.signal);
+    story = await makeStory(chatId, prefs, level, opts.topic, opts.lastId, controller.signal);
   } finally {
     running.delete(key);
   }
   // foydalanuvchi "To'xtatish" ni bosgan bo'lsa — hech narsa yubormaymiz
-  if (!story || controller.signal.aborted || (messageId && (await isCancelled(chatId, messageId)))) return;
+  if (controller.signal.aborted || (messageId && (await isCancelled(chatId, messageId)))) return;
 
-  // Mavzu so'ralgan, lekin AI yoza olmadi: jim turib boshqa mavzu bermaymiz.
-  if (opts.topic && /^o\d+$/.test(story.id)) {
-    pendingTopic.set(chatId, opts.topic);
-    const note =
-      `😔 <b>AI hozir juda band</b> — «${escapeHtml(opts.topic.slice(0, 60))}» mavzusida yoza olmadim.\n` +
-      "Bir daqiqadan so'ng qayta urinib ko'ring yoki hozircha tayyor hikoyani o'qing.";
-    const kb: Keyboard = [
-      [{ text: "🔁 Qayta urinish", callback_data: `t:${level}:${step}` }],
-      [{ text: "📖 Tayyor hikoya", callback_data: `w:${level}::${step}` }],
-    ];
+  if (!story) {
+    // AI yoza olmadi: jim turib boshqa mavzu bermaymiz
+    if (opts.topic) pendingTopic.set(chatId, opts.topic);
+    const kb: Keyboard = [[{ text: tx.btnRetry, callback_data: opts.topic ? `t:${level}:${step}` : `r:${level}:${step}` }]];
+    if (hasOffline(prefs)) kb.push([{ text: tx.btnReady, callback_data: `w:${level}::${step}` }]);
+    const note = opts.topic ? tx.busy(opts.topic) : tx.busyRandom;
     if (messageId) await tg.edit(chatId, messageId, note, kb);
     else await tg.send(chatId, note, kb);
     return;
   }
 
-  const text = renderStory(story, 1, step);
+  const text = renderStory(story, 1, step, { name: opts.name });
   if (messageId) await tg.edit(chatId, messageId, text, storyKeyboard(story, 1, step));
   else await tg.send(chatId, text, storyKeyboard(story, 1, step));
 }
 
-/** Hozir yozilayotgan hikoyalar (shu serverda) — "To'xtatish" ularni darhol uzadi. */
-const running = new Map<string, AbortController>();
+// ---------------- Telegram update turlari (faqat kerakli maydonlar) ----------------
 
-// ---- Telegram update turlari (faqat kerakli maydonlar) ----
-interface TgMessage { message_id: number; chat: { id: number }; text?: string }
-interface TgCallback { id: string; data?: string; message?: TgMessage }
+interface TgUser { id: number; first_name?: string }
+interface TgMessage { message_id: number; chat: { id: number }; text?: string; from?: TgUser }
+interface TgCallback { id: string; data?: string; message?: TgMessage; from?: TgUser }
 export interface TgUpdate { update_id: number; message?: TgMessage; callback_query?: TgCallback }
 
 async function onMessage(msg: TgMessage) {
   const chatId = msg.chat.id;
+  const name = msg.from?.first_name ?? "";
   const text = (msg.text ?? "").trim();
   if (!text) return;
 
-  if (text.startsWith("/start") || text.startsWith("/level")) {
-    await tg.send(chatId, text.startsWith("/start") ? WELCOME : "🎚 Darajangizni tanlang:", levelKeyboard());
-    return;
-  }
-
   const prefs = await loadPrefs(chatId);
-  if (!prefs) {
-    await tg.send(chatId, WELCOME, levelKeyboard());
+  if (text.startsWith("/start") || text.startsWith("/lang") || !prefs) {
+    await tg.send(chatId, chooseLangsText(name), langPickKeyboard([]));
     return;
   }
-  const { level, step } = prefs;
-
+  void markActive(chatId).catch((e) => console.error("store: markActive failed", e));
+  const tx = t(prefs.base);
+  if (text.startsWith("/level")) {
+    await tg.send(chatId, tx.levelQuestion(prefs.target), levelKeyboard(prefs.base));
+    return;
+  }
   if (text.startsWith("/words")) {
-    await tg.send(chatId, STEP_QUESTION, stepKeyboard(level));
+    await tg.send(chatId, tx.stepQuestion, stepKeyboard(prefs.level, prefs.base));
     return;
   }
   if (text.startsWith("/")) {
-    await sendNewStory(chatId, level, step);
+    await sendNewStory(chatId, prefs, prefs.level, prefs.step, { name });
     return;
   }
-  // Oddiy yozilgan matn — mavzu (faqat agent ulangan bo'lsa ishlatiladi)
-  await sendNewStory(chatId, level, step, { topic: text });
+  // Oddiy yozilgan matn — mavzu
+  await sendNewStory(chatId, prefs, prefs.level, prefs.step, { topic: text, name });
 }
 
 async function onCallback(cb: TgCallback) {
@@ -203,142 +227,160 @@ async function onCallback(cb: TgCallback) {
   const data = cb.data ?? "";
   if (!msg) return tg.answer(cb.id);
   const chatId = msg.chat.id;
+  const mid = msg.message_id;
+  const name = cb.from?.first_name ?? "";
   const [kind, a, b, c, d, e] = data.split(":");
+
+  // ---- til tanlash ----
+  if (kind === "g") {
+    const selected = (a ?? "").match(/../g)?.filter(isLang) ?? [];
+    await tg.answer(cb.id);
+    await tg.edit(chatId, mid, chooseLangsText(name), langPickKeyboard(selected));
+    return;
+  }
+  if (kind === "b") {
+    const [x, y] = (a ?? "").match(/../g)?.filter(isLang) ?? [];
+    if (!x || !y || x === y) return tg.answer(cb.id);
+    await tg.answer(cb.id);
+    await tg.edit(chatId, mid, chooseMainText(x, y), mainPickKeyboard(x, y));
+    return;
+  }
+  if (kind === "p") {
+    const base = (a ?? "").slice(0, 2);
+    const target = (a ?? "").slice(2, 4);
+    if (!isLang(base) || !isLang(target) || base === target) return tg.answer(cb.id);
+    const old = await loadPrefs(chatId);
+    const prefs: Prefs = { ...(old ?? DEFAULT_PREFS), base, target };
+    try {
+      await savePrefs(chatId, prefs);
+    } catch (err) {
+      console.error("store: savePrefs failed", err);
+    }
+    await tg.answer(cb.id, `${FLAG[base]} → ${FLAG[target]} ✅`);
+    const tx = t(base);
+    await tg.edit(chatId, mid, `${tx.intro(name, target)}\n\n${tx.levelQuestion(target)}`, levelKeyboard(base));
+    return;
+  }
+  if (kind === "L") {
+    await tg.answer(cb.id);
+    await tg.clearButtons(chatId, mid);
+    await tg.send(chatId, chooseLangsText(name), langPickKeyboard([]));
+    return;
+  }
+
+  // qolgan hamma tugmalar uchun sozlamalar kerak
+  const prefs = (await loadPrefs(chatId)) ?? DEFAULT_PREFS;
+  const tx = t(prefs.base);
+  void markActive(chatId).catch((err) => console.error("store: markActive failed", err));
 
   // daraja tanlandi -> so'z sonini so'raymiz
   if (kind === "l" && isLevel(a)) {
-    await tg.answer(cb.id, `${a} tanlandi ✅`);
     try {
-      const old = await loadPrefs(chatId);
-      await savePrefs(chatId, { level: a, step: old?.step ?? DEFAULT_STEP });
-    } catch (e) {
-      console.error("store: savePrefs failed", e);
+      await savePrefs(chatId, { ...prefs, level: a });
+    } catch (err) {
+      console.error("store: savePrefs failed", err);
     }
-    await tg.edit(chatId, msg.message_id, STEP_QUESTION, stepKeyboard(a));
+    await tg.answer(cb.id, tx.toastLevel(a));
+    await tg.edit(chatId, mid, tx.stepQuestion, stepKeyboard(a, prefs.base));
     return;
   }
 
-  // so'z soni tanlandi -> hikoya
+  // so'z soni tanlandi -> mavzu so'raymiz
   if (kind === "s" && isLevel(a)) {
     const step = parseStep(b);
+    const next = { ...prefs, level: a, step };
     try {
-      await savePrefs(chatId, { level: a, step });
-    } catch (e) {
-      console.error("store: savePrefs failed", e);
+      await savePrefs(chatId, next);
+    } catch (err) {
+      console.error("store: savePrefs failed", err);
     }
-    await tg.answer(cb.id, `Har safar ${step} ta so'z ✅`);
-    if (hasAgent()) await tg.edit(chatId, msg.message_id, TOPIC_QUESTION, topicKeyboard(a, step));
-    else await sendNewStory(chatId, a, step, { editMessageId: msg.message_id });
+    await tg.answer(cb.id, tx.toastStep(step));
+    if (hasAgent()) await tg.edit(chatId, mid, tx.topicQuestion, topicKeyboard(a, step, prefs.base));
+    else await sendNewStory(chatId, next, a, step, { editMessageId: mid, name });
     return;
   }
 
-  // tasodifiy mavzu
+  // tasodifiy mavzu (va eslatmadagi "Davom ettiramiz")
   if (kind === "r") {
-    const level = isLevel(a) ? a : DEFAULT_LEVEL;
+    const level = isLevel(a) ? a : prefs.level;
     await tg.answer(cb.id);
-    await sendNewStory(chatId, level, parseStep(b), { editMessageId: msg.message_id });
+    await sendNewStory(chatId, prefs, level, b ? parseStep(b) : prefs.step, { editMessageId: mid, name });
     return;
   }
 
   // mavzuni o'zi yozadi
   if (kind === "m") {
-    const level = isLevel(a) ? a : DEFAULT_LEVEL;
-    await tg.answer(cb.id, "Mavzuni yozing ✍️");
-    await tg.edit(chatId, msg.message_id, WRITE_TOPIC, [
-      [{ text: "🎲 Baribir tasodifiy bo'lsin", callback_data: `r:${level}:${parseStep(b)}` }],
-    ]);
+    const level = isLevel(a) ? a : prefs.level;
+    await tg.answer(cb.id, tx.toastWrite);
+    await tg.edit(chatId, mid, tx.writeTopic, [[{ text: tx.btnStillRandom, callback_data: `r:${level}:${parseStep(b)}` }]]);
     return;
   }
 
   // hikoya yozishni to'xtatish
   if (kind === "x") {
-    const level = isLevel(a) ? a : DEFAULT_LEVEL;
-    const step = parseStep(b);
-    await tg.answer(cb.id, "To'xtatildi ⏹");
-    running.get(`${chatId}:${msg.message_id}`)?.abort();
+    const level = isLevel(a) ? a : prefs.level;
+    await tg.answer(cb.id, tx.toastStopped);
+    running.get(`${chatId}:${mid}`)?.abort();
     try {
-      await markCancelled(chatId, msg.message_id);
-    } catch (e) {
-      console.error("store: markCancelled failed", e);
+      await markCancelled(chatId, mid);
+    } catch (err) {
+      console.error("store: markCancelled failed", err);
     }
-    await tg.edit(
-      chatId, msg.message_id,
-      "⏹ <b>To'xtatildi.</b>\n\nYangi mavzuni yozib yuboring ✍️ yoki tasodifiy hikoya tanlang.",
-      [[{ text: "🎲 Tasodifiy mavzu", callback_data: `r:${level}:${step}` }]],
-    );
-    return;
-  }
-
-  if (kind === "c") {
-    await tg.answer(cb.id);
-    await tg.clearButtons(chatId, msg.message_id);
-    await tg.send(chatId, "🎚 Darajangizni tanlang:", levelKeyboard());
-    return;
-  }
-
-  if (kind === "k") {
-    await tg.answer(cb.id);
-    const level = isLevel(a) ? a : (await loadPrefs(chatId))?.level ?? DEFAULT_LEVEL;
-    await tg.clearButtons(chatId, msg.message_id);
-    await tg.send(chatId, STEP_QUESTION, stepKeyboard(level));
-    return;
-  }
-
-  if (kind === "w") {
-    await tg.answer(cb.id);
-    const level = isLevel(a) ? a : (await loadPrefs(chatId))?.level ?? DEFAULT_LEVEL;
-    const step = c ? parseStep(c) : (await loadPrefs(chatId))?.step ?? DEFAULT_STEP;
-    await tg.clearButtons(chatId, msg.message_id);
-    await sendNewStory(chatId, level, step, { lastId: b });
+    await tg.edit(chatId, mid, tx.stopped, [[{ text: tx.btnRandom, callback_data: `r:${level}:${parseStep(b)}` }]]);
     return;
   }
 
   // mavzu bo'yicha qayta urinish
   if (kind === "t") {
-    const level = isLevel(a) ? a : (await loadPrefs(chatId))?.level ?? DEFAULT_LEVEL;
-    const step = parseStep(b);
+    const level = isLevel(a) ? a : prefs.level;
     const topic = pendingTopic.get(chatId);
-    if (!topic) {
-      await tg.answer(cb.id, "Mavzuni yana bir bor yozib yuboring 🙂");
-      return;
-    }
-    await tg.answer(cb.id, "Qayta urinyapman...");
-    await sendNewStory(chatId, level, step, { topic, editMessageId: msg.message_id });
+    if (!topic) return tg.answer(cb.id, tx.toastRetypeTopic);
+    await tg.answer(cb.id, tx.toastRetry);
+    await sendNewStory(chatId, prefs, level, parseStep(b), { topic, editMessageId: mid, name });
     return;
   }
 
-  // lug'atni ochish / yopish (o'sha xabarning o'zida)
-  if (kind === "d") {
-    const level = isLevel(c) ? c : DEFAULT_LEVEL;
-    const step = parseStep(d);
-    const show = e === "1";
-    const found = await getStory(a ?? "");
-    if (!found) {
-      await tg.answer(cb.id, "Bu matn eskirib qolibdi — 🔄 Yangisi ni bosing 🙂");
-      return;
-    }
-    const story = { ...found, level };
-    const stage = Math.max(1, Number(b) || 1);
+  if (kind === "c") {
     await tg.answer(cb.id);
-    await tg.edit(chatId, msg.message_id, renderStory(story, stage, step, show), storyKeyboard(story, stage, step, show));
+    await tg.clearButtons(chatId, mid);
+    await tg.send(chatId, tx.levelQuestion(prefs.target), levelKeyboard(prefs.base));
     return;
   }
 
-  if (kind === "n") {
-    const level = isLevel(c) ? c : DEFAULT_LEVEL;
+  if (kind === "k") {
+    await tg.answer(cb.id);
+    await tg.clearButtons(chatId, mid);
+    await tg.send(chatId, tx.stepQuestion, stepKeyboard(isLevel(a) ? a : prefs.level, prefs.base));
+    return;
+  }
+
+  if (kind === "w") {
+    await tg.answer(cb.id);
+    const level = isLevel(a) ? a : prefs.level;
+    await tg.clearButtons(chatId, mid);
+    await sendNewStory(chatId, prefs, level, c ? parseStep(c) : prefs.step, { lastId: b, name });
+    return;
+  }
+
+  // lug'atni ochish / yopish va keyingi bosqich (o'sha xabarning o'zida)
+  if (kind === "d" || kind === "n") {
+    const level = isLevel(c) ? c : prefs.level;
     const step = parseStep(d);
     const found = await getStory(a ?? "");
     if (!found) {
-      await tg.answer(cb.id, "Bu matn eskirib qolibdi — yangisini yuboraman 🙂");
-      await tg.clearButtons(chatId, msg.message_id);
-      await sendNewStory(chatId, level, step);
+      await tg.answer(cb.id, tx.toastExpired);
+      await tg.clearButtons(chatId, mid);
+      await sendNewStory(chatId, prefs, level, step, { name });
       return;
     }
     const story = { ...found, level };
     const stages = stageCount(rankedCount(story.segments), step);
     const stage = Math.min(stages, Math.max(1, Number(b) || 1));
-    await tg.answer(cb.id, stage === stages ? "Hammasi inglizcha! 🏁" : `+${step} ta so'z 🇬🇧`);
-    await tg.edit(chatId, msg.message_id, renderStory(story, stage, step), storyKeyboard(story, stage, step));
+    const show = kind === "d" && e === "1";
+    const target = story.target ?? "en";
+    const ui = story.base ?? "uz";
+    await tg.answer(cb.id, kind === "d" ? undefined : stage === stages ? t(ui).toastAll(target) : t(ui).toastMore(step, target));
+    await tg.edit(chatId, mid, renderStory(story, stage, step, { showDict: show, name }), storyKeyboard(story, stage, step, show));
     return;
   }
 

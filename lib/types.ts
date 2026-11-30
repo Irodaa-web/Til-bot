@@ -1,21 +1,21 @@
 export const LEVELS = ["A1", "A2", "B1", "B2", "C1"] as const;
 export type Level = (typeof LEVELS)[number];
 
-export const LEVEL_LABELS: Record<Level, string> = {
-  A1: "🌱 A1 — Boshlang'ich",
-  A2: "🌿 A2 — Elementar",
-  B1: "🌳 B1 — O'rta",
-  B2: "🚀 B2 — O'rtadan yuqori",
-  C1: "👑 C1 — Yuqori",
-};
+/** Bot tillari: asosiy til (hikoya shu tilda) va o'rganiladigan til. */
+export const LANGS = ["uz", "ru", "en"] as const;
+export type Lang = (typeof LANGS)[number];
+export function isLang(x: unknown): x is Lang {
+  return typeof x === "string" && (LANGS as readonly string[]).includes(x);
+}
 
 export function isLevel(x: unknown): x is Level {
   return typeof x === "string" && (LEVELS as readonly string[]).includes(x);
 }
 
 /**
- * Matn bo'laklari. `en` bo'sh bo'lsa — oddiy o'zbekcha bo'lak.
- * `rank` — qaysi bosqichda inglizchaga aylanishi (1 = birinchi bo'lib).
+ * Matn bo'laklari. `text` — asosiy tildagi so'z, `en` — o'rganilayotgan tildagi tarjimasi
+ * (nomi tarixiy: endi ruscha yoki o'zbekcha ham bo'lishi mumkin). `en` bo'sh — oddiy bo'lak.
+ * `rank` — qaysi bosqichda tarjimaga aylanishi (1 = birinchi bo'lib).
  */
 export interface Segment {
   text: string;
@@ -28,11 +28,15 @@ export interface Segment {
 export interface Story {
   id: string;
   level: Level;
+  /** Asosiy til (hikoya shu tilda). Bo'lmasa — "uz". */
+  base?: Lang;
+  /** O'rganilayotgan til. Bo'lmasa — "en". */
+  target?: Lang;
   title: string;
   segments: Segment[];
-  /** To'liq inglizcha tarjima (ixtiyoriy). */
+  /** O'rganilayotgan tildagi to'liq tarjima (ixtiyoriy). */
   full?: string;
-  /** Har bir gapning to'g'ri inglizcha tarjimasi (segment.s bo'yicha). */
+  /** Har bir gapning o'rganilayotgan tildagi to'g'ri tarjimasi (segment.s bo'yicha). */
   sentences?: string[];
 }
 
@@ -42,4 +46,12 @@ export const DEFAULT_STEP = 5;
 export function parseStep(x: unknown): number {
   const n = Number(x);
   return (STEPS as readonly number[]).includes(n) ? n : DEFAULT_STEP;
+}
+
+/** Foydalanuvchi sozlamalari. */
+export interface Prefs {
+  level: Level;
+  step: number;
+  base: Lang;
+  target: Lang;
 }

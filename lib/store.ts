@@ -1,6 +1,6 @@
 import { del, head, list, put } from "@vercel/blob";
 import type { Level, Story } from "./types.js";
-import { isLevel, parseStep } from "./types.js";
+import { isLang, isLevel, parseStep, type Prefs } from "./types.js";
 
 /**
  * Saqlash: Vercel Blob (agar ulangan bo'lsa), aks holda xotira (faqat sinov uchun).
@@ -42,16 +42,28 @@ export async function loadStory(id: string): Promise<Story | null> {
   }
 }
 
-/** Foydalanuvchi sozlamalari: daraja va har bosqichdagi so'z soni. */
-export interface Prefs { level: Level; step: number }
 const memPrefs = new Map<number, Prefs>();
 
-/** Blob'da fayl nomining o'zida saqlanadi: u/<chatId>/<LEVEL>-<step> */
+/**
+ * Sozlamalar Blob'da fayl nomining o'zida saqlanadi: u/<chatId>/<LEVEL>-<step>-<base><target>
+ * (masalan u/123/A2-5-uzen). Eski "A2-5" ko'rinishi o'zbekcha -> inglizcha deb o'qiladi.
+ */
+function prefsName(p: Prefs): string {
+  return `${p.level}-${p.step}-${p.base}${p.target}`;
+}
+function parsePrefsName(name: string): Prefs | null {
+  const [level, step, pair = "uzen"] = name.split("-");
+  const base = pair.slice(0, 2);
+  const target = pair.slice(2, 4);
+  if (!isLevel(level) || !isLang(base) || !isLang(target) || base === target) return null;
+  return { level, step: parseStep(step), base, target };
+}
+
 export async function savePrefs(chatId: number, prefs: Prefs): Promise<void> {
   memPrefs.set(chatId, prefs);
   if (!useBlob()) return;
   const prefix = `u/${chatId}/`;
-  const name = `${prefs.level}-${prefs.step}`;
+  const name = prefsName(prefs);
   const { blobs } = await list({ prefix });
   const old = blobs.filter((b) => b.pathname !== prefix + name).map((b) => b.url);
   if (!blobs.some((b) => b.pathname === prefix + name)) {
@@ -67,9 +79,8 @@ export async function loadPrefs(chatId: number): Promise<Prefs | null> {
   try {
     const { blobs } = await list({ prefix: `u/${chatId}/` });
     for (const b of blobs) {
-      const [level, step] = (b.pathname.split("/").pop() ?? "").split("-");
-      if (isLevel(level)) {
-        const prefs = { level, step: parseStep(step) };
+      const prefs = parsePrefsName(b.pathname.split("/").pop() ?? "");
+      if (prefs) {
         memPrefs.set(chatId, prefs);
         return prefs;
       }
@@ -78,6 +89,75 @@ export async function loadPrefs(chatId: number): Promise<Prefs | null> {
   } catch {
     return null;
   }
+}
+
+/** Blob'dagi barcha fayllarni prefiks bo'yicha (sahifalab) ro'yxatlaydi. */
+async function listAll(prefix: string): Promise<string[]> {
+  const out: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const res = await list({ prefix, cursor, limit: 1000 });
+    out.push(...res.blobs.map((b) => b.pathname));
+    cursor = res.hasMore ? res.cursor : undefined;
+  } while (cursor);
+  return out;
+}
+
+/** Barcha foydalanuvchilar va ularning sozlamalari (eslatmalar uchun). */
+export async function listUsers(): Promise<Map<number, Prefs>> {
+  if (!useBlob()) return new Map(memPrefs);
+  const users = new Map<number, Prefs>();
+  for (const path of await listAll("u/")) {
+    const [, id, name] = path.split("/");
+    const prefs = parsePrefsName(name ?? "");
+    if (prefs && Number(id)) users.set(Number(id), prefs);
+  }
+  return users;
+}
+
+// ---------------- kunlik faollik (eslatma uchun) ----------------
+
+/** Toshkent vaqti bo'yicha sana: 2026-11-30. */
+export function tashkentDate(offsetDays = 0, now = Date.now()): string {
+  return new Date(now + 5 * 3600_000 - offsetDays * 86400_000).toISOString().slice(0, 10);
+}
+
+const memActive = new Set<string>();
+
+/** Foydalanuvchi bugun shug'ullandi (kuniga bir marta yoziladi). */
+export async function markActive(chatId: number): Promise<void> {
+  const key = `a/${tashkentDate()}/${chatId}`;
+  if (memActive.has(key)) return;
+  memActive.add(key);
+  if (!useBlob()) return;
+  await put(key, "1", { access: "public", addRandomSuffix: false, allowOverwrite: true });
+}
+
+/** Berilgan kuni faol bo'lgan foydalanuvchilar. */
+export async function activeOn(date: string): Promise<Set<number>> {
+  const prefix = `a/${date}/`;
+  const ids = useBlob()
+    ? await listAll(prefix)
+    : [...memActive].filter((k) => k.startsWith(prefix));
+  return new Set(ids.map((p) => Number(p.split("/").pop())).filter(Boolean));
+}
+
+/** Bugungi eslatma yuborilganmi (kuniga bir marta). true qaytsa — hozir belgilandi. */
+const memReminded = new Set<string>();
+export async function claimReminderRun(date: string): Promise<boolean> {
+  const key = `r/${date}`;
+  if (memReminded.has(key)) return false;
+  if (useBlob()) {
+    try {
+      await head(key);
+      return false;
+    } catch {
+      /* hali yuborilmagan */
+    }
+    await put(key, "1", { access: "public", addRandomSuffix: false, allowOverwrite: true });
+  }
+  memReminded.add(key);
+  return true;
 }
 
 /**

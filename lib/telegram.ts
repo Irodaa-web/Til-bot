@@ -35,12 +35,14 @@ export const tg = {
   answer: (callback_query_id: string, text?: string) =>
     call("answerCallbackQuery", { callback_query_id, text }),
   typing: (chat_id: number) => call("sendChatAction", { chat_id, action: "typing" }),
+  getChat: (chat_id: number): Promise<{ first_name?: string } | undefined> => call("getChat", { chat_id }),
   setWebhook: (url: string, secret_token: string) =>
     call("setWebhook", { url, secret_token, allowed_updates: ["message", "callback_query"], drop_pending_updates: true }),
   setCommands: () =>
     call("setMyCommands", {
       commands: [
-        { command: "start", description: "Boshlash" },
+        { command: "start", description: "Boshlash / Начать / Start" },
+        { command: "lang", description: "Tillar / Языки / Languages" },
         { command: "new", description: "Yangi matn" },
         { command: "level", description: "Darajani o'zgartirish" },
         { command: "words", description: "So'z sonini o'zgartirish" },

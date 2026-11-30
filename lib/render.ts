@@ -1,4 +1,5 @@
-import type { Segment, Story } from "./types.js";
+import type { Lang, Segment, Story } from "./types.js";
+import { t } from "./i18n.js";
 
 export function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -103,8 +104,8 @@ export function renderText(segments: Segment[], stage: number, step: number, sen
 
 const UZ_SUFFIX = /-(ga|ka|qa|da|ta|dan|tan|ni|ning)$/;
 
-/** Hozir ko'rinib turgan inglizcha so'zlar lug'ati (yangilari birinchi). */
-export function dictionary(segments: Segment[], stage: number, step: number): string[] {
+/** Hozir ko'rinib turgan tarjima so'zlar lug'ati (yangilari birinchi). */
+export function dictionary(segments: Segment[], stage: number, step: number, base: Lang = "uz"): string[] {
   const total = rankedCount(segments);
   const cut = cutoffFor(total, stage, step);
   const prevCut = cutoffFor(total, stage - 1, step);
@@ -112,16 +113,23 @@ export function dictionary(segments: Segment[], stage: number, step: number): st
   const rows: { line: string; fresh: boolean }[] = [];
   for (const s of segments) {
     if (s.rank === 0 || s.rank > cut) continue;
-    const en = s.en.replace(UZ_SUFFIX, "");
-    const key = en.toLowerCase();
-    if (seen.has(key) || en.toLowerCase() === s.text.toLowerCase()) continue;
+    // o'zbekcha qo'shimchani (school-ga) lug'atda ko'rsatmaymiz
+    const tr = base === "uz" ? s.en.replace(UZ_SUFFIX, "") : s.en;
+    const key = tr.toLowerCase();
+    if (seen.has(key) || tr.toLowerCase() === s.text.toLowerCase()) continue;
     seen.add(key);
-    rows.push({ line: `${escapeHtml(en)} — ${escapeHtml(s.text.toLowerCase())}`, fresh: s.rank > prevCut });
+    rows.push({ line: `${escapeHtml(tr)} — ${escapeHtml(s.text.toLowerCase())}`, fresh: s.rank > prevCut });
   }
   return [...rows.filter((r) => r.fresh), ...rows.filter((r) => !r.fresh)].map((r) => (r.fresh ? `✨ ${r.line}` : `• ${r.line}`));
 }
 
-export function renderStory(story: Story, stage: number, step: number, showDict = false): string {
+export function renderStory(
+  story: Story, stage: number, step: number,
+  opts: { showDict?: boolean; name?: string } = {},
+): string {
+  const ui: Lang = story.base ?? "uz";
+  const target: Lang = story.target ?? "en";
+  const tx = t(ui);
   const total = rankedCount(story.segments);
   const stages = stageCount(total, step);
   const cut = cutoffFor(total, stage, step);
@@ -130,19 +138,16 @@ export function renderStory(story: Story, stage: number, step: number, showDict 
     "",
     renderText(story.segments, stage, step, story.sentences),
     "",
-    `🇬🇧 ${cut}/${total} so'z inglizcha  ·  ${stage}/${stages} bosqich  ·  ${story.level}`,
+    `${tx.footer(cut, total, target, stage, stages)}  ·  ${story.level}`,
   ];
 
-  if (showDict) {
-    const dict = dictionary(story.segments, stage, step);
-    lines.push("", "📖 <b>Lug'at</b> — taxminlaringiz to'g'rimi? (✨ — yangi so'zlar)");
-    lines.push(dict.length ? dict.join("\n") : "<i>Hali inglizcha so'z yo'q.</i>");
+  if (opts.showDict) {
+    const dict = dictionary(story.segments, stage, step, ui);
+    lines.push("", tx.dictTitle);
+    lines.push(dict.length ? dict.join("\n") : tx.dictEmpty);
   }
 
-  if (stage >= stages) {
-    lines.push("", "🏆 <b>Barakalla!</b> Butun hikoyani inglizcha o'qidingiz. Yangisini sinab ko'ring!");
-  } else if (stage === 1) {
-    lines.push("", "💡 <i>Tarjima qilmang — shunchaki o'qing. O'qib bo'lgach, 📖 Lug'at tugmasi bilan o'zingizni tekshiring.</i>");
-  }
+  if (stage >= stages) lines.push("", tx.done(opts.name ?? "", target));
+  else if (stage === 1) lines.push("", tx.hintFirst);
   return lines.join("\n");
 }

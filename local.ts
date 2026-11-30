@@ -34,12 +34,19 @@ if (!me.ok) {
 }
 await api("deleteWebhook"); // agar oldin serverga ulangan bo'lsa, uzib qo'yamiz
 await tg.setCommands();
-console.log("Til-bot v4 (AI agent + to'g'ri grammatika)");
+console.log("Til-bot v5 (3 til + kunlik eslatma)");
 console.log(`✅ Bot ishga tushdi: https://t.me/${me.result.username}`);
 const { agentName } = await import("./lib/agent.js");
 const agent = agentName();
 console.log(agent ? `🤖 Agent: ${agent === "gemini" ? "Google Gemini (bepul)" : "Claude"} ulangan` : "📚 Rejim: tayyor hikoyalar (agent ulanmagan)");
 console.log("To'xtatish uchun: Ctrl + C");
+
+// Kunlik eslatma: har kuni soat 20:00 dan keyin (Toshkent vaqti) bir marta
+const { runReminders } = await import("./lib/remind.js");
+setInterval(() => {
+  const hour = new Date(Date.now() + 5 * 3600_000).getUTCHours();
+  if (hour >= 20) runReminders().catch((e) => console.warn("Eslatma xatosi:", e));
+}, 10 * 60_000);
 
 let offset = 0;
 for (;;) {
