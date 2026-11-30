@@ -134,26 +134,67 @@ function toGeminiSchema(s: any): any {
   return out;
 }
 
+/**
+ * Bepul modellar ro'yxati: biri band bo'lsa (503) yoki limiti tugasa (429), keyingisi sinaladi.
+ * GEMINI_MODEL berilsa, u birinchi sinaladi.
+ */
+function geminiModels(): string[] {
+  const list = [
+    process.env.GEMINI_MODEL?.trim(),
+    "gemini-flash-latest",
+    "gemini-flash-lite-latest",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+  ].filter((m): m is string => Boolean(m));
+  return [...new Set(list)];
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 async function callGemini(prompt: string): Promise<string | null> {
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest";
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY!.trim() },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM }] },
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: "application/json", responseSchema: toGeminiSchema(SCHEMA) },
-    }),
-    signal: AbortSignal.timeout(40_000),
+  const deadline = Date.now() + 48_000; // Vercel funksiyasi 60 soniyada tugaydi
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: { responseMimeType: "application/json", responseSchema: toGeminiSchema(SCHEMA) },
   });
-  const data: any = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    // 429 = bepul limit tugadi, 400/403 = kalit noto'g'ri
-    console.error(`agent(gemini): HTTP ${res.status}:`, data?.error?.message ?? "");
-    return null;
+  const models = geminiModels();
+  // har bir model bir marta, keyin band bo'lganlarini yana bir marta
+  const attempts = [...models, ...models];
+  for (let i = 0; i < attempts.length; i++) {
+    const model = attempts[i];
+    const left = deadline - Date.now();
+    if (left < 6_000) break;
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY!.trim() },
+        body,
+        signal: AbortSignal.timeout(Math.min(30_000, left)),
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (res.ok) {
+        const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("");
+        if (text && toStory(text)) {
+          if (i > 0) console.log(`agent(gemini): ${model} javob berdi (${i + 1}-urinish)`);
+          return text;
+        }
+        console.warn(`agent(gemini): ${model} yaroqsiz javob berdi`);
+        continue;
+      }
+      console.warn(`agent(gemini): ${model} HTTP ${res.status}: ${data?.error?.message ?? ""}`);
+      // kalit noto'g'ri yoki ruxsat yo'q — boshqa model ham yordam bermaydi
+      if (res.status === 400 || res.status === 401 || res.status === 403) {
+        if (!/model|not found|not supported/i.test(data?.error?.message ?? "")) return null;
+      }
+      // 503/500/429/404 — keyingi modelga o'tamiz; ikkinchi aylanishda biroz kutamiz
+      if (i >= models.length - 1) await sleep(1_500);
+    } catch (e) {
+      console.warn(`agent(gemini): ${model} ulanmadi: ${(e as Error).message}`);
+    }
   }
-  const parts = data?.candidates?.[0]?.content?.parts ?? [];
-  return parts.map((p: any) => p.text ?? "").join("") || null;
+  console.error("agent(gemini): barcha modellar band yoki javob bermadi");
+  return null;
 }
 
 // ---------------- Claude (pullik, ixtiyoriy) ----------------

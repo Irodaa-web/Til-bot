@@ -91,6 +91,21 @@ globalThis.fetch = (async (url: string, init: any) => {
 }) as any;
 const viaGemini = await generateStory("A2");
 assert.equal(viaGemini?.title, "🍞 Novvoyxonada");
+// birinchi model band (503) -> keyingi model javob beradi
+const tried: string[] = [];
+globalThis.fetch = (async (url: string, init: any) => {
+  if (String(url).includes("generativelanguage")) {
+    const model = String(url).split("/models/")[1].split(":")[0];
+    tried.push(model);
+    if (tried.length === 1) return new Response(JSON.stringify({ error: { message: "high demand" } }), { status: 503 });
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: sample }] } }] }));
+  }
+  return realFetch(url, init);
+}) as any;
+assert.equal((await generateStory("A2"))?.title, "🍞 Novvoyxonada");
+assert.equal(tried.length, 2);
+assert.notEqual(tried[0], tried[1]);
+console.log("\n503 dan keyin sinalgan modellar:", tried.join(" -> "));
 // Gemini xato qaytarsa -> null (bot tayyor hikoyaga o'tadi)
 globalThis.fetch = (async (url: string, init: any) =>
   String(url).includes("generativelanguage") ? new Response(JSON.stringify({ error: { message: "quota" } }), { status: 429 }) : realFetch(url, init)) as any;
@@ -137,5 +152,32 @@ console.log("\nbot (oxirgi) ->\n" + strip(lastEdit().body.text).split("\n").slic
 
 await handleUpdate(cb(data));
 await handleUpdate(cb("k:A1"));
+
+
 assert.match(calls.at(-1)!.body.text, /nechta yangi so'z/);
+
+// AI band bo'lganda mavzu so'ralsa: halol xabar va qayta urinish tugmasi
+process.env.GEMINI_API_KEY = "test-key";
+const savedFetch = globalThis.fetch;
+globalThis.fetch = (async (url: string, init: any) =>
+  String(url).includes("generativelanguage")
+    ? new Response(JSON.stringify({ error: { message: "high demand" } }), { status: 503 })
+    : savedFetch(url, init)) as any;
+const t0 = Date.now();
+await handleUpdate(msg("bozorda"));
+const busy = lastEdit().body;
+assert.match(busy.text, /AI hozir juda band/);
+assert.match(busy.text, /bozorda/);
+const retry = busy.reply_markup.inline_keyboard[0][0].callback_data;
+assert.match(retry, /^t:A1:3$/);
+console.log(`\nAI band holati (${Date.now() - t0} ms) ->\n` + strip(busy.text));
+// keyin AI javob beradi -> o'sha mavzuda hikoya
+globalThis.fetch = (async (url: string, init: any) =>
+  String(url).includes("generativelanguage")
+    ? new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: sample }] } }] }))
+    : savedFetch(url, init)) as any;
+await handleUpdate(cb(retry));
+assert.match(lastEdit().body.text, /Novvoyxonada/);
+globalThis.fetch = savedFetch;
+delete process.env.GEMINI_API_KEY;
 console.log("\n✅ smoke test o'tdi, Telegram chaqiruvlari:", calls.length);

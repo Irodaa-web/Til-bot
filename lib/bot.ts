@@ -1,6 +1,6 @@
 import { generateStory, hasAgent } from "./agent.js";
 import { offlineStory, randomOfflineStory } from "./offline.js";
-import { rankedCount, renderStory, stageCount } from "./render.js";
+import { escapeHtml, rankedCount, renderStory, stageCount } from "./render.js";
 import { loadLevel, loadStory, newId, saveLevel, saveStory } from "./store.js";
 import { tg, type Keyboard } from "./telegram.js";
 import { DEFAULT_STEP, LEVEL_LABELS, LEVELS, STEPS, isLevel, parseStep, type Level, type Story } from "./types.js";
@@ -62,6 +62,8 @@ function storyKeyboard(story: Story, stage: number, step: number, showDict = fal
 
 // ---- foydalanuvchi sozlamalari va o'qilgan hikoyalar (xotirada) ----
 const steps = new Map<number, number>();
+/** AI band bo'lib yozilmay qolgan mavzu ("🔁 Qayta urinish" tugmasi uchun). */
+const pendingTopic = new Map<number, string>();
 const recent = new Map<number, string[]>();
 function remember(chatId: number, id: string) {
   const list = (recent.get(chatId) ?? []).filter((x) => x !== id);
@@ -106,6 +108,22 @@ async function sendNewStory(
   await tg.typing(chatId);
 
   const story = await makeStory(chatId, level, opts.topic, opts.lastId);
+
+  // Mavzu so'ralgan, lekin AI yoza olmadi: jim turib boshqa mavzu bermaymiz.
+  if (opts.topic && /^o\d+$/.test(story.id)) {
+    pendingTopic.set(chatId, opts.topic);
+    const note =
+      `😔 <b>AI hozir juda band</b> — «${escapeHtml(opts.topic.slice(0, 60))}» mavzusida yoza olmadim.\n` +
+      "Bir daqiqadan so'ng qayta urinib ko'ring yoki hozircha tayyor hikoyani o'qing.";
+    const kb: Keyboard = [
+      [{ text: "🔁 Qayta urinish", callback_data: `t:${level}:${step}` }],
+      [{ text: "📖 Tayyor hikoya", callback_data: `w:${level}::${step}` }],
+    ];
+    if (messageId) await tg.edit(chatId, messageId, note, kb);
+    else await tg.send(chatId, note, kb);
+    return;
+  }
+
   const text = renderStory(story, 1, step);
   if (messageId) await tg.edit(chatId, messageId, text, storyKeyboard(story, 1, step));
   else await tg.send(chatId, text, storyKeyboard(story, 1, step));
@@ -194,6 +212,20 @@ async function onCallback(cb: TgCallback) {
     const step = c ? parseStep(c) : steps.get(chatId) ?? DEFAULT_STEP;
     await tg.clearButtons(chatId, msg.message_id);
     await sendNewStory(chatId, level, step, { lastId: b });
+    return;
+  }
+
+  // mavzu bo'yicha qayta urinish
+  if (kind === "t") {
+    const level = isLevel(a) ? a : (await loadLevel(chatId)) ?? DEFAULT_LEVEL;
+    const step = parseStep(b);
+    const topic = pendingTopic.get(chatId);
+    if (!topic) {
+      await tg.answer(cb.id, "Mavzuni yana bir bor yozib yuboring 🙂");
+      return;
+    }
+    await tg.answer(cb.id, "Qayta urinyapman...");
+    await sendNewStory(chatId, level, step, { topic, editMessageId: msg.message_id });
     return;
   }
 
