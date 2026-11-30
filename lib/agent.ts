@@ -151,7 +151,7 @@ function geminiModels(): string[] {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function callGemini(prompt: string): Promise<string | null> {
+async function callGemini(prompt: string, stop?: AbortSignal): Promise<string | null> {
   const deadline = Date.now() + 48_000; // Vercel funksiyasi 60 soniyada tugaydi
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: SYSTEM }] },
@@ -164,13 +164,15 @@ async function callGemini(prompt: string): Promise<string | null> {
   for (let i = 0; i < attempts.length; i++) {
     const model = attempts[i];
     const left = deadline - Date.now();
-    if (left < 6_000) break;
+    if (left < 6_000 || stop?.aborted) break;
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY!.trim() },
         body,
-        signal: AbortSignal.timeout(Math.min(30_000, left)),
+        signal: stop
+          ? AbortSignal.any([AbortSignal.timeout(Math.min(30_000, left)), stop])
+          : AbortSignal.timeout(Math.min(30_000, left)),
       });
       const data: any = await res.json().catch(() => ({}));
       if (res.ok) {
@@ -190,6 +192,7 @@ async function callGemini(prompt: string): Promise<string | null> {
       // 503/500/429/404 — keyingi modelga o'tamiz; ikkinchi aylanishda biroz kutamiz
       if (i >= models.length - 1) await sleep(1_500);
     } catch (e) {
+      if (stop?.aborted) return null; // foydalanuvchi to'xtatdi
       console.warn(`agent(gemini): ${model} ulanmadi: ${(e as Error).message}`);
     }
   }
@@ -200,7 +203,7 @@ async function callGemini(prompt: string): Promise<string | null> {
 // ---------------- Claude (pullik, ixtiyoriy) ----------------
 
 let claude: Anthropic | null = null;
-async function callClaude(prompt: string): Promise<string | null> {
+async function callClaude(prompt: string, stop?: AbortSignal): Promise<string | null> {
   claude ??= new Anthropic({ timeout: 45_000, maxRetries: 1 });
   try {
     const response = await claude.beta.messages.create({
@@ -211,7 +214,7 @@ async function callClaude(prompt: string): Promise<string | null> {
       output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
       system: SYSTEM,
       messages: [{ role: "user", content: prompt }],
-    });
+    }, { signal: stop });
     if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens") {
       console.warn("agent(claude): stop_reason", response.stop_reason);
       return null;
@@ -261,12 +264,13 @@ export function toStory(raw: string): GeneratedStory | null {
 }
 
 /** Agent: yangi hikoya yaratadi. Xato bo'lsa null qaytaradi (bot tayyor hikoyaga o'tadi). */
-export async function generateStory(level: Level, userTopic?: string): Promise<GeneratedStory | null> {
+export async function generateStory(level: Level, userTopic?: string, stop?: AbortSignal): Promise<GeneratedStory | null> {
   const name = agentName();
   if (!name) return null;
   const prompt = buildPrompt(level, userTopic);
   try {
-    const raw = name === "gemini" ? await callGemini(prompt) : await callClaude(prompt);
+    const raw = name === "gemini" ? await callGemini(prompt, stop) : await callClaude(prompt, stop);
+    if (stop?.aborted) return null;
     const story = raw ? toStory(raw) : null;
     if (!story) console.warn(`agent(${name}): javob yaroqsiz, tayyor hikoya ishlatiladi`);
     return story;

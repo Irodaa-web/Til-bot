@@ -180,4 +180,57 @@ await handleUpdate(cb(retry));
 assert.match(lastEdit().body.text, /Novvoyxonada/);
 globalThis.fetch = savedFetch;
 delete process.env.GEMINI_API_KEY;
+// ---- AI ulangan: start -> daraja -> so'z soni -> mavzu so'rash ----
+process.env.GEMINI_API_KEY = "test-key";
+const baseFetch = globalThis.fetch;
+const geminiOk = (async (url: string, init: any) =>
+  String(url).includes("generativelanguage")
+    ? new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: sample }] } }] }))
+    : baseFetch(url, init)) as any;
+globalThis.fetch = geminiOk;
+const chat2 = { id: 77 };
+const msg2 = (text: string) => ({ update_id: n++, message: { message_id: n, chat: chat2, text } });
+const cb2 = (data: string) => ({ update_id: n++, callback_query: { id: "c" + n, data, message: { message_id: 100, chat: chat2 } } });
+await handleUpdate(msg2("/start"));
+await handleUpdate(cb2("l:B1"));
+await handleUpdate(cb2("s:B1:8"));
+assert.match(lastEdit().body.text, /qaysi mavzuda/);
+const topicBtns = lastEdit().body.reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data);
+assert.deepEqual(topicBtns, ["r:B1:8", "m:B1:8"]);
+console.log("\nmavzu savoli ->\n" + strip(lastEdit().body.text));
+await handleUpdate(cb2("m:B1:8"));
+assert.match(lastEdit().body.text, /Mavzuni yozib yuboring/);
+await handleUpdate(msg2("novvoyxona"));
+assert.match(lastEdit().body.text, /Novvoyxonada/);
+assert.match(lastEdit().body.text, /B1/);
+assert.ok(lastEdit().body.reply_markup.inline_keyboard[0][0].callback_data.endsWith(":B1:8"), "so'z soni saqlanmadi");
+await handleUpdate(cb2("r:B1:8"));
+assert.match(lastEdit().body.text, /Novvoyxonada/);
+
+// ---- yozilayotganda "To'xtatish" ----
+let aborted = false;
+globalThis.fetch = (async (url: string, init: any) => {
+  if (!String(url).includes("generativelanguage")) return baseFetch(url, init);
+  // sekin AI: to'xtatilguncha kutadi
+  return new Promise((_, reject) => {
+    init.signal.addEventListener("abort", () => { aborted = true; reject(new Error("aborted")); });
+  });
+}) as any;
+const pending = handleUpdate(msg2("futbol"));
+await new Promise((r) => setTimeout(r, 50));
+const waitingMsg = calls.filter((c) => c.method === "sendMessage").at(-1)!.body;
+assert.match(waitingMsg.text, /yozilmoqda/);
+const stopBtn = waitingMsg.reply_markup.inline_keyboard[0][0];
+assert.equal(stopBtn.text, "⏹ To'xtatish");
+const before = calls.length;
+await handleUpdate(cb2(stopBtn.callback_data));
+await pending;
+assert.ok(aborted, "AI so'rovi uzilmadi");
+const after = calls.slice(before).filter((c) => c.method === "editMessageText");
+assert.equal(after.length, 1, "to'xtatilgandan keyin hikoya yuborilmasligi kerak");
+assert.match(after[0].body.text, /To'xtatildi/);
+console.log("\nto'xtatish ->\n" + strip(after[0].body.text));
+globalThis.fetch = baseFetch;
+delete process.env.GEMINI_API_KEY;
+
 console.log("\n✅ smoke test o'tdi, Telegram chaqiruvlari:", calls.length);

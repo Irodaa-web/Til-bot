@@ -1,6 +1,6 @@
 import { del, head, list, put } from "@vercel/blob";
 import type { Level, Story } from "./types.js";
-import { isLevel } from "./types.js";
+import { isLevel, parseStep } from "./types.js";
 
 /**
  * Saqlash: Vercel Blob (agar ulangan bo'lsa), aks holda xotira (faqat sinov uchun).
@@ -42,28 +42,64 @@ export async function loadStory(id: string): Promise<Story | null> {
   }
 }
 
-export async function saveLevel(chatId: number, level: Level): Promise<void> {
-  memLevels.set(chatId, level);
+/** Foydalanuvchi sozlamalari: daraja va har bosqichdagi so'z soni. */
+export interface Prefs { level: Level; step: number }
+const memPrefs = new Map<number, Prefs>();
+
+/** Blob'da fayl nomining o'zida saqlanadi: u/<chatId>/<LEVEL>-<step> */
+export async function savePrefs(chatId: number, prefs: Prefs): Promise<void> {
+  memPrefs.set(chatId, prefs);
   if (!useBlob()) return;
   const prefix = `u/${chatId}/`;
+  const name = `${prefs.level}-${prefs.step}`;
   const { blobs } = await list({ prefix });
-  const old = blobs.filter((b) => b.pathname !== prefix + level).map((b) => b.url);
-  if (!blobs.some((b) => b.pathname === prefix + level)) {
-    await put(prefix + level, level, { access: "public", addRandomSuffix: false, allowOverwrite: true });
+  const old = blobs.filter((b) => b.pathname !== prefix + name).map((b) => b.url);
+  if (!blobs.some((b) => b.pathname === prefix + name)) {
+    await put(prefix + name, name, { access: "public", addRandomSuffix: false, allowOverwrite: true });
   }
   if (old.length) await del(old);
 }
 
-export async function loadLevel(chatId: number): Promise<Level | null> {
-  const cached = memLevels.get(chatId);
+export async function loadPrefs(chatId: number): Promise<Prefs | null> {
+  const cached = memPrefs.get(chatId);
   if (cached) return cached;
   if (!useBlob()) return null;
   try {
     const { blobs } = await list({ prefix: `u/${chatId}/` });
-    const name = blobs.map((b) => b.pathname.split("/").pop()).find(isLevel);
-    if (name) memLevels.set(chatId, name);
-    return name ?? null;
+    for (const b of blobs) {
+      const [level, step] = (b.pathname.split("/").pop() ?? "").split("-");
+      if (isLevel(level)) {
+        const prefs = { level, step: parseStep(step) };
+        memPrefs.set(chatId, prefs);
+        return prefs;
+      }
+    }
+    return null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * "To'xtatish" belgisi. Vercel'da to'xtatish bosilishi boshqa serverga tushishi mumkin,
+ * shuning uchun belgi umumiy xotirada (Blob) ham saqlanadi.
+ */
+const memCancelled = new Set<string>();
+const cancelKey = (chatId: number, messageId: number) => `x/${chatId}-${messageId}`;
+
+export async function markCancelled(chatId: number, messageId: number): Promise<void> {
+  memCancelled.add(cancelKey(chatId, messageId));
+  if (!useBlob()) return;
+  await put(cancelKey(chatId, messageId), "1", { access: "public", addRandomSuffix: false, allowOverwrite: true });
+}
+
+export async function isCancelled(chatId: number, messageId: number): Promise<boolean> {
+  if (memCancelled.has(cancelKey(chatId, messageId))) return true;
+  if (!useBlob()) return false;
+  try {
+    await head(cancelKey(chatId, messageId));
+    return true;
+  } catch {
+    return false;
   }
 }
