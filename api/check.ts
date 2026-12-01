@@ -13,6 +13,17 @@ export async function GET(request: Request): Promise<Response> {
     return new Response("not found", { status: 404 });
   }
   const url = new URL(request.url);
+  // ?models=1 — kalit bilan ochiq Gemini modellari ro'yxati
+  if (url.searchParams.get("models") && process.env.GEMINI_API_KEY) {
+    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {
+      headers: { "x-goog-api-key": process.env.GEMINI_API_KEY.trim() },
+    });
+    const data: any = await res.json().catch(() => ({}));
+    const models = (data.models ?? [])
+      .filter((m: any) => (m.supportedGenerationMethods ?? []).includes("generateContent"))
+      .map((m: any) => String(m.name).replace("models/", ""));
+    return Response.json({ status: res.status, models });
+  }
   const dir = url.searchParams.get("dir") ?? "uzen";
   const base = dir.slice(0, 2);
   const target = dir.slice(2, 4);
