@@ -51,15 +51,21 @@ function systemPrompt(base: Lang, target: Lang): string {
   const T = LANG_EN[target];
   const script =
     base === "uz" ? "Uzbek in Latin script with the apostrophe ' (o', g')" : base === "ru" ? "Russian (Cyrillic)" : "English";
+  const ex = (en: string, ru: string) => (target === "ru" ? ru : en);
   const targetForm =
     base === "uz"
-      ? `If the Uzbek word is a noun with a case suffix (-ga, -da, -dan, -ni, -ning), write the ${T} noun plus the Uzbek suffix with a hyphen: maktabga -> ${target === "ru" ? "школа-ga" : "school-ga"}, parkda -> ${target === "ru" ? "парк-da" : "park-da"}.`
-      : `Give the ${T} form that fits this sentence${target === "uz" ? " (with the right Uzbek suffix, in Latin script with ')" : target === "ru" ? " (the right Russian case)" : ""}.`;
+      ? `Uzbek case suffixes (-ga, -da, -dan, -ni, -ning, -ka, -qa, -ta, -tan): translate ONLY the stem and keep the Uzbek suffix unchanged, in Latin letters, after a hyphen: ` +
+        `maktabga -> ${ex("school-ga", "школа-ga")}, samolyotda -> ${ex("plane-da", "самолёт-da")}, bozordan -> ${ex("market-dan", "рынок-dan")}, kitobni -> ${ex("book-ni", "книга-ni")}. ` +
+        `NEVER translate the suffix itself (wrong: ${ex("plane-on, clouds-to", "самолёт-на, аптека-га")}). ` +
+        `Possessive endings are translated as words, without a hyphen: do'stim -> ${ex("my friend", "мой друг")}, uyimiz -> ${ex("our house", "наш дом")}, onasi -> ${ex("her mother", "её мама")}.`
+      : `Give the ${T} form that fits this sentence${target === "uz" ? " (with the right Uzbek suffix, correct Latin-script spelling with ')" : target === "ru" ? " (the right Russian case)" : ""}. If a word has no ${T} equivalent (e.g. an English article), give "" as "tr".`;
   return `You write short everyday stories in ${B} for a language-learning Telegram bot.
 The reader knows ${B} and is learning ${T}. ${T} words gradually replace the ${B} words one by one, and when every word of a sentence is replaced, the bot shows your natural ${T} translation of that sentence.
 
 Output rules:
 - 5-6 sentences, first person or about one character, ordinary daily life, warm and slightly interesting. Correct, natural ${script}.
+- Spelling matters: double-check every ${B} word and every ${T} word (for example Uzbek "uchyapmiz", not "ucyapmiz"; words separated by spaces).
+- The ${T} translation must say exactly the same as the ${B} sentence: the same facts, the same tense, nothing added, removed or changed.
 - "sentences": one item per ${B} sentence, in order.
   - "tr": a natural, grammatically correct ${T} translation of the whole sentence.
   - "words": EVERY word of the ${B} sentence, in the original order, nothing skipped.
@@ -155,9 +161,10 @@ function toGeminiSchema(s: any): any {
 function geminiModels(): string[] {
   const list = [
     process.env.GEMINI_MODEL?.trim(),
+    // sifat bo'yicha: avval kuchliroq modellar, "lite" — faqat zaxira
     "gemini-flash-latest",
-    "gemini-flash-lite-latest",
     "gemini-2.5-flash",
+    "gemini-flash-lite-latest",
     "gemini-2.5-flash-lite",
   ].filter((m): m is string => Boolean(m));
   return [...new Set(list)];
