@@ -107,9 +107,30 @@ globalThis.fetch = (async (url: string, init: any) => {
   return realFetch(url, init);
 }) as any;
 assert.equal((await generateStory("A2"))?.title, "🍞 Novvoyxonada");
-assert.equal(tried.length, 2);
-assert.notEqual(tried[0], tried[1]);
-console.log("\n503 dan keyin sinalgan modellar:", tried.join(" -> "));
+assert.ok(tried.length >= 2);
+assert.equal(new Set(tried).size, tried.length, "bir model ikki marta sinalmasligi kerak");
+console.log("\nparallel sinalgan modellar:", tried.join(", "));
+
+// kuchli model band, lite darhol javob beradi -> kutib o'tirmasdan lite olinadi
+{
+  const t0 = Date.now();
+  globalThis.fetch = (async (url: string, init: any) => {
+    if (!String(url).includes("generativelanguage")) return realFetch(url, init);
+    const lite = String(url).includes("lite");
+    if (lite) return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: sample }] } }] }));
+    return new Response(JSON.stringify({ error: { message: "high demand" } }), { status: 503 });
+  }) as any;
+  assert.equal((await generateStory("A2"))?.title, "🍞 Novvoyxonada");
+  assert.ok(Date.now() - t0 < 2000, "kuchli modellar band bo'lsa lite darhol olinishi kerak");
+}
+
+// sifat filtri: begona alifbo va tarjimasiz so'zlar rad etiladi
+const { qualityProblem } = await import("../lib/agent.js");
+assert.equal(qualityProblem(sample, "uz"), null);
+assert.match(qualityProblem(sample.replace("This morning", "Сегодня ག་"), "uz") ?? "", /begona/);
+const manyEmpty = JSON.parse(sample);
+for (const w of manyEmpty.sentences[0].words) w.tr = "";
+assert.match(qualityProblem(JSON.stringify(manyEmpty), "uz") ?? "", /tarjimasiz/);
 // Gemini xato qaytarsa -> null (bot tayyor hikoyaga o'tadi)
 globalThis.fetch = (async (url: string, init: any) =>
   String(url).includes("generativelanguage") ? new Response(JSON.stringify({ error: { message: "quota" } }), { status: 429 }) : realFetch(url, init)) as any;

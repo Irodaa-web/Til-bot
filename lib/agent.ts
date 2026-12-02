@@ -158,70 +158,100 @@ function toGeminiSchema(s: any): any {
  * Bepul modellar ro'yxati: biri band bo'lsa (503) yoki limiti tugasa (429), keyingisi sinaladi.
  * GEMINI_MODEL berilsa, u birinchi sinaladi.
  */
-function geminiModels(): string[] {
+/** Kuchli modellar (sifatli, lekin bepul tarifda ko'pincha band). GEMINI_MODEL berilsa — birinchi. */
+function strongModels(): string[] {
   const list = [
     process.env.GEMINI_MODEL?.trim(),
-    // sifat bo'yicha: avval eng yangi kuchli modellar, "lite" — faqat zaxira.
     // Ro'yxatni yangilash: /api/check?models=1 (kalit bilan ochiq modellar).
     "gemini-3.8-flash",
     "gemini-3.7-flash",
     "gemini-flash-latest",
     "gemini-3.5-flash",
-    "gemini-3.1-flash-lite",
-    "gemini-flash-lite-latest",
   ].filter((m): m is string => Boolean(m));
   return [...new Set(list)];
 }
+/** Tez zaxira modellar (deyarli doim bo'sh, lekin sifati pastroq). */
+const LITE_MODELS = ["gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-async function callGemini(system: string, prompt: string, stop?: AbortSignal): Promise<string | null> {
-  const deadline = Date.now() + 48_000; // Vercel funksiyasi 60 soniyada tugaydi
-  const body = JSON.stringify({
-    systemInstruction: { parts: [{ text: system }] },
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    generationConfig: { responseMimeType: "application/json", responseSchema: toGeminiSchema(SCHEMA) },
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((r) => {
+    const t = setTimeout(r, ms);
+    signal?.addEventListener("abort", () => (clearTimeout(t), r()));
   });
-  const models = geminiModels();
-  // har bir model bir marta, keyin band bo'lganlarini yana bir marta
-  const attempts = [...models, ...models];
-  for (let i = 0; i < attempts.length; i++) {
-    const model = attempts[i];
+
+/** Bir guruh modelni navbat bilan sinaydi; birinchi yaroqli javobni qaytaradi. */
+async function geminiChain(
+  label: string, models: string[], body: string, deadline: number,
+  signal: AbortSignal, accept: (raw: string) => boolean,
+): Promise<{ model: string; text: string } | null> {
+  for (const model of models) {
     const left = deadline - Date.now();
-    if (left < 6_000 || stop?.aborted) break;
+    if (left < 4_000 || signal.aborted) return null;
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY!.trim() },
         body,
-        signal: stop
-          ? AbortSignal.any([AbortSignal.timeout(Math.min(30_000, left)), stop])
-          : AbortSignal.timeout(Math.min(30_000, left)),
+        signal: AbortSignal.any([AbortSignal.timeout(Math.min(30_000, left)), signal]),
       });
       const data: any = await res.json().catch(() => ({}));
       if (res.ok) {
         const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("");
-        if (text && toStory(text)) {
-          if (i > 0) console.log(`agent(gemini): ${model} javob berdi (${i + 1}-urinish)`);
-          lastModel = model;
-          return text;
-        }
-        console.warn(`agent(gemini): ${model} yaroqsiz javob berdi`);
+        if (text && accept(text)) return { model, text };
+        console.warn(`agent(gemini/${label}): ${model} sifatsiz javob berdi — rad etildi`);
         continue;
       }
-      console.warn(`agent(gemini): ${model} HTTP ${res.status}: ${data?.error?.message ?? ""}`);
+      console.warn(`agent(gemini/${label}): ${model} HTTP ${res.status}: ${data?.error?.message ?? ""}`);
       // kalit noto'g'ri yoki ruxsat yo'q — boshqa model ham yordam bermaydi
-      if (res.status === 400 || res.status === 401 || res.status === 403) {
-        if (!/model|not found|not supported/i.test(data?.error?.message ?? "")) return null;
-      }
-      // 503/500/429/404 — keyingi modelga o'tamiz; ikkinchi aylanishda biroz kutamiz
-      if (i >= models.length - 1) await sleep(1_500);
+      if ((res.status === 400 || res.status === 401 || res.status === 403) &&
+        !/model|not found|not supported/i.test(data?.error?.message ?? "")) return null;
     } catch (e) {
-      if (stop?.aborted) return null; // foydalanuvchi to'xtatdi
-      console.warn(`agent(gemini): ${model} ulanmadi: ${(e as Error).message}`);
+      if (signal.aborted) return null;
+      console.warn(`agent(gemini/${label}): ${model} ulanmadi: ${(e as Error).message}`);
     }
   }
-  console.error("agent(gemini): barcha modellar band yoki javob bermadi");
+  return null;
+}
+
+/**
+ * Kuchli va tez (lite) modellar BIR VAQTDA ishga tushadi.
+ * Kuchli model ~30 soniyada javob bersa — u olinadi (sifatliroq), bo'lmasa lite'niki.
+ */
+async function callGemini(
+  system: string, prompt: string, stop: AbortSignal | undefined, accept: (raw: string) => boolean,
+): Promise<string | null> {
+  const start = Date.now();
+  const deadline = start + 45_000; // Vercel funksiyasi 60 soniyada tugaydi
+  const preferStrongUntil = start + 30_000;
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: { responseMimeType: "application/json", responseSchema: toGeminiSchema(SCHEMA) },
+  });
+  const all = new AbortController();
+  stop?.addEventListener("abort", () => all.abort());
+  const strongP = geminiChain("kuchli", strongModels(), body, deadline, all.signal, accept);
+  const liteP = geminiChain("lite", LITE_MODELS, body, deadline, all.signal, accept);
+
+  const finish = (r: { model: string; text: string }) => {
+    all.abort(); // qolgan so'rovlarni to'xtatamiz
+    lastModel = r.model;
+    console.log(`agent(gemini): ${r.model} yozdi (${Date.now() - start} ms)`);
+    return r.text;
+  };
+
+  // 1) kuchli modelni 30 soniyagacha kutamiz
+  const waitStrong = new AbortController();
+  const strongFirst = await Promise.race([strongP, sleep(preferStrongUntil - Date.now(), waitStrong.signal).then(() => null)]);
+  waitStrong.abort();
+  if (strongFirst) return finish(strongFirst);
+  // 2) lite tayyor bo'lsa (yoki tayyor bo'lganda) — uni olamiz
+  const lite = await liteP;
+  if (lite) return finish(lite);
+  // 3) lite ham bo'lmadi — kuchli model qolgan vaqtda javob berishi mumkin
+  const strongLate = await strongP;
+  if (strongLate) return finish(strongLate);
+  if (!stop?.aborted) console.error("agent(gemini): barcha modellar band yoki javob bermadi");
   return null;
 }
 
@@ -251,6 +281,39 @@ async function callClaude(system: string, prompt: string, stop?: AbortSignal): P
     else console.error("agent(claude): error", err);
     return null;
   }
+}
+
+// ---------------- sifat tekshiruvi ----------------
+
+/** Lotin, kirill, raqamlar va oddiy tinish belgilaridan boshqa belgi bo'lmasligi kerak. */
+const ALLOWED = /^[\p{Script=Latin}\p{Script=Cyrillic}\p{N}\s.,!?;:'"«»“”‘’ʻʼ`\-–—()…%]*$/u;
+const EMOJI_TITLE = /^[\p{Extended_Pictographic}\uFE0F\u200D\s]*/u;
+
+/** AI javobi sifatini tekshiradi: begona alifbo, tarjimasiz so'zlar ko'pligi. */
+export function qualityProblem(raw: string, base: Lang): string | null {
+  let data: AgentOutput;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return "JSON emas";
+  }
+  const texts: string[] = [String(data.title ?? "").replace(EMOJI_TITLE, "")];
+  let words = 0;
+  let empty = 0;
+  for (const s of data.sentences ?? []) {
+    texts.push(String(s.tr ?? ""));
+    for (const w of s.words ?? []) {
+      texts.push(String(w.src ?? ""), String(w.tr ?? ""));
+      words++;
+      if (!String(w.tr ?? "").trim()) empty++;
+    }
+  }
+  const bad = texts.find((t) => !ALLOWED.test(t));
+  if (bad !== undefined) return `begona belgilar: ${bad.slice(0, 40)}`;
+  // inglizcha asosiy matnda artikllar (the, a) tarjimasiz qolishi tabiiy
+  const maxEmpty = base === "en" ? 0.35 : 0.15;
+  if (words && empty / words > maxEmpty) return `tarjimasiz so'zlar ko'p: ${empty}/${words}`;
+  return null;
 }
 
 // ---------------- natijani bot formatiga o'tkazish ----------------
@@ -297,7 +360,12 @@ export async function generateStory(
   const system = systemPrompt(base, target);
   const prompt = buildPrompt(level, target, userTopic);
   try {
-    const raw = name === "gemini" ? await callGemini(system, prompt, stop) : await callClaude(system, prompt, stop);
+    const accept = (text: string) => {
+      const problem = qualityProblem(text, base);
+      if (problem) console.warn(`agent: ${problem}`);
+      return !problem && toStory(text) !== null;
+    };
+    const raw = name === "gemini" ? await callGemini(system, prompt, stop, accept) : await callClaude(system, prompt, stop);
     if (stop?.aborted) return null;
     const story = raw ? toStory(raw) : null;
     if (!story) console.warn(`agent(${name}): javob yaroqsiz, tayyor hikoya ishlatiladi`);
