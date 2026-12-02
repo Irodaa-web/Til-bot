@@ -215,14 +215,15 @@ async function geminiChain(
 
 /**
  * Kuchli va tez (lite) modellar BIR VAQTDA ishga tushadi.
- * Kuchli model ~30 soniyada javob bersa — u olinadi (sifatliroq), bo'lmasa lite'niki.
+ * Kuchli model ~12 soniyada javob bersa — u olinadi (sifatliroq), bo'lmasa lite'niki.
  */
 async function callGemini(
   system: string, prompt: string, stop: AbortSignal | undefined, accept: (raw: string) => boolean,
 ): Promise<string | null> {
   const start = Date.now();
   const deadline = start + 45_000; // Vercel funksiyasi 60 soniyada tugaydi
-  const preferStrongUntil = start + 30_000;
+  // kuchli modelni shuncha kutamiz; keyin tayyor turgan lite javob olinadi
+  const preferStrongUntil = start + 12_000;
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -240,7 +241,7 @@ async function callGemini(
     return r.text;
   };
 
-  // 1) kuchli modelni 30 soniyagacha kutamiz
+  // 1) kuchli modelni 12 soniyagacha kutamiz
   const waitStrong = new AbortController();
   const strongFirst = await Promise.race([strongP, sleep(preferStrongUntil - Date.now(), waitStrong.signal).then(() => null)]);
   waitStrong.abort();
