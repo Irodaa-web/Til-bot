@@ -161,11 +161,14 @@ function toGeminiSchema(s: any): any {
 function geminiModels(): string[] {
   const list = [
     process.env.GEMINI_MODEL?.trim(),
-    // sifat bo'yicha: avval kuchliroq modellar, "lite" — faqat zaxira
+    // sifat bo'yicha: avval eng yangi kuchli modellar, "lite" — faqat zaxira.
+    // Ro'yxatni yangilash: /api/check?models=1 (kalit bilan ochiq modellar).
+    "gemini-3.8-flash",
+    "gemini-3.7-flash",
     "gemini-flash-latest",
-    "gemini-2.5-flash",
+    "gemini-3.5-flash",
+    "gemini-3.1-flash-lite",
     "gemini-flash-lite-latest",
-    "gemini-2.5-flash-lite",
   ].filter((m): m is string => Boolean(m));
   return [...new Set(list)];
 }

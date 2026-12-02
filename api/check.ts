@@ -32,6 +32,9 @@ export async function GET(request: Request): Promise<Response> {
   if (!isLang(base) || !isLang(target) || base === target || !isLevel(level)) {
     return Response.json({ error: "dir=uzen|uzru|ruen|ruuz|enuz|enru, level=A1..C1" }, { status: 400 });
   }
+  // ?model=... — faqat shu modelni sinash
+  const only = url.searchParams.get("model");
+  if (only) process.env.GEMINI_MODEL = only;
   const t0 = Date.now();
   const story = await generateStory(level, topic, undefined, base, target);
   const ms = Date.now() - t0;
