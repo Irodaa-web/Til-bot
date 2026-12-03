@@ -1,5 +1,28 @@
 import { agentName } from "../lib/agent.js";
 import { appUrl, tg, webhookSecret } from "../lib/telegram.js";
+import { countWords, deleteWord, reviewWord, saveWord } from "../lib/words.js";
+
+/** Haqiqiy bazada sinov: so'z saqlash -> takrorlash -> o'chirish (mavjud bo'lmagan foydalanuvchi -1 uchun). */
+async function checkMongo(): Promise<string> {
+  if (!process.env.MONGODB_URI) return "⚠️ MONGODB_URI yo'q";
+  const t0 = Date.now();
+  try {
+    const { word } = await saveWord({
+      chatId: -1, base: "uz", target: "en", tr: "test-ga", src: "sinov", example: "", exampleTr: "", storyId: "setup",
+    });
+    const again = await saveWord({
+      chatId: -1, base: "uz", target: "en", tr: "test", src: "sinov", example: "", exampleTr: "", storyId: "setup",
+    });
+    const reviewed = await reviewWord(-1, word.id, true);
+    const counts = await countWords(-1);
+    const deleted = await deleteWord(-1, word.id);
+    const ok = !again.created && reviewed?.box === 1 && counts.total === 1 && deleted;
+    return ok ? `✅ ishlayapti (${Date.now() - t0} ms)` : "❌ sinov natijasi noto'g'ri — loglarni ko'ring";
+  } catch (e) {
+    console.error("setup: mongo check failed", e);
+    return `❌ ulanmadi: ${String((e as Error).message).slice(0, 120)}`;
+  }
+}
 
 // Bir marta oching: https://<loyiha>.vercel.app/api/setup — bot Telegram'ga ulanadi.
 export async function GET(request: Request): Promise<Response> {
@@ -23,8 +46,9 @@ export async function GET(request: Request): Promise<Response> {
     ? `✅ ${name === "gemini" ? "Google Gemini (bepul)" : "Claude"} — har safar yangi hikoya`
     : "⚠️ GEMINI_API_KEY yo'q — bot tayyor hikoyalar bilan ishlaydi";
   const blob = process.env.BLOB_READ_WRITE_TOKEN ? "✅ ulangan" : "⚠️ ulanmagan";
+  const mongo = await checkMongo();
   return html(
     (ok ? `✅ Bot ulandi!<br><br>Webhook: <code>${url}</code>` : "❌ Ulanmadi — token to'g'rimi?") +
-      `<br><br>Agent: ${agent}<br>Saqlash (Blob): ${blob}<br>Mini App: ${menu ? `✅ <a href="${app}">${app}</a>` : "⚠️ ulanmagan"}<br><br>Endi Telegram'da botingizga <b>/start</b> yozing.`,
+      `<br><br>Agent: ${agent}<br>Saqlash (Blob): ${blob}<br>Mini App: ${menu ? `✅ <a href="${app}">${app}</a>` : "⚠️ ulanmagan"}<br>MongoDB (so'zlar): ${mongo}<br><br>Endi Telegram'da botingizga <b>/start</b> yozing.`,
   );
 }

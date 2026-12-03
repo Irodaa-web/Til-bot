@@ -1,6 +1,7 @@
 import { t } from "./i18n.js";
 import { activeOn, claimReminderRun, listUsers, tashkentDate } from "./store.js";
-import { tg } from "./telegram.js";
+import { appUrl, tg, type Keyboard } from "./telegram.js";
+import { countWords } from "./words.js";
 
 /** Oxirgi necha kun ichida kirgan foydalanuvchilarga eslatma boradi. */
 const RECENT_DAYS = 7;
@@ -27,9 +28,12 @@ export async function runReminders(now = Date.now()): Promise<{ sent: number; sk
     const chat = await tg.getChat(chatId);
     const name = chat?.first_name ?? "";
     const tx = t(prefs.base);
-    const res = await tg.send(chatId, tx.reminder(name, prefs.target), [
-      [{ text: tx.btnContinue, callback_data: `r:${prefs.level}:${prefs.step}` }],
-    ]);
+    const due = (await countWords(chatId).catch(() => ({ due: 0 }))).due;
+    const kb: Keyboard = [[{ text: tx.btnContinue, callback_data: `r:${prefs.level}:${prefs.step}` }]];
+    const app = appUrl();
+    if (due > 0 && app) kb.push([{ text: tx.btnCards, web_app: { url: `${app}?cards=1` } }]);
+    const text = tx.reminder(name, prefs.target) + (due > 0 ? `\n\n${tx.reminderDue(due)}` : "");
+    const res = await tg.send(chatId, text, kb);
     if (res) sent++;
     else skipped++; // botni bloklagan bo'lishi mumkin
     await new Promise((r) => setTimeout(r, 50)); // Telegram limitlariga hurmat

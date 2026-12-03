@@ -88,6 +88,9 @@ interface Texts {
   toastExpired: string;
   toastRetypeTopic: string;
   reminder(name: string, target: Lang): string;
+  reminderDue(n: number): string;
+  btnPractice: string;
+  btnCards: string;
   btnContinue: string;
 }
 
@@ -149,6 +152,9 @@ const T: Record<Lang, Texts> = {
     reminder: (name, target) =>
       `👋 ${name ? `<b>${esc(name)}</b>, bugun` : "Bugun"} hali shug'ullanmadingiz.\n\nBitta qisqa hikoya — 3 daqiqa, ${langName("uz", target)} so'zlar o'zi esda qoladi 🧠\nDavom ettiramizmi?`,
     btnContinue: "📖 Davom ettiramiz",
+    reminderDue: (n) => `🃏 Yana ${n} ta so'zingiz takrorlashni kutyapti.`,
+    btnPractice: "🎮 Mashq qilish",
+    btnCards: "🃏 So'zlarni takrorlash",
   },
   ru: {
     intro: (name, target) =>
@@ -207,6 +213,9 @@ const T: Record<Lang, Texts> = {
     reminder: (name, target) =>
       `👋 ${name ? `<b>${esc(name)}</b>, сегодня` : "Сегодня"} вы ещё не занимались.\n\nОдна короткая история — 3 минуты, и слова ${NAMES.ru[target].in} запомнятся сами 🧠\nПродолжим?`,
     btnContinue: "📖 Продолжить",
+    reminderDue: (n) => `🃏 И ещё ${n} слов ждут повторения.`,
+    btnPractice: "🎮 Потренироваться",
+    btnCards: "🃏 Повторить слова",
   },
   en: {
     intro: (name, target) =>
@@ -263,6 +272,9 @@ const T: Record<Lang, Texts> = {
     reminder: (name, target) =>
       `👋 ${name ? `<b>${esc(name)}</b>, you` : "You"} haven't practised today.\n\nOne short story — 3 minutes, and the ${langName("en", target)} words stick by themselves 🧠\nShall we continue?`,
     btnContinue: "📖 Continue",
+    reminderDue: (n) => `🃏 Plus ${n} words are waiting for review.`,
+    btnPractice: "🎮 Practise",
+    btnCards: "🃏 Review words",
   },
 };
 

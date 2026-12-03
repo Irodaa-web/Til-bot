@@ -1,4 +1,5 @@
 {
+  "regions": ["fra1"],
   "functions": {
     "api/telegram.ts": { "maxDuration": 60 },
     "api/remind.ts": { "maxDuration": 60 }

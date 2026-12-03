@@ -80,6 +80,9 @@ function storyKeyboard(story: Story, stage: number, step: number, showDict = fal
     ]);
   } else {
     rows.push([{ text: tx.btnNewStory, callback_data: `w:${story.level}:${story.id}:${step}` }]);
+    // hikoya tugadi: ilovada mini-o'yin
+    const appBase = appUrl();
+    if (appBase) rows.push([{ text: tx.btnPractice, web_app: { url: `${appBase}?story=${encodeURIComponent(story.id)}&game=1` } }]);
   }
   const dictBtn = {
     text: showDict ? tx.btnCloseDict : tx.btnDict,

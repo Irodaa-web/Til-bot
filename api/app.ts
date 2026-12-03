@@ -4,11 +4,16 @@ import { offlineStory } from "../lib/offline.js";
 import { activeDates, loadPrefs, loadStory, markActive, savePrefs, tashkentDate } from "../lib/store.js";
 import { DEFAULT_STEP, isLang, isLevel, parseStep, type Prefs, type Story } from "../lib/types.js";
 import { streak, verifyInitData } from "../lib/webapp.js";
+import { countWords, deleteWord, dueWords, listWords, reviewWord, saveWord } from "../lib/words.js";
 
 /**
  * Mini App API. Har so'rovda Telegram bergan initData `X-Init-Data` sarlavhasida keladi.
  *   GET  ?action=me            — ism, sozlamalar, streak, oxirgi 14 kun
  *   GET  ?action=story&id=...  — hikoya (interaktiv o'quvchi uchun)
+ *   GET  ?action=words         — bugungi kartochkalar va barcha saqlangan so'zlar
+ *   POST {action:"save", storyId, i} — hikoyadagi i-bo'lakni saqlash (⭐)
+ *   POST {action:"review", id, known} — kartochka javobi
+ *   POST {action:"delete", id}  — so'zni o'chirish
  *   POST {action:"prefs", ...} — sozlamalarni saqlash
  *   POST {action:"new", topic} — yangi hikoyani chatga yuborish
  */
@@ -25,19 +30,21 @@ export async function GET(request: Request): Promise<Response> {
   const action = url.searchParams.get("action");
 
   if (action === "me") {
-    const [prefs, dates] = await Promise.all([loadPrefs(user.id), activeDates(user.id)]);
+    const [prefs, dates, words] = await Promise.all([
+      loadPrefs(user.id), activeDates(user.id), countWords(user.id).catch(() => ({ total: 0, due: 0 })),
+    ]);
     const today = tashkentDate();
     const set = new Set(dates);
     const last14 = Array.from({ length: 14 }, (_, i) => {
       const d = tashkentDate(13 - i);
       return { date: d, active: set.has(d) };
     });
-    return json({ name: user.first_name ?? "", prefs, streak: streak(dates, today), totalDays: set.size, last14 });
+    return json({ name: user.first_name ?? "", prefs, streak: streak(dates, today), totalDays: set.size, last14, words });
   }
 
   if (action === "story") {
     const id = url.searchParams.get("id") ?? "";
-    const story: Story | null = /^o\d+$/.test(id) ? offlineStory(Number(id.slice(1))) : await loadStory(id);
+    const story = await getStory(id);
     if (!story) return json({ error: "not_found" }, 404);
     void markActive(user.id).catch((e) => console.error("store: markActive failed", e));
     return json({
@@ -47,7 +54,16 @@ export async function GET(request: Request): Promise<Response> {
     });
   }
 
+  if (action === "words") {
+    const [due, all] = await Promise.all([dueWords(user.id), listWords(user.id)]);
+    return json({ due, all });
+  }
+
   return json({ error: "unknown_action" }, 400);
+}
+
+async function getStory(id: string): Promise<Story | null> {
+  return /^o\d+$/.test(id) ? offlineStory(Number(id.slice(1))) : loadStory(id);
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -67,6 +83,32 @@ export async function POST(request: Request): Promise<Response> {
     };
     await savePrefs(user.id, prefs);
     return json({ ok: true, prefs });
+  }
+
+  if (body.action === "save") {
+    const story = await getStory(String(body.storyId ?? ""));
+    const seg = story?.segments[Number(body.i)];
+    if (!story || !seg || seg.rank === 0) return json({ error: "not_found" }, 404);
+    const base = story.base ?? "uz";
+    const target = story.target ?? "en";
+    const example = story.segments.filter((x) => x.s === seg.s).map((x) => x.text).join("").trim();
+    const exampleTr = seg.s !== undefined ? story.sentences?.[seg.s] ?? "" : "";
+    const { word, created } = await saveWord({
+      chatId: user.id, base, target, tr: seg.en, src: seg.text, example, exampleTr, storyId: story.id,
+    });
+    void markActive(user.id).catch(() => {});
+    return json({ ok: true, created, word });
+  }
+
+  if (body.action === "review") {
+    const word = await reviewWord(user.id, String(body.id ?? ""), body.known === true);
+    if (!word) return json({ error: "not_found" }, 404);
+    void markActive(user.id).catch(() => {});
+    return json({ ok: true, word });
+  }
+
+  if (body.action === "delete") {
+    return json({ ok: await deleteWord(user.id, String(body.id ?? "")) });
   }
 
   if (body.action === "new") {

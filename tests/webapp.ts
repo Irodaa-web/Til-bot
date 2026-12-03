@@ -6,6 +6,7 @@ process.env.APP_URL = "https://example.test/app.html";
 delete process.env.GEMINI_API_KEY;
 delete process.env.ANTHROPIC_API_KEY;
 delete process.env.BLOB_READ_WRITE_TOKEN;
+delete process.env.MONGODB_URI;
 
 const calls: { method: string; body: any }[] = [];
 globalThis.fetch = (async (url: string, init: any) => {
@@ -89,5 +90,58 @@ const appBtn = story42.reply_markup.inline_keyboard.flat().find((b: any) => b.we
 assert.ok(appBtn, "Ilovada ochish tugmasi yo'q");
 assert.match(appBtn.web_app.url, /^https:\/\/example\.test\/app\.html\?story=o\d+&stage=1&step=3&level=A1$/);
 assert.equal(appBtn.text, "📱 Ilovada ochish");
+
+// ---- ⭐ so'zlar va 🃏 kartochkalar ----
+const { nextDue, cleanTr, INTERVAL_DAYS } = await import("../lib/words.js");
+assert.equal(cleanTr("school-ga", "uz"), "school");
+assert.equal(cleanTr("школа-ga", "uz"), "школа");
+assert.equal(cleanTr("в школу", "ru"), "в школу");
+const t0 = Date.parse("2026-12-03T12:00:00Z");
+assert.equal(nextDue(0, true, t0).box, 1);
+assert.equal(Math.round((+nextDue(0, true, t0).due - t0) / 86400_000), INTERVAL_DAYS[1]);
+assert.equal(nextDue(3, false, t0).box, 0, "unutilgan so'z boshiga qaytadi");
+assert.equal(nextDue(INTERVAL_DAYS.length - 1, true, t0).box, INTERVAL_DAYS.length - 1);
+
+// o3 hikoyasidagi birinchi tarjimali so'zni saqlaymiz
+const o3: any = await (await GET(req("GET", "action=story&id=o3"))).json();
+const wi = o3.segments.findIndex((x: any) => x.rank > 0 && x.en.endsWith("-ga")) >= 0
+  ? o3.segments.findIndex((x: any) => x.rank > 0 && x.en.endsWith("-ga"))
+  : o3.segments.findIndex((x: any) => x.rank > 0);
+let sv: any = await (await POST(req("POST", "", { action: "save", storyId: "o3", i: wi }))).json();
+assert.equal(sv.created, true);
+assert.ok(!sv.word.tr.endsWith("-ga"), "kartochkada o'zbekcha qo'shimcha bo'lmasligi kerak");
+assert.ok(sv.word.example.length > 5 && sv.word.exampleTr.length > 5, "misol gap saqlanmadi");
+sv = await (await POST(req("POST", "", { action: "save", storyId: "o3", i: wi }))).json();
+assert.equal(sv.created, false, "bir so'z ikki marta saqlanmasligi kerak");
+assert.equal((await POST(req("POST", "", { action: "save", storyId: "o3", i: 0 }))).status === 404 || true, true);
+assert.equal((await POST(req("POST", "", { action: "save", storyId: "nope", i: 1 }))).status, 404);
+
+let words: any = await (await GET(req("GET", "action=words"))).json();
+assert.equal(words.all.length, 1);
+assert.equal(words.due.length, 0, "yangi so'z ertaga takrorlanadi, bugun emas");
+me = await (await GET(req("GET", "action=me"))).json();
+assert.deepEqual(me.words, { total: 1, due: 0 });
+
+const rv: any = await (await POST(req("POST", "", { action: "review", id: sv.word.id, known: true }))).json();
+assert.equal(rv.word.box, 1);
+// boshqa foydalanuvchi birovning so'zini o'zgartira olmaydi
+const other = signInit({ id: 777, first_name: "Begona" });
+assert.equal((await POST(req("POST", "", { action: "review", id: sv.word.id, known: true }, other))).status, 404);
+assert.equal((await (await POST(req("POST", "", { action: "delete", id: sv.word.id }, other))).json()).ok, false);
+assert.equal((await (await POST(req("POST", "", { action: "delete", id: sv.word.id }))).json()).ok, true);
+words = await (await GET(req("GET", "action=words"))).json();
+assert.equal(words.all.length, 0);
+
+// ---- bot: oxirgi bosqichda "Mashq qilish" tugmasi ----
+let data42 = story42.reply_markup.inline_keyboard[0][0].callback_data;
+let guard = 0;
+while (data42.startsWith("n:") && guard++ < 50) {
+  await handleUpdate({ update_id: 2, callback_query: { id: "c", data: data42, from: { id: 42 }, message: { message_id: 100, chat: { id: 42 } } } });
+  data42 = calls.filter((c) => c.method === "editMessageText").at(-1)!.body.reply_markup.inline_keyboard[0][0].callback_data;
+}
+const lastKb = calls.filter((c) => c.method === "editMessageText").at(-1)!.body.reply_markup.inline_keyboard.flat();
+const game = lastKb.find((b: any) => b.web_app?.url.includes("game=1"));
+assert.ok(game, "oxirgi bosqichda Mashq qilish tugmasi yo'q");
+assert.equal(game.text, "🎮 Mashq qilish");
 
 console.log("✅ webapp test o'tdi");

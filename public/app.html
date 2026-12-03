@@ -53,6 +53,25 @@
   .sheet small { display: block; opacity: .7; font-size: 13px; }
   .center { text-align: center; padding-top: 30vh; }
   .hidden { display: none !important; }
+  .sheet .row { margin-top: 10px; }
+  .sheet button { background: var(--bg); color: var(--text); padding: 8px 12px; font-size: 15px; }
+  .flash { font-size: 30px; font-weight: 700; text-align: center; padding: 36px 12px; min-height: 180px; display: flex; flex-direction: column; justify-content: center; gap: 12px; cursor: pointer; }
+  .flash .ex { font-size: 15px; font-weight: 400; color: var(--hint); }
+  .flash .back { font-size: 24px; color: var(--tr); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .two button { width: 100%; }
+  .btn2 { background: var(--bg2); color: var(--text); }
+  .card .btn2 { background: var(--bg); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tile { background: var(--bg2); color: var(--text); padding: 12px 8px; border-radius: 10px; text-align: center; transition: .15s; }
+  .tile.sel { outline: 2px solid var(--accent); }
+  .tile.ok { background: #2f9e44; color: #fff; opacity: .55; pointer-events: none; }
+  .tile.bad { background: #e03131; color: #fff; }
+  .opt { width: 100%; margin-top: 8px; background: var(--bg2); color: var(--text); text-align: left; }
+  .opt.ok { background: #2f9e44; color: #fff; }
+  .opt.bad { background: #e03131; color: #fff; }
+  .wordrow { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--hint) 20%, transparent); }
+  .wordrow:last-child { border-bottom: 0; }
 </style>
 </head>
 <body>
@@ -78,7 +97,14 @@ const T = {
     outside: "Bu ilova Telegram ichida ochiladi 🙂", error: "Xatolik. Qayta urinib ko'ring.",
     words: (c, t) => `${c}/${t} so'z almashdi`, slide: "Surib ko'ring →", tap: "So'zga bosing — tarjimasi chiqadi",
     home: "🏠 Bosh sahifa", notFound: "Hikoya topilmadi — yangisini oling 🙂", done: "🏆 Barakalla! Butun hikoya o'qildi.",
-    original: "Asl gap",
+    original: "Asl gap", save: "⭐ Saqlash", savedWord: "✅ Saqlandi", already: "⭐ Allaqachon saqlangan",
+    myWords: "🃏 Mening so'zlarim", dueToday: (n) => n ? `Bugun takrorlash: ${n} ta` : "Bugun takrorlash yo'q 🎉",
+    totalWords: (n) => `Jami saqlangan: ${n} ta`, review: (n) => `🃏 Takrorlash (${n})`, allWords: "📋 Barcha so'zlar",
+    noWords: "Hali so'z saqlanmagan. Hikoyada so'zga bosing va ⭐ ni bosing.", tapFlip: "Bosing — tarjimasi ochiladi",
+    know: "✅ Bilaman", dontKnow: "🔁 Esimda yo'q", cardsDone: "🎉 Bugungi takrorlash tugadi!", cardsNone: "Bugun takrorlanadigan so'z yo'q 🎉",
+    del: "O'chirish", practice: "🎮 Mashq qilish", match: "Juftlang: so'zni tarjimasi bilan", quiz: "To'g'ri tarjimani tanlang",
+    result: (a, b) => `Natija: ${a}/${b}`, great: "🏆 Ajoyib!", good: "👍 Yaxshi!", again: "💪 Yana mashq qilamiz!",
+    tooShort: "Bu hikoyada o'yin uchun so'z kam.", back: "⬅️ Orqaga", next: "Keyingi",
   },
   ru: {
     hello: (n) => `Привет${n ? ", " + n : ""}! 👋`, streak: "дней подряд", total: (n) => `Всего занимались ${n} дн.`,
@@ -90,7 +116,14 @@ const T = {
     outside: "Это приложение открывается в Telegram 🙂", error: "Ошибка. Попробуйте ещё раз.",
     words: (c, t) => `заменено ${c}/${t} слов`, slide: "Сдвиньте →", tap: "Нажмите на слово — увидите перевод",
     home: "🏠 Главная", notFound: "История не найдена — возьмите новую 🙂", done: "🏆 Молодец! Вся история прочитана.",
-    original: "Оригинал",
+    original: "Оригинал", save: "⭐ Сохранить", savedWord: "✅ Сохранено", already: "⭐ Уже сохранено",
+    myWords: "🃏 Мои слова", dueToday: (n) => n ? `Повторить сегодня: ${n}` : "Сегодня повторять нечего 🎉",
+    totalWords: (n) => `Всего сохранено: ${n}`, review: (n) => `🃏 Повторить (${n})`, allWords: "📋 Все слова",
+    noWords: "Пока нет слов. В истории нажмите на слово и затем ⭐.", tapFlip: "Нажмите — откроется перевод",
+    know: "✅ Знаю", dontKnow: "🔁 Не помню", cardsDone: "🎉 На сегодня всё повторено!", cardsNone: "Сегодня повторять нечего 🎉",
+    del: "Удалить", practice: "🎮 Потренироваться", match: "Соедините слово с переводом", quiz: "Выберите правильный перевод",
+    result: (a, b) => `Результат: ${a}/${b}`, great: "🏆 Отлично!", good: "👍 Хорошо!", again: "💪 Потренируемся ещё!",
+    tooShort: "В этой истории мало слов для игры.", back: "⬅️ Назад", next: "Дальше",
   },
   en: {
     hello: (n) => `Hi${n ? ", " + n : ""}! 👋`, streak: "days in a row", total: (n) => `${n} days of practice in total`,
@@ -102,7 +135,14 @@ const T = {
     outside: "This app opens inside Telegram 🙂", error: "Something went wrong. Please try again.",
     words: (c, t) => `${c}/${t} words switched`, slide: "Slide →", tap: "Tap a word to see its translation",
     home: "🏠 Home", notFound: "Story not found — get a new one 🙂", done: "🏆 Well done! You read the whole story.",
-    original: "Original",
+    original: "Original", save: "⭐ Save", savedWord: "✅ Saved", already: "⭐ Already saved",
+    myWords: "🃏 My words", dueToday: (n) => n ? `To review today: ${n}` : "Nothing to review today 🎉",
+    totalWords: (n) => `Saved in total: ${n}`, review: (n) => `🃏 Review (${n})`, allWords: "📋 All words",
+    noWords: "No words yet. In a story, tap a word and then ⭐.", tapFlip: "Tap to see the translation",
+    know: "✅ I know it", dontKnow: "🔁 Don't remember", cardsDone: "🎉 Today's review is done!", cardsNone: "Nothing to review today 🎉",
+    del: "Delete", practice: "🎮 Practise", match: "Match each word with its translation", quiz: "Pick the right translation",
+    result: (a, b) => `Score: ${a}/${b}`, great: "🏆 Excellent!", good: "👍 Good!", again: "💪 Let's practise more!",
+    tooShort: "This story has too few words for a game.", back: "⬅️ Back", next: "Next",
   },
 };
 const LANGS = { uz: "🇺🇿 O'zbekcha", ru: "🇷🇺 Русский", en: "🇬🇧 English" };
@@ -133,7 +173,9 @@ function showSheet(html, ms = 3500) {
   clearTimeout(sheetTimer);
   sheetTimer = setTimeout(() => $sheet.classList.remove("show"), ms);
 }
-$sheet.onclick = () => $sheet.classList.remove("show");
+$sheet.onclick = (e) => { if (!e.target.closest("button")) $sheet.classList.remove("show"); };
+const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const cleanTr = (tr, base) => base === "uz" ? tr.replace(/-(ga|ka|qa|da|ta|dan|tan|ni|ning)$/, "") : tr;
 
 function mainButton(text, onClick) {
   const mb = tg.MainButton;
@@ -178,6 +220,7 @@ function readerView(story, startCut) {
       <div class="row hint"><span class="grow" id="count"></span><span>${esc(L.slide)}</span></div>
     </div>
     <p class="hint">💡 ${esc(L.tap)}</p>
+    <button id="practice" class="hidden" style="width:100%;margin-bottom:8px">${esc(L.practice)}</button>
     <button class="ghost" id="home">${esc(L.home)}</button>`;
   const $text = document.getElementById("text");
   const $range = document.getElementById("range");
@@ -208,6 +251,7 @@ function readerView(story, startCut) {
     $text.innerHTML = html;
     document.getElementById("bar").style.width = `${total ? (cut / total) * 100 : 0}%`;
     document.getElementById("count").textContent = cut >= total ? L.done : L.words(cut, total);
+    document.getElementById("practice").classList.toggle("hidden", cut < total);
   }
 
   function setCut(v) {
@@ -220,12 +264,23 @@ function readerView(story, startCut) {
   document.getElementById("plus").onclick = () => setCut(cut + step);
   document.getElementById("minus").onclick = () => setCut(cut - step);
   document.getElementById("home").onclick = () => homeView();
+  document.getElementById("practice").onclick = () => gameView(story);
   $text.onclick = (e) => {
     const w = e.target.closest("[data-i]");
     if (w) {
-      const s = segs[Number(w.dataset.i)];
+      const i = Number(w.dataset.i);
+      const s = segs[i];
       haptic();
-      return showSheet(`<b>${esc(s.en)}</b> — ${esc(s.text)}`);
+      showSheet(`<b>${esc(s.en)}</b> — ${esc(s.text)}<div class="row"><button id="star">${esc(L.save)}</button></div>`, 6000);
+      document.getElementById("star").onclick = async (ev) => {
+        ev.target.disabled = true;
+        try {
+          const r = await api("POST", "", { action: "save", storyId: story.id, i });
+          haptic("success");
+          ev.target.textContent = r.created ? L.savedWord : L.already;
+        } catch { ev.target.textContent = L.error; }
+      };
+      return;
     }
     const sent = e.target.closest("[data-sent]");
     if (sent) {
@@ -236,6 +291,126 @@ function readerView(story, startCut) {
   };
   render();
   mainButton(L.newStory, () => sendNew());
+}
+
+// ---------------- 🎮 mini-o'yin: juftlash + test ----------------
+function gameView(story) {
+  L = T[story.base] || T.uz;
+  // har xil tarjimali so'zlar (tinish belgisi va ism emas)
+  // ikkala tomonda ham takrorlanmasin (masalan "I — Men" va "me — men" birga chiqmasin), juda qisqalari tushmasin
+  const seenTr = new Set(), seenSrc = new Set();
+  const pool = shuffle(story.segments.filter((s) => s.rank > 0)).filter((s) => {
+    const k = cleanTr(s.en, story.base).toLowerCase();
+    const src = s.text.toLowerCase();
+    if (seenTr.has(k) || seenSrc.has(src) || k === src || k.length < 3 || !/\p{L}/u.test(k)) return false;
+    seenTr.add(k); seenSrc.add(src); return true;
+  });
+  if (pool.length < 4) { $app.innerHTML = `<p class="center">${esc(L.tooShort)}</p>`; mainButton(L.home, () => homeView()); return; }
+  const pairs = pool.slice(0, 5);
+  const quizItems = shuffle(pool).slice(0, 4);
+  let score = 0, total = pairs.length + quizItems.length;
+  tg.MainButton.hide();
+
+  // 1) juftlash
+  let left = null, matched = 0;
+  const L1 = pairs.map((p, i) => ({ i, t: cleanTr(p.en, story.base) }));
+  const R1 = shuffle(pairs.map((p, i) => ({ i, t: p.text })));
+  $app.innerHTML = `<h1>${esc(L.practice)}</h1><p class="hint">${esc(L.match)}</p>
+    <div class="grid" id="g">${L1.map((x, k) => `<button class="tile" data-side="l" data-i="${x.i}">${esc(x.t)}</button><button class="tile" data-side="r" data-i="${R1[k].i}">${esc(R1[k].t)}</button>`).join("")}</div>`;
+  let mistakes = new Set();
+  document.getElementById("g").onclick = (e) => {
+    const b = e.target.closest(".tile"); if (!b || b.classList.contains("ok")) return;
+    if (b.dataset.side === "l") { document.querySelectorAll('.tile[data-side="l"]').forEach((x) => x.classList.remove("sel")); b.classList.add("sel"); left = b; haptic(); return; }
+    if (!left) return;
+    if (left.dataset.i === b.dataset.i) {
+      left.classList.replace("sel", "ok"); b.classList.add("ok"); haptic("success");
+      if (!mistakes.has(b.dataset.i)) score++;
+      left = null;
+      if (++matched === pairs.length) setTimeout(quiz, 500);
+    } else {
+      mistakes.add(left.dataset.i); haptic("error");
+      b.classList.add("bad"); setTimeout(() => b.classList.remove("bad"), 400);
+    }
+  };
+
+  // 2) to'g'ri tarjimani tanlash
+  function quiz(q = 0) {
+    if (q >= quizItems.length) return finish();
+    const it = quizItems[q];
+    const right = it.text;
+    const wrong = shuffle(pool.filter((x) => x.text !== right)).slice(0, 3).map((x) => x.text);
+    const opts = shuffle([right, ...wrong]);
+    $app.innerHTML = `<h1>${esc(L.practice)}</h1><p class="hint">${esc(L.quiz)} · ${q + 1}/${quizItems.length}</p>
+      <div class="card flash" style="cursor:default">${esc(cleanTr(it.en, story.base))}</div>
+      <div id="opts">${opts.map((o) => `<button class="opt" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div>`;
+    document.getElementById("opts").onclick = (e) => {
+      const b = e.target.closest(".opt"); if (!b) return;
+      document.querySelectorAll(".opt").forEach((x) => { x.disabled = true; if (x.dataset.o === right) x.classList.add("ok"); });
+      if (b.dataset.o === right) { score++; haptic("success"); } else { b.classList.add("bad"); haptic("error"); }
+      setTimeout(() => quiz(q + 1), 900);
+    };
+  }
+
+  function finish() {
+    const pct = score / total;
+    $app.innerHTML = `<div class="center" style="padding-top:20vh"><div class="streak">${pct >= .85 ? esc(L.great) : pct >= .5 ? esc(L.good) : esc(L.again)}</div>
+      <p>${esc(L.result(score, total))}</p><button class="ghost" id="h">${esc(L.home)}</button></div>`;
+    document.getElementById("h").onclick = () => homeView();
+    mainButton(L.newStory, () => sendNew());
+  }
+}
+
+// ---------------- 🃏 kartochkalar ----------------
+async function cardsView() {
+  $app.innerHTML = `<p class="center hint">⏳</p>`;
+  let data;
+  try { data = await api("GET", "action=words"); } catch { $app.innerHTML = `<p class="center">${esc(L.error)}</p>`; return; }
+  if (data.all[0]) L = T[data.all[0].base] || L;
+  const cards = data.due;
+  tg.MainButton.hide();
+  if (!cards.length) { $app.innerHTML = `<p class="center">${esc(L.cardsNone)}</p><p style="text-align:center"><button class="ghost" id="h">${esc(L.home)}</button></p>`; document.getElementById("h").onclick = () => homeView(); return; }
+  let k = 0;
+  function show() {
+    if (k >= cards.length) {
+      $app.innerHTML = `<div class="center" style="padding-top:25vh"><div class="streak">${esc(L.cardsDone)}</div><p><button class="ghost" id="h">${esc(L.home)}</button></p></div>`;
+      document.getElementById("h").onclick = () => homeView();
+      return;
+    }
+    const c = cards[k];
+    $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.myWords)}</h1><span class="hint">${k + 1}/${cards.length}</span></div>
+      <div class="card flash" id="card"><div>${esc(c.tr)}</div><div class="hint" style="font-size:14px">${esc(L.tapFlip)}</div></div>
+      <div class="two hidden" id="ans"><button class="btn2" id="no">${esc(L.dontKnow)}</button><button id="yes">${esc(L.know)}</button></div>
+      <button class="ghost" id="h">${esc(L.home)}</button>`;
+    document.getElementById("h").onclick = () => homeView();
+    document.getElementById("card").onclick = () => {
+      document.getElementById("card").innerHTML = `<div>${esc(c.tr)}</div><div class="back">${esc(c.src)}</div>` +
+        (c.example ? `<div class="ex">${esc(c.example)}${c.exampleTr ? `<br><i>${esc(c.exampleTr)}</i>` : ""}</div>` : "");
+      document.getElementById("ans").classList.remove("hidden");
+      haptic();
+    };
+    const answer = (known) => { api("POST", "", { action: "review", id: c.id, known }).catch(() => {}); haptic(known ? "success" : "warning"); k++; show(); };
+    document.getElementById("yes").onclick = () => answer(true);
+    document.getElementById("no").onclick = () => answer(false);
+  }
+  show();
+}
+
+// ---------------- 📋 barcha so'zlar ----------------
+async function listView() {
+  $app.innerHTML = `<p class="center hint">⏳</p>`;
+  let data;
+  try { data = await api("GET", "action=words"); } catch { $app.innerHTML = `<p class="center">${esc(L.error)}</p>`; return; }
+  tg.MainButton.hide();
+  $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.allWords)}</h1><span class="hint">${data.all.length}</span></div>
+    <div class="card" id="list">${data.all.length ? data.all.map((w) => `<div class="wordrow" data-id="${w.id}"><span><b>${esc(w.tr)}</b> — ${esc(w.src)}</span><button class="ghost" data-del="${w.id}">🗑</button></div>`).join("") : esc(L.noWords)}</div>
+    <button class="ghost" id="h">${esc(L.home)}</button>`;
+  document.getElementById("h").onclick = () => homeView();
+  document.getElementById("list").onclick = async (e) => {
+    const id = e.target.closest("[data-del]")?.dataset.del; if (!id) return;
+    haptic("warning");
+    document.querySelector(`.wordrow[data-id="${id}"]`)?.remove();
+    api("POST", "", { action: "delete", id }).catch(() => showSheet(L.error));
+  };
 }
 
 // ---------------- bosh sahifa ----------------
@@ -258,6 +433,11 @@ async function homeView() {
       <div class="days">${me.last14.map((d) => `<div class="day${d.active ? " on" : ""}${d.date === today ? " today" : ""}" title="${d.date}"></div>`).join("")}</div>
     </div>
     <div class="card">
+      <h2>${esc(L.myWords)}</h2>
+      <div class="hint">${esc(L.dueToday(me.words?.due ?? 0))} · ${esc(L.totalWords(me.words?.total ?? 0))}</div>
+      <div class="two" style="margin-top:10px"><button id="cards"${me.words?.due ? "" : " disabled"}>${esc(L.review(me.words?.due ?? 0))}</button><button class="btn2" id="all">${esc(L.allWords)}</button></div>
+    </div>
+    <div class="card">
       <h2>${esc(L.newStory)}</h2>
       <button id="random" style="width:100%">${esc(L.random)}</button>
       <div class="row" style="margin-top:10px"><input type="text" id="topic" class="grow" placeholder="${esc(L.topic)}" maxlength="200" />
@@ -273,6 +453,8 @@ async function homeView() {
     </div>`;
   tg.MainButton.hide();
   document.getElementById("random").onclick = () => sendNew();
+  document.getElementById("cards").onclick = () => cardsView();
+  document.getElementById("all").onclick = () => listView();
   document.getElementById("byTopic").onclick = () => {
     const t = document.getElementById("topic").value.trim();
     if (t) sendNew(t);
@@ -297,12 +479,14 @@ async function homeView() {
   tg.expand();
   document.documentElement.dataset.theme = tg.colorScheme;
   const id = params.get("story");
+  if (params.get("cards")) return cardsView();
   if (!id) return homeView();
   try {
     const story = await api("GET", `action=story&id=${encodeURIComponent(id)}`);
     const stage = Number(params.get("stage")) || 1;
     const step = Number(params.get("step")) || 5;
-    readerView(story, stage * step);
+    if (params.get("game")) gameView(story);
+    else readerView(story, stage * step);
   } catch (e) {
     $app.innerHTML = `<p class="center">${esc(e.status === 404 ? L.notFound : L.error)}</p>`;
     mainButton(L.home, () => homeView());
