@@ -29,7 +29,11 @@ export async function runReminders(now = Date.now()): Promise<{ sent: number; sk
     const name = chat?.first_name ?? "";
     const tx = t(prefs.base);
     const due = (await countWords(chatId).catch(() => ({ due: 0 }))).due;
-    const kb: Keyboard = [[{ text: tx.btnContinue, callback_data: `r:${prefs.level}:${prefs.step}` }]];
+    // tugmalar ilovani ochadi (ilova bo'lmasa — chatdagi zaxira)
+    const appUrlNow = appLink({ tab: "story" });
+    const kb: Keyboard = [[appUrlNow
+      ? { text: tx.btnContinue, web_app: { url: appUrlNow } }
+      : { text: tx.btnContinue, callback_data: `r:${prefs.level}:${prefs.step}` }]];
     const cardsUrl = appLink({ cards: 1 });
     if (due > 0 && cardsUrl) kb.push([{ text: tx.btnCards, web_app: { url: cardsUrl } }]);
     const text = tx.reminder(name, prefs.target) + (due > 0 ? `\n\n${tx.reminderDue(due)}` : "");

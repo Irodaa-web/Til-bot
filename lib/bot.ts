@@ -300,7 +300,10 @@ async function onCallback(cb: TgCallback) {
       console.error("store: savePrefs failed", err);
     }
     await tg.answer(cb.id, tx.toastStep(step));
-    if (hasAgent()) await tg.edit(chatId, mid, tx.topicQuestion, topicKeyboard(a, step, prefs.base));
+    // asosiy yo'l — ilova; chatdagi o'qish zaxira (/new yoki mavzu yozish)
+    const start = appLink();
+    if (start) await tg.edit(chatId, mid, tx.ready(name), [[{ text: tx.btnStart, web_app: { url: start } }]]);
+    else if (hasAgent()) await tg.edit(chatId, mid, tx.topicQuestion, topicKeyboard(a, step, prefs.base));
     else await sendNewStory(chatId, next, a, step, { editMessageId: mid, name });
     return;
   }

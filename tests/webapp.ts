@@ -153,6 +153,36 @@ assert.ok(hist.items[0].title && hist.items[0].readAt && !("chatId" in hist.item
 const { listHistory } = await import("../lib/history.js");
 assert.ok((await listHistory(42)).length >= 1, "chatga yuborilgan hikoya tarixda yo'q");
 
+// ---- ilovada hikoya yozish ----
+await savePrefs(555, { level: "A1", step: 3, base: "uz", target: "en" });
+let g: any = await (await POST(req("POST", "", { action: "generate" }))).json();
+assert.match(g.id, /^o\d+$/, "AI yo'q — uz→en uchun tayyor hikoya berilishi kerak");
+assert.equal(g.step, 3);
+assert.ok(g.segments.length > 10 && g.sentences.length > 2);
+const g2: any = await (await POST(req("POST", "", { action: "generate" }))).json();
+assert.notEqual(g2.id, g.id, "o'qilgan hikoya takrorlanmasligi kerak");
+assert.equal((await POST(req("POST", "", { action: "generate", topic: "bozor" }))).status, 503, "mavzu so'ralsa — tayyor hikoya emas, 'band'");
+await savePrefs(555, { level: "A1", step: 3, base: "ru", target: "en" });
+assert.equal((await POST(req("POST", "", { action: "generate" }))).status, 503, "ru→en uchun tayyor hikoya yo'q");
+assert.equal((await POST(req("POST", "", { action: "open", id: "o4" }))).status, 200);
+assert.equal((await POST(req("POST", "", { action: "open", id: "nope" }))).status, 404);
+await savePrefs(555, { level: "A2", step: 5, base: "uz", target: "en" });
+
+// ---- chat: so'z sonidan keyin "📱 Boshlash" tugmasi ----
+await handleUpdate({ update_id: 3, callback_query: { id: "c", data: "s:A2:5", from: { id: 77, first_name: "Iroda" }, message: { message_id: 100, chat: { id: 77 } } } });
+const ready = calls.filter((c) => c.method === "editMessageText").at(-1)!.body;
+assert.match(ready.text, /hammasi<\/b>? tayyor|tayyor!/);
+assert.equal(ready.reply_markup.inline_keyboard[0][0].text, "📱 Boshlash");
+assert.match(ready.reply_markup.inline_keyboard[0][0].web_app.url, /^https:\/\/example\.test\/app\.html/);
+
+// ---- eslatma tugmasi ilovani ochadi ----
+const { runReminders } = await import("../lib/remind.js");
+const before = calls.length;
+await runReminders(Date.now() + 86400_000);
+const rem = calls.slice(before).find((c) => c.method === "sendMessage" && c.body.chat_id === 555);
+assert.ok(rem, "eslatma yuborilmadi");
+assert.match(rem.body.reply_markup.inline_keyboard[0][0].web_app.url, /tab=story/);
+
 // ---- 🔊 server ovozi ----
 const { GET: TTS } = await import("../api/tts.js");
 const { pcmToWav } = await import("../lib/tts.js");

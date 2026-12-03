@@ -90,6 +90,8 @@ interface Texts {
   reminder(name: string, target: Lang): string;
   reminderDue(n: number): string;
   btnPractice: string;
+  ready(name: string): string;
+  btnStart: string;
   btnCards: string;
   btnContinue: string;
 }
@@ -154,6 +156,8 @@ const T: Record<Lang, Texts> = {
     btnContinue: "📖 Davom ettiramiz",
     reminderDue: (n) => `🃏 Yana ${n} ta so'zingiz takrorlashni kutyapti.`,
     btnPractice: "🎮 Mashq qilish",
+    ready: (name) => `🎉 ${name ? `<b>${esc(name)}</b>, hammasi` : "Hammasi"} tayyor!\n\nHikoyalar, lug'at, so'zlarni takrorlash va mashqlar — hammasi ilovada. Pastdagi tugmani bosing 👇`,
+    btnStart: "📱 Boshlash",
     btnCards: "🃏 So'zlarni takrorlash",
   },
   ru: {
@@ -215,6 +219,8 @@ const T: Record<Lang, Texts> = {
     btnContinue: "📖 Продолжить",
     reminderDue: (n) => `🃏 И ещё ${n} слов ждут повторения.`,
     btnPractice: "🎮 Потренироваться",
+    ready: (name) => `🎉 ${name ? `<b>${esc(name)}</b>, всё` : "Всё"} готово!\n\nИстории, словарь, повторение слов и упражнения — всё в приложении. Нажмите кнопку ниже 👇`,
+    btnStart: "📱 Начать",
     btnCards: "🃏 Повторить слова",
   },
   en: {
@@ -274,6 +280,8 @@ const T: Record<Lang, Texts> = {
     btnContinue: "📖 Continue",
     reminderDue: (n) => `🃏 Plus ${n} words are waiting for review.`,
     btnPractice: "🎮 Practise",
+    ready: (name) => `🎉 ${name ? `<b>${esc(name)}</b>, all` : "All"} set!\n\nStories, dictionary, word review and practice — it's all in the app. Tap the button below 👇`,
+    btnStart: "📱 Start",
     btnCards: "🃏 Review words",
   },
 };

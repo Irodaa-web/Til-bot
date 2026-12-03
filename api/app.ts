@@ -6,6 +6,9 @@ import { DEFAULT_STEP, isLang, isLevel, parseStep, type Prefs, type Story } from
 import { streak, verifyInitData } from "../lib/webapp.js";
 import { countWords, deleteWord, dueWords, listWords, reviewWord, saveWord } from "../lib/words.js";
 import { addHistory, listHistory } from "../lib/history.js";
+import { generateStory } from "../lib/agent.js";
+import { randomOfflineStory } from "../lib/offline.js";
+import { newId, saveStory } from "../lib/store.js";
 
 /**
  * Mini App API. Har so'rovda Telegram bergan initData `X-Init-Data` sarlavhasida keladi.
@@ -17,7 +20,9 @@ import { addHistory, listHistory } from "../lib/history.js";
  *   POST {action:"review", id, known} — kartochka javobi
  *   POST {action:"delete", id}  — so'zni o'chirish
  *   POST {action:"prefs", ...} — sozlamalarni saqlash
- *   POST {action:"new", topic} — yangi hikoyani chatga yuborish
+ *   POST {action:"generate", topic?, prefetch?} — ilovaning o'zida yangi hikoya (3–15 s)
+ *   POST {action:"open", id}   — oldindan tayyorlangan hikoya ochildi (tarixga yoziladi)
+ *   POST {action:"new", topic} — yangi hikoyani chatga yuborish (zaxira)
  */
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "cache-control": "no-store" } });
 
@@ -53,7 +58,7 @@ export async function GET(request: Request): Promise<Response> {
     return json({
       id: story.id, title: story.title, level: story.level,
       base: story.base ?? "uz", target: story.target ?? "en",
-      segments: story.segments, sentences: story.sentences ?? [],
+      segments: story.segments, sentences: story.sentences ?? [], step: (await loadPrefs(user.id))?.step ?? DEFAULT_STEP,
     });
   }
 
@@ -90,6 +95,44 @@ export async function POST(request: Request): Promise<Response> {
     };
     await savePrefs(user.id, prefs);
     return json({ ok: true, prefs });
+  }
+
+  if (body.action === "generate") {
+    const prefs = await loadPrefs(user.id);
+    if (!prefs) return json({ error: "no_prefs" }, 409);
+    const topic = typeof body.topic === "string" ? body.topic.trim().slice(0, 200) || undefined : undefined;
+    // foydalanuvchi ilovada "To'xtatish"ni bossa, so'rov uziladi — AI ham to'xtaydi
+    const gen = await generateStory(prefs.level, topic, request.signal, prefs.base, prefs.target);
+    if (request.signal.aborted) return json({ error: "aborted" }, 499);
+    let story: Story | null = null;
+    if (gen) {
+      story = {
+        id: newId(), level: prefs.level, base: prefs.base, target: prefs.target,
+        title: gen.title, segments: gen.segments, sentences: gen.sentences, full: gen.full,
+      };
+      await saveStory(story);
+    } else if (!topic && prefs.base === "uz" && prefs.target === "en") {
+      // AI band: o'zbekcha -> inglizcha uchun tayyor hikoyalar bor (o'qilganlari takrorlanmaydi)
+      const read = new Set((await listHistory(user.id, 100).catch(() => [])).map((h) => h.storyId));
+      story = { ...randomOfflineStory(prefs.level, read), level: prefs.level };
+    }
+    if (!story) return json({ error: "busy" }, 503);
+    if (!body.prefetch) {
+      void addHistory(user.id, story).catch(() => {});
+      void markActive(user.id).catch(() => {});
+    }
+    return json({
+      id: story.id, title: story.title, level: story.level, base: story.base ?? "uz", target: story.target ?? "en",
+      segments: story.segments, sentences: story.sentences ?? [], step: prefs.step,
+    });
+  }
+
+  if (body.action === "open") {
+    const story = await getStory(String(body.id ?? ""));
+    if (!story) return json({ error: "not_found" }, 404);
+    void addHistory(user.id, story).catch(() => {});
+    void markActive(user.id).catch(() => {});
+    return json({ ok: true });
   }
 
   if (body.action === "save") {

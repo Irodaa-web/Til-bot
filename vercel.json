@@ -3,7 +3,8 @@
   "functions": {
     "api/telegram.ts": { "maxDuration": 60 },
     "api/remind.ts": { "maxDuration": 60 },
-    "api/tts.ts": { "maxDuration": 30 }
+    "api/tts.ts": { "maxDuration": 30 },
+    "api/app.ts": { "maxDuration": 60 }
   },
   "crons": [{ "path": "/api/remind", "schedule": "0 15 * * *" }]
 }
