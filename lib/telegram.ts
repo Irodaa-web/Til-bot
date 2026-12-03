@@ -66,3 +66,17 @@ export function appUrl(): string | null {
   const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   return host ? `https://${host}/app.html` : null;
 }
+
+/**
+ * Ilovaga havola. Har yangilanishda versiya (`v`) o'zgaradi — Telegram eski nusxani
+ * xotiradan ochib qo'ymasligi uchun.
+ */
+export function appLink(params: Record<string, string | number> = {}): string | null {
+  const base = appUrl();
+  if (!base) return null;
+  const q = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
+  const v = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || process.env.VERCEL_DEPLOYMENT_ID?.slice(-7);
+  if (v) q.set("v", v);
+  const qs = q.toString();
+  return qs ? `${base}${base.includes("?") ? "&" : "?"}${qs}` : base;
+}

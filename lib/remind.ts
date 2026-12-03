@@ -1,6 +1,6 @@
 import { t } from "./i18n.js";
 import { activeOn, claimReminderRun, listUsers, tashkentDate } from "./store.js";
-import { appUrl, tg, type Keyboard } from "./telegram.js";
+import { appLink, tg, type Keyboard } from "./telegram.js";
 import { countWords } from "./words.js";
 
 /** Oxirgi necha kun ichida kirgan foydalanuvchilarga eslatma boradi. */
@@ -30,8 +30,8 @@ export async function runReminders(now = Date.now()): Promise<{ sent: number; sk
     const tx = t(prefs.base);
     const due = (await countWords(chatId).catch(() => ({ due: 0 }))).due;
     const kb: Keyboard = [[{ text: tx.btnContinue, callback_data: `r:${prefs.level}:${prefs.step}` }]];
-    const app = appUrl();
-    if (due > 0 && app) kb.push([{ text: tx.btnCards, web_app: { url: `${app}?cards=1` } }]);
+    const cardsUrl = appLink({ cards: 1 });
+    if (due > 0 && cardsUrl) kb.push([{ text: tx.btnCards, web_app: { url: cardsUrl } }]);
     const text = tx.reminder(name, prefs.target) + (due > 0 ? `\n\n${tx.reminderDue(due)}` : "");
     const res = await tg.send(chatId, text, kb);
     if (res) sent++;

@@ -106,6 +106,7 @@ const T = {
     result: (a, b) => `Natija: ${a}/${b}`, great: "🏆 Ajoyib!", good: "👍 Yaxshi!", again: "💪 Yana mashq qilamiz!",
     tooShort: "Bu hikoyada o'yin uchun so'z kam.", back: "⬅️ Orqaga", next: "Keyingi",
     history: "📚 O'qilgan hikoyalar", noHistory: "Hali hikoya o'qilmagan.", listen: "🔊 Tinglash",
+    noVoice: "🔇 Ovozni hozir yuklab bo'lmadi. Birozdan keyin qayta bosing.",
   },
   ru: {
     hello: (n) => `Привет${n ? ", " + n : ""}! 👋`, streak: "дней подряд", total: (n) => `Всего занимались ${n} дн.`,
@@ -126,6 +127,7 @@ const T = {
     result: (a, b) => `Результат: ${a}/${b}`, great: "🏆 Отлично!", good: "👍 Хорошо!", again: "💪 Потренируемся ещё!",
     tooShort: "В этой истории мало слов для игры.", back: "⬅️ Назад", next: "Дальше",
     history: "📚 Прочитанные истории", noHistory: "Пока нет прочитанных историй.", listen: "🔊 Послушать",
+    noVoice: "🔇 Не удалось загрузить звук. Нажмите ещё раз чуть позже.",
   },
   en: {
     hello: (n) => `Hi${n ? ", " + n : ""}! 👋`, streak: "days in a row", total: (n) => `${n} days of practice in total`,
@@ -146,6 +148,7 @@ const T = {
     result: (a, b) => `Score: ${a}/${b}`, great: "🏆 Excellent!", good: "👍 Good!", again: "💪 Let's practise more!",
     tooShort: "This story has too few words for a game.", back: "⬅️ Back", next: "Next",
     history: "📚 Stories read", noHistory: "No stories read yet.", listen: "🔊 Listen",
+    noVoice: "🔇 Couldn't load the audio. Please tap again a bit later.",
   },
 };
 const LANGS = { uz: "🇺🇿 O'zbekcha", ru: "🇷🇺 Русский", en: "🇬🇧 English" };
@@ -180,7 +183,9 @@ $sheet.onclick = (e) => { if (!e.target.closest("button")) $sheet.classList.remo
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const cleanTr = (tr, base) => base === "uz" ? tr.replace(/-(ga|ka|qa|da|ta|dan|tan|ni|ning)$/, "") : tr;
 
-// ---------------- 🔊 talaffuz (qurilmaning o'z ovozi, bepul) ----------------
+// ---------------- 🔊 talaffuz ----------------
+// Telefonda shu tilning ovozi bo'lsa — o'sha (tez, bepul). Bo'lmasa (masalan iPhone'da o'zbekcha) —
+// server ovozi: Gemini yaratadi va saqlab qo'yadi, keyingi safar darhol eshitiladi.
 const LOCALE = { en: "en-US", ru: "ru-RU", uz: "uz-UZ" };
 const synth = window.speechSynthesis;
 let voices = [];
@@ -188,20 +193,27 @@ const loadVoices = () => { try { voices = synth?.getVoices() || []; } catch { vo
 loadVoices();
 if (synth) synth.onvoiceschanged = loadVoices;
 const voiceFor = (lang) => voices.find((v) => v.lang.toLowerCase().replace("_", "-").startsWith(lang));
-/** Shu tilda o'qiy oladimi. O'zbekcha ovoz kam qurilmada bor — yo'q bo'lsa tugma ko'rsatilmaydi. */
-function canSpeak(lang) {
-  if (!synth || typeof SpeechSynthesisUtterance === "undefined") return false;
-  if (voiceFor(lang)) return true;
-  return lang !== "uz" && voices.length === 0; // ovozlar hali yuklanmagan bo'lishi mumkin
-}
-function speak(text, lang) {
-  try {
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = LOCALE[lang] || lang;
-    const v = voiceFor(lang); if (v) u.voice = v;
-    u.rate = 0.9;
-    synth.cancel(); synth.speak(u);
-  } catch {}
+const audio = new Audio();
+let speakingBtn = null;
+const resetBtn = () => { if (speakingBtn) { speakingBtn.textContent = "🔊"; speakingBtn.disabled = false; speakingBtn = null; } };
+audio.onplaying = resetBtn;
+audio.onerror = () => { resetBtn(); showSheet(L.noVoice); };
+function speak(text, lang, btn) {
+  if (!text) return;
+  const v = voiceFor(lang);
+  if (v && typeof SpeechSynthesisUtterance !== "undefined") {
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = LOCALE[lang] || lang; u.voice = v; u.rate = 0.9;
+      synth.cancel(); synth.speak(u);
+      return;
+    } catch {}
+  }
+  // server ovozi (bosish ichida darhol play() — iPhone shuni talab qiladi)
+  resetBtn();
+  if (btn) { speakingBtn = btn; btn.textContent = "⏳"; btn.disabled = true; }
+  audio.src = `/api/tts?lang=${lang}&text=${encodeURIComponent(text.slice(0, 300))}&init=${encodeURIComponent(tg.initData)}`;
+  audio.play().catch((e) => { if (e?.name !== "AbortError") { resetBtn(); showSheet(L.noVoice); } });
 }
 const speakBtn = (id) => `<button id="${id}" aria-label="listen">🔊</button>`;
 
@@ -300,9 +312,11 @@ function readerView(story, startCut) {
       const s = segs[i];
       haptic();
       const word = cleanTr(s.en, story.base);
-      const say = canSpeak(story.target);
+      const say = true;
       showSheet(`<b>${esc(s.en)}</b> — ${esc(s.text)}<div class="row"><button id="star">${esc(L.save)}</button>${say ? speakBtn("say") : ""}</div>`, 6000);
-      if (say) { document.getElementById("say").onclick = () => speak(word, story.target); speak(word, story.target); }
+      const sayW = document.getElementById("say");
+      sayW.onclick = () => speak(word, story.target, sayW);
+      if (voiceFor(story.target)) speak(word, story.target); // telefon ovozi bo'lsa — darhol o'qiydi
       document.getElementById("star").onclick = async (ev) => {
         ev.target.disabled = true;
         try {
@@ -317,10 +331,12 @@ function readerView(story, startCut) {
     if (sent) {
       const si = Number(sent.dataset.sent);
       const orig = segs.filter((s) => s.s === si).map((s) => s.text).join("").trim();
-      const say = canSpeak(story.target);
+      const say = true;
       haptic();
       showSheet(`<small>${esc(L.original)}</small>${esc(orig)}${say ? `<div class="row">${speakBtn("say")}</div>` : ""}`, 7000);
-      if (say) { document.getElementById("say").onclick = () => speak(sentences[si], story.target); speak(sentences[si], story.target); }
+      const sayS = document.getElementById("say");
+      sayS.onclick = () => speak(sentences[si], story.target, sayS);
+      if (voiceFor(story.target)) speak(sentences[si], story.target);
     }
   };
   render();
@@ -413,12 +429,12 @@ async function cardsView() {
     const c = cards[k];
     $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.myWords)}</h1><span class="hint">${k + 1}/${cards.length}</span></div>
       <div class="card flash" id="card"><div>${esc(c.tr)}</div><div class="hint" style="font-size:14px">${esc(L.tapFlip)}</div></div>
-      ${canSpeak(c.target) ? `<p style="text-align:center;margin-top:-4px">${speakBtn("say")}</p>` : ""}
+      <p style="text-align:center;margin-top:-4px">${speakBtn("say")}</p>
       <div class="two hidden" id="ans"><button class="btn2" id="no">${esc(L.dontKnow)}</button><button id="yes">${esc(L.know)}</button></div>
       <button class="ghost" id="h">${esc(L.home)}</button>`;
     document.getElementById("h").onclick = () => homeView();
     const sayBtn = document.getElementById("say");
-    if (sayBtn) sayBtn.onclick = () => speak(c.tr, c.target);
+    if (sayBtn) sayBtn.onclick = () => speak(c.tr, c.target, sayBtn);
     document.getElementById("card").onclick = () => {
       document.getElementById("card").innerHTML = `<div>${esc(c.tr)}</div><div class="back">${esc(c.src)}</div>` +
         (c.example ? `<div class="ex">${esc(c.example)}${c.exampleTr ? `<br><i>${esc(c.exampleTr)}</i>` : ""}</div>` : "");

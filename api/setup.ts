@@ -1,5 +1,6 @@
 import { agentName } from "../lib/agent.js";
-import { appUrl, tg, webhookSecret } from "../lib/telegram.js";
+import { appLink, tg, webhookSecret } from "../lib/telegram.js";
+import { lastTtsModel, ttsUrl } from "../lib/tts.js";
 import { countWords, deleteWord, reviewWord, saveWord } from "../lib/words.js";
 
 /** Haqiqiy bazada sinov: so'z saqlash -> takrorlash -> o'chirish (mavjud bo'lmagan foydalanuvchi -1 uchun). */
@@ -39,7 +40,7 @@ export async function GET(request: Request): Promise<Response> {
   const url = `https://${host}/api/telegram`;
   const ok = await tg.setWebhook(url, await webhookSecret());
   await tg.setCommands();
-  const app = appUrl();
+  const app = appLink();
   const menu = app ? await tg.setMenuButton("📱 Ilova", app) : false;
   const name = agentName();
   const agent = name
@@ -47,8 +48,14 @@ export async function GET(request: Request): Promise<Response> {
     : "⚠️ GEMINI_API_KEY yo'q — bot tayyor hikoyalar bilan ishlaydi";
   const blob = process.env.BLOB_READ_WRITE_TOKEN ? "✅ ulangan" : "⚠️ ulanmagan";
   const mongo = await checkMongo();
+  // o'zbekcha server ovozi sinovi (birinchi marta yaratiladi, keyin saqlangani olinadi)
+  const t0 = Date.now();
+  const ttsTest = await ttsUrl("Salom! Bugun havo juda yaxshi.", "uz").catch(() => null);
+  const tts = ttsTest
+    ? `✅ <a href="${ttsTest}">o'zbekcha namuna</a> (${Date.now() - t0} ms${lastTtsModel ? ", " + lastTtsModel : ", saqlangan"})`
+    : "⚠️ ishlamadi (GEMINI_API_KEY yoki Blob yo'q, yoki TTS modellari band)";
   return html(
     (ok ? `✅ Bot ulandi!<br><br>Webhook: <code>${url}</code>` : "❌ Ulanmadi — token to'g'rimi?") +
-      `<br><br>Agent: ${agent}<br>Saqlash (Blob): ${blob}<br>Mini App: ${menu ? `✅ <a href="${app}">${app}</a>` : "⚠️ ulanmagan"}<br>MongoDB (so'zlar): ${mongo}<br><br>Endi Telegram'da botingizga <b>/start</b> yozing.`,
+      `<br><br>Agent: ${agent}<br>Saqlash (Blob): ${blob}<br>Mini App: ${menu ? `✅ <a href="${app}">${app}</a>` : "⚠️ ulanmagan"}<br>MongoDB (so'zlar): ${mongo}<br>Server ovozi (TTS): ${tts}<br><br>Endi Telegram'da botingizga <b>/start</b> yozing.`,
   );
 }

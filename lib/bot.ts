@@ -6,7 +6,7 @@ import { rankedCount, renderStory, stageCount } from "./render.js";
 import {
   isCancelled, loadPrefs, loadStory, markActive, markCancelled, newId, savePrefs, saveStory,
 } from "./store.js";
-import { appUrl, tg, type Keyboard } from "./telegram.js";
+import { appLink, tg, type Keyboard } from "./telegram.js";
 import {
   DEFAULT_STEP, LANGS, LEVELS, STEPS, isLang, isLevel, parseStep,
   type Lang, type Level, type Prefs, type Story,
@@ -82,19 +82,15 @@ function storyKeyboard(story: Story, stage: number, step: number, showDict = fal
   } else {
     rows.push([{ text: tx.btnNewStory, callback_data: `w:${story.level}:${story.id}:${step}` }]);
     // hikoya tugadi: ilovada mini-o'yin
-    const appBase = appUrl();
-    if (appBase) rows.push([{ text: tx.btnPractice, web_app: { url: `${appBase}?story=${encodeURIComponent(story.id)}&game=1` } }]);
+    const gameUrl = appLink({ story: story.id, game: 1 });
+    if (gameUrl) rows.push([{ text: tx.btnPractice, web_app: { url: gameUrl } }]);
   }
   const dictBtn = {
     text: showDict ? tx.btnCloseDict : tx.btnDict,
     callback_data: `d:${story.id}:${stage}:${story.level}:${step}:${showDict ? 0 : 1}`,
   };
-  const app = appUrl();
-  rows.push(
-    app
-      ? [dictBtn, { text: tx.btnOpenApp, web_app: { url: `${app}?story=${encodeURIComponent(story.id)}&stage=${stage}&step=${step}&level=${story.level}` } }]
-      : [dictBtn],
-  );
+  const app = appLink({ story: story.id, stage, step, level: story.level });
+  rows.push(app ? [dictBtn, { text: tx.btnOpenApp, web_app: { url: app } }] : [dictBtn]);
   rows.push([
     { text: tx.btnLevel(story.level), callback_data: "c" },
     { text: tx.btnWords(step), callback_data: `k:${story.level}` },

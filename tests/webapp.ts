@@ -153,4 +153,25 @@ assert.ok(hist.items[0].title && hist.items[0].readAt && !("chatId" in hist.item
 const { listHistory } = await import("../lib/history.js");
 assert.ok((await listHistory(42)).length >= 1, "chatga yuborilgan hikoya tarixda yo'q");
 
+// ---- 🔊 server ovozi ----
+const { GET: TTS } = await import("../api/tts.js");
+const { pcmToWav } = await import("../lib/tts.js");
+const ttsReq = (q: string) => new Request(`https://example.test/api/tts?${q}`);
+assert.equal((await TTS(ttsReq("lang=uz&text=salom"))).status, 401, "imzosiz so'rov rad etilishi kerak");
+assert.equal((await TTS(ttsReq(`lang=xx&text=salom&init=${encodeURIComponent(init)}`))).status, 400);
+assert.equal((await TTS(ttsReq(`lang=uz&text=${"a".repeat(301)}&init=${encodeURIComponent(init)}`))).status, 400);
+assert.equal((await TTS(ttsReq(`lang=uz&text=salom&init=${encodeURIComponent(init)}`))).status, 503, "Blob/Gemini yo'q — 503");
+const wav = pcmToWav(Buffer.alloc(4800), 24000);
+assert.equal(wav.toString("ascii", 0, 4), "RIFF");
+assert.equal(wav.toString("ascii", 8, 12), "WAVE");
+assert.equal(wav.readUInt32LE(24), 24000);
+assert.equal(wav.readUInt32LE(40), 4800);
+
+// ---- versiyali ilova havolasi ----
+const { appLink } = await import("../lib/telegram.js");
+process.env.VERCEL_GIT_COMMIT_SHA = "abcdef1234567";
+assert.equal(appLink({ story: "o1", game: 1 }), "https://example.test/app.html?story=o1&game=1&v=abcdef1");
+assert.equal(appLink(), "https://example.test/app.html?v=abcdef1");
+delete process.env.VERCEL_GIT_COMMIT_SHA;
+
 console.log("✅ webapp test o'tdi");
