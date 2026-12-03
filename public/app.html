@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>Til-bot</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg2: var(--tg-theme-secondary-bg-color, #f2f2f7);
+    --text: var(--tg-theme-text-color, #111111);
+    --hint: var(--tg-theme-hint-color, #8e8e93);
+    --accent: var(--tg-theme-button-color, #2481cc);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --link: var(--tg-theme-link-color, #2481cc);
+    --tr: #e8590c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: var(--tg-theme-bg-color, #1c1c1e); --bg2: var(--tg-theme-secondary-bg-color, #2c2c2e); --text: var(--tg-theme-text-color, #f2f2f7); --tr: #ff922b; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body { font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 16px 16px 96px; }
+  h1 { font-size: 22px; margin: 4px 0 12px; }
+  h2 { font-size: 17px; margin: 0 0 10px; }
+  .card { background: var(--bg2); border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }
+  .hint { color: var(--hint); font-size: 14px; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .grow { flex: 1; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 11px 14px; background: var(--accent); color: var(--accent-text); cursor: pointer; }
+  button.ghost { background: transparent; color: var(--link); padding: 8px 4px; }
+  button.small { padding: 6px 12px; min-width: 44px; font-size: 18px; }
+  button:disabled { opacity: .5; }
+  select, input[type=text] { font: inherit; width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--hint) 35%, transparent); background: var(--bg); color: var(--text); }
+  label { display: block; margin: 10px 0 4px; font-size: 14px; color: var(--hint); }
+  .streak { font-size: 40px; font-weight: 700; line-height: 1.1; }
+  .days { display: flex; gap: 5px; margin-top: 10px; }
+  .day { flex: 1; aspect-ratio: 1; border-radius: 6px; background: color-mix(in srgb, var(--hint) 25%, transparent); }
+  .day.on { background: var(--tr); }
+  .day.today { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .story { font-size: 19px; line-height: 1.75; }
+  .w { border-radius: 5px; padding: 1px 1px; }
+  .w.r { cursor: pointer; border-bottom: 1px dashed color-mix(in srgb, var(--hint) 60%, transparent); }
+  .w.t { color: var(--tr); font-weight: 600; border-bottom: 0; }
+  .w.new { background: color-mix(in srgb, var(--tr) 18%, transparent); }
+  .sent { color: var(--tr); font-weight: 600; cursor: pointer; }
+  .progress { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--hint) 25%, transparent); overflow: hidden; margin: 12px 0 4px; }
+  .progress > div { height: 100%; background: var(--tr); transition: width .2s; }
+  input[type=range] { width: 100%; accent-color: var(--tr); height: 28px; }
+  .sheet { position: fixed; left: 12px; right: 12px; bottom: 16px; background: var(--text); color: var(--bg); border-radius: 14px; padding: 12px 16px; font-size: 18px; box-shadow: 0 6px 24px rgba(0,0,0,.25); transform: translateY(calc(100% + 40px)); transition: transform .2s; z-index: 10; }
+  .sheet.show { transform: none; }
+  .sheet small { display: block; opacity: .7; font-size: 13px; }
+  .center { text-align: center; padding-top: 30vh; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app"><p class="center hint">⏳</p></div>
+<div id="sheet" class="sheet"></div>
+
+<script>
+"use strict";
+const tg = window.Telegram?.WebApp;
+const $app = document.getElementById("app");
+const $sheet = document.getElementById("sheet");
+const params = new URLSearchParams(location.search);
+
+// ---------------- matnlar (interfeys tili = asosiy til) ----------------
+const T = {
+  uz: {
+    hello: (n) => `Salom${n ? ", " + n : ""}! 👋`, streak: "kun ketma-ket", total: (n) => `Jami ${n} kun shug'ullandingiz`,
+    last14: "Oxirgi 2 hafta", noStreak: "Bugun hikoya o'qing — 🔥 yonadi!", settings: "⚙️ Sozlamalar",
+    base: "Asosiy til (hikoya shu tilda)", target: "O'rganadigan til", level: "Daraja", step: "Har safar nechta so'z",
+    save: "Saqlash", saved: "Saqlandi ✅", same: "Ikki xil til tanlang", newStory: "📖 Yangi hikoya",
+    random: "🎲 Tasodifiy mavzu", topic: "yoki mavzu yozing: bozorda, futbol...", byTopic: "✍️ Shu mavzuda",
+    sent: "Hikoya chatga yuborilmoqda ✍️", noPrefs: "Avval botda /start bosing va tillarni tanlang 🙂",
+    outside: "Bu ilova Telegram ichida ochiladi 🙂", error: "Xatolik. Qayta urinib ko'ring.",
+    words: (c, t) => `${c}/${t} so'z almashdi`, slide: "Surib ko'ring →", tap: "So'zga bosing — tarjimasi chiqadi",
+    home: "🏠 Bosh sahifa", notFound: "Hikoya topilmadi — yangisini oling 🙂", done: "🏆 Barakalla! Butun hikoya o'qildi.",
+    original: "Asl gap",
+  },
+  ru: {
+    hello: (n) => `Привет${n ? ", " + n : ""}! 👋`, streak: "дней подряд", total: (n) => `Всего занимались ${n} дн.`,
+    last14: "Последние 2 недели", noStreak: "Прочитайте историю сегодня — 🔥 загорится!", settings: "⚙️ Настройки",
+    base: "Основной язык (история на нём)", target: "Изучаемый язык", level: "Уровень", step: "Сколько слов за раз",
+    save: "Сохранить", saved: "Сохранено ✅", same: "Выберите два разных языка", newStory: "📖 Новая история",
+    random: "🎲 Случайная тема", topic: "или напишите тему: рынок, футбол...", byTopic: "✍️ На эту тему",
+    sent: "История отправляется в чат ✍️", noPrefs: "Сначала нажмите /start в боте и выберите языки 🙂",
+    outside: "Это приложение открывается в Telegram 🙂", error: "Ошибка. Попробуйте ещё раз.",
+    words: (c, t) => `заменено ${c}/${t} слов`, slide: "Сдвиньте →", tap: "Нажмите на слово — увидите перевод",
+    home: "🏠 Главная", notFound: "История не найдена — возьмите новую 🙂", done: "🏆 Молодец! Вся история прочитана.",
+    original: "Оригинал",
+  },
+  en: {
+    hello: (n) => `Hi${n ? ", " + n : ""}! 👋`, streak: "days in a row", total: (n) => `${n} days of practice in total`,
+    last14: "Last 2 weeks", noStreak: "Read a story today — light the 🔥!", settings: "⚙️ Settings",
+    base: "Main language (stories in it)", target: "Language to learn", level: "Level", step: "Words per step",
+    save: "Save", saved: "Saved ✅", same: "Pick two different languages", newStory: "📖 New story",
+    random: "🎲 Random topic", topic: "or type a topic: market, football...", byTopic: "✍️ On this topic",
+    sent: "Sending the story to the chat ✍️", noPrefs: "First press /start in the bot and pick languages 🙂",
+    outside: "This app opens inside Telegram 🙂", error: "Something went wrong. Please try again.",
+    words: (c, t) => `${c}/${t} words switched`, slide: "Slide →", tap: "Tap a word to see its translation",
+    home: "🏠 Home", notFound: "Story not found — get a new one 🙂", done: "🏆 Well done! You read the whole story.",
+    original: "Original",
+  },
+};
+const LANGS = { uz: "🇺🇿 O'zbekcha", ru: "🇷🇺 Русский", en: "🇬🇧 English" };
+const LEVELS = ["A1", "A2", "B1", "B2", "C1"];
+const STEPS = [3, 5, 8, 12, 20];
+let L = T.uz;
+
+// ---------------- yordamchilar ----------------
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const haptic = (t = "selection") => { try { t === "selection" ? tg.HapticFeedback.selectionChanged() : tg.HapticFeedback.notificationOccurred(t); } catch {} };
+
+async function api(method, query, body) {
+  const res = await fetch(`/api/app${query ? "?" + query : ""}`, {
+    method,
+    headers: { "x-init-data": tg.initData, ...(body ? { "content-type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || res.status), { status: res.status, data });
+  return data;
+}
+
+let sheetTimer;
+function showSheet(html, ms = 3500) {
+  $sheet.innerHTML = html;
+  $sheet.classList.add("show");
+  clearTimeout(sheetTimer);
+  sheetTimer = setTimeout(() => $sheet.classList.remove("show"), ms);
+}
+$sheet.onclick = () => $sheet.classList.remove("show");
+
+function mainButton(text, onClick) {
+  const mb = tg.MainButton;
+  mb.offClick(mb._handler || (() => {}));
+  mb._handler = onClick;
+  mb.setText(text);
+  mb.onClick(onClick);
+  mb.show();
+}
+
+async function sendNew(topic) {
+  try {
+    tg.MainButton.showProgress();
+    await api("POST", "", { action: "new", topic });
+    haptic("success");
+    showSheet(L.sent);
+    setTimeout(() => tg.close(), 900);
+  } catch (e) {
+    tg.MainButton.hideProgress();
+    showSheet(e.status === 409 ? L.noPrefs : L.error);
+  }
+}
+
+// ---------------- interaktiv o'quvchi ----------------
+function readerView(story, startCut) {
+  L = T[story.base] || T.uz;
+  const segs = story.segments;
+  const total = segs.filter((s) => s.rank > 0).length;
+  const sentences = story.sentences || [];
+  const hasGroups = sentences.length && segs.every((s) => Number.isInteger(s.s));
+  let cut = Math.max(0, Math.min(total, startCut));
+  let prev = cut;
+
+  $app.innerHTML = `
+    <div class="row"><h1 class="grow">${esc(story.title)}</h1><span class="hint">${story.level}</span></div>
+    <div class="card"><div id="text" class="story"></div></div>
+    <div class="card">
+      <div class="row"><button class="small" id="minus">−</button>
+        <input class="grow" type="range" id="range" min="0" max="${total}" step="1" value="${cut}" />
+        <button class="small" id="plus">+</button></div>
+      <div class="progress"><div id="bar"></div></div>
+      <div class="row hint"><span class="grow" id="count"></span><span>${esc(L.slide)}</span></div>
+    </div>
+    <p class="hint">💡 ${esc(L.tap)}</p>
+    <button class="ghost" id="home">${esc(L.home)}</button>`;
+  const $text = document.getElementById("text");
+  const $range = document.getElementById("range");
+  const step = Number(params.get("step")) || 5;
+
+  function render() {
+    const groups = [];
+    for (const s of segs) (groups[hasGroups ? s.s : 0] ??= []).push(s);
+    const html = groups.filter(Boolean).map((g) => {
+      const ranked = g.filter((x) => x.rank > 0);
+      const si = g[0].s;
+      if (hasGroups && sentences[si] && ranked.length && ranked.every((x) => x.rank <= cut)) {
+        return `<span class="sent" data-sent="${si}">${esc(sentences[si])}</span>`;
+      }
+      let start = true;
+      return g.map((s, i) => {
+        if (s.rank === 0) {
+          if (/[.!?:«—]\s*$/.test(s.text)) start = true; else if (/\S/.test(s.text)) start = false;
+          return esc(s.text);
+        }
+        const shown = s.rank <= cut;
+        const word = shown ? (start ? cap(s.en) : s.en) : s.text;
+        start = false;
+        const fresh = shown && s.rank > prev ? " new" : "";
+        return `<span class="w r${shown ? " t" : ""}${fresh}" data-i="${segs.indexOf(s)}">${esc(word)}</span>`;
+      }).join("");
+    }).join(" ");
+    $text.innerHTML = html;
+    document.getElementById("bar").style.width = `${total ? (cut / total) * 100 : 0}%`;
+    document.getElementById("count").textContent = cut >= total ? L.done : L.words(cut, total);
+  }
+
+  function setCut(v) {
+    v = Math.max(0, Math.min(total, v));
+    if (v === cut) return;
+    prev = cut; cut = v; $range.value = v;
+    haptic(); render();
+  }
+  $range.oninput = () => setCut(Number($range.value));
+  document.getElementById("plus").onclick = () => setCut(cut + step);
+  document.getElementById("minus").onclick = () => setCut(cut - step);
+  document.getElementById("home").onclick = () => homeView();
+  $text.onclick = (e) => {
+    const w = e.target.closest("[data-i]");
+    if (w) {
+      const s = segs[Number(w.dataset.i)];
+      haptic();
+      return showSheet(`<b>${esc(s.en)}</b> — ${esc(s.text)}`);
+    }
+    const sent = e.target.closest("[data-sent]");
+    if (sent) {
+      const orig = segs.filter((s) => s.s === Number(sent.dataset.sent)).map((s) => s.text).join("").trim();
+      haptic();
+      showSheet(`<small>${esc(L.original)}</small>${esc(orig)}`, 6000);
+    }
+  };
+  render();
+  mainButton(L.newStory, () => sendNew());
+}
+
+// ---------------- bosh sahifa ----------------
+async function homeView() {
+  $app.innerHTML = `<p class="center hint">⏳</p>`;
+  let me;
+  try { me = await api("GET", "action=me"); } catch { $app.innerHTML = `<p class="center">${esc(L.error)}</p>`; return; }
+  L = T[me.prefs?.base] || T[tg.initDataUnsafe?.user?.language_code === "ru" ? "ru" : "uz"];
+  if (!me.prefs) { $app.innerHTML = `<p class="center">${esc(L.noPrefs)}</p>`; tg.MainButton.hide(); return; }
+  const p = me.prefs;
+  const opt = (list, cur, label = (x) => x) => list.map((x) => `<option value="${x}"${x == cur ? " selected" : ""}>${esc(label(x))}</option>`).join("");
+  const today = me.last14.at(-1)?.date;
+
+  $app.innerHTML = `
+    <h1>${esc(L.hello(me.name))}</h1>
+    <div class="card">
+      <div class="row"><div class="streak">🔥 ${me.streak}</div><div class="grow hint">${esc(L.streak)}</div></div>
+      <div class="hint">${me.streak ? esc(L.total(me.totalDays)) : esc(L.noStreak)}</div>
+      <div class="hint" style="margin-top:10px">${esc(L.last14)}</div>
+      <div class="days">${me.last14.map((d) => `<div class="day${d.active ? " on" : ""}${d.date === today ? " today" : ""}" title="${d.date}"></div>`).join("")}</div>
+    </div>
+    <div class="card">
+      <h2>${esc(L.newStory)}</h2>
+      <button id="random" style="width:100%">${esc(L.random)}</button>
+      <div class="row" style="margin-top:10px"><input type="text" id="topic" class="grow" placeholder="${esc(L.topic)}" maxlength="200" />
+        <button id="byTopic">${esc(L.byTopic)}</button></div>
+    </div>
+    <div class="card">
+      <h2>${esc(L.settings)}</h2>
+      <label>${esc(L.base)}</label><select id="base">${opt(Object.keys(LANGS), p.base, (x) => LANGS[x])}</select>
+      <label>${esc(L.target)}</label><select id="target">${opt(Object.keys(LANGS), p.target, (x) => LANGS[x])}</select>
+      <label>${esc(L.level)}</label><select id="level">${opt(LEVELS, p.level)}</select>
+      <label>${esc(L.step)}</label><select id="step">${opt(STEPS, p.step)}</select>
+      <button id="save" style="width:100%;margin-top:14px">${esc(L.save)}</button>
+    </div>`;
+  tg.MainButton.hide();
+  document.getElementById("random").onclick = () => sendNew();
+  document.getElementById("byTopic").onclick = () => {
+    const t = document.getElementById("topic").value.trim();
+    if (t) sendNew(t);
+  };
+  document.getElementById("save").onclick = async (e) => {
+    const val = (id) => document.getElementById(id).value;
+    if (val("base") === val("target")) return showSheet(L.same);
+    e.target.disabled = true;
+    try {
+      await api("POST", "", { action: "prefs", base: val("base"), target: val("target"), level: val("level"), step: Number(val("step")) });
+      haptic("success");
+      showSheet(T[val("base")].saved);
+      setTimeout(homeView, 700);
+    } catch { showSheet(L.error); e.target.disabled = false; }
+  };
+}
+
+// ---------------- ishga tushirish ----------------
+(async function main() {
+  if (!tg || !tg.initData) { $app.innerHTML = `<p class="center">${esc(T.uz.outside)}<br>${esc(T.ru.outside)}</p>`; return; }
+  tg.ready();
+  tg.expand();
+  document.documentElement.dataset.theme = tg.colorScheme;
+  const id = params.get("story");
+  if (!id) return homeView();
+  try {
+    const story = await api("GET", `action=story&id=${encodeURIComponent(id)}`);
+    const stage = Number(params.get("stage")) || 1;
+    const step = Number(params.get("step")) || 5;
+    readerView(story, stage * step);
+  } catch (e) {
+    $app.innerHTML = `<p class="center">${esc(e.status === 404 ? L.notFound : L.error)}</p>`;
+    mainButton(L.home, () => homeView());
+  }
+})();
+</script>
+</body>
+</html>

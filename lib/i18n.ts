@@ -70,6 +70,8 @@ interface Texts {
   btnLevel(level: Level): string;
   btnWords(n: number): string;
   btnLang: string;
+  btnOpenApp: string;
+  menuApp: string;
   words(n: number): string;
   footer(cut: number, total: number, target: Lang, stage: number, stages: number): string;
   dictTitle: string;
@@ -126,6 +128,8 @@ const T: Record<Lang, Texts> = {
     btnLevel: (l) => `🎚 Daraja: ${l}`,
     btnWords: (n) => `🔢 So'z: ${n} ta`,
     btnLang: "🌐 Til",
+    btnOpenApp: "📱 Ilovada ochish",
+    menuApp: "📱 Ilova",
     words: (n) => `${n} ta`,
     footer: (cut, total, target, stage, stages) =>
       `${FLAG[target]} ${cut}/${total} so'z ${langName("uz", target)}  ·  ${stage}/${stages} bosqich`,
@@ -182,6 +186,8 @@ const T: Record<Lang, Texts> = {
     btnLevel: (l) => `🎚 Уровень: ${l}`,
     btnWords: (n) => `🔢 Слов: ${n}`,
     btnLang: "🌐 Язык",
+    btnOpenApp: "📱 Открыть в приложении",
+    menuApp: "📱 Приложение",
     words: (n) => `${n}`,
     footer: (cut, total, target, stage, stages) =>
       `${FLAG[target]} ${cut}/${total} слов ${NAMES.ru[target].in}  ·  этап ${stage}/${stages}`,
@@ -236,6 +242,8 @@ const T: Record<Lang, Texts> = {
     btnLevel: (l) => `🎚 Level: ${l}`,
     btnWords: (n) => `🔢 Words: ${n}`,
     btnLang: "🌐 Language",
+    btnOpenApp: "📱 Open in the app",
+    menuApp: "📱 App",
     words: (n) => `${n}`,
     footer: (cut, total, target, stage, stages) =>
       `${FLAG[target]} ${cut}/${total} words ${NAMES.en[target].in}  ·  step ${stage}/${stages}`,

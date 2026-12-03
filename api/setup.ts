@@ -1,5 +1,5 @@
 import { agentName } from "../lib/agent.js";
-import { tg, webhookSecret } from "../lib/telegram.js";
+import { appUrl, tg, webhookSecret } from "../lib/telegram.js";
 
 // Bir marta oching: https://<loyiha>.vercel.app/api/setup — bot Telegram'ga ulanadi.
 export async function GET(request: Request): Promise<Response> {
@@ -16,6 +16,8 @@ export async function GET(request: Request): Promise<Response> {
   const url = `https://${host}/api/telegram`;
   const ok = await tg.setWebhook(url, await webhookSecret());
   await tg.setCommands();
+  const app = appUrl();
+  const menu = app ? await tg.setMenuButton("📱 Ilova", app) : false;
   const name = agentName();
   const agent = name
     ? `✅ ${name === "gemini" ? "Google Gemini (bepul)" : "Claude"} — har safar yangi hikoya`
@@ -23,6 +25,6 @@ export async function GET(request: Request): Promise<Response> {
   const blob = process.env.BLOB_READ_WRITE_TOKEN ? "✅ ulangan" : "⚠️ ulanmagan";
   return html(
     (ok ? `✅ Bot ulandi!<br><br>Webhook: <code>${url}</code>` : "❌ Ulanmadi — token to'g'rimi?") +
-      `<br><br>Agent: ${agent}<br>Saqlash (Blob): ${blob}<br><br>Endi Telegram'da botingizga <b>/start</b> yozing.`,
+      `<br><br>Agent: ${agent}<br>Saqlash (Blob): ${blob}<br>Mini App: ${menu ? `✅ <a href="${app}">${app}</a>` : "⚠️ ulanmagan"}<br><br>Endi Telegram'da botingizga <b>/start</b> yozing.`,
   );
 }

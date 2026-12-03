@@ -126,11 +126,22 @@ const memActive = new Set<string>();
 
 /** Foydalanuvchi bugun shug'ullandi (kuniga bir marta yoziladi). */
 export async function markActive(chatId: number): Promise<void> {
-  const key = `a/${tashkentDate()}/${chatId}`;
+  const date = tashkentDate();
+  const key = `a/${date}/${chatId}`;
   if (memActive.has(key)) return;
   memActive.add(key);
   if (!useBlob()) return;
-  await put(key, "1", { access: "public", addRandomSuffix: false, allowOverwrite: true });
+  const opts = { access: "public", addRandomSuffix: false, allowOverwrite: true } as const;
+  // a/<sana>/<id> — eslatma uchun (kun bo'yicha), s/<id>/<sana> — streak uchun (foydalanuvchi bo'yicha)
+  await Promise.all([put(key, "1", opts), put(`s/${chatId}/${date}`, "1", opts)]);
+}
+
+/** Foydalanuvchi faol bo'lgan kunlar (streak va kalendar uchun). */
+export async function activeDates(chatId: number): Promise<string[]> {
+  if (!useBlob()) {
+    return [...memActive].filter((k) => k.endsWith(`/${chatId}`)).map((k) => k.split("/")[1]);
+  }
+  return (await listAll(`s/${chatId}/`)).map((p) => p.split("/").pop() ?? "").filter(Boolean);
 }
 
 /** Berilgan kuni faol bo'lgan foydalanuvchilar. */

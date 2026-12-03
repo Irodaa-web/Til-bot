@@ -5,7 +5,7 @@ import { rankedCount, renderStory, stageCount } from "./render.js";
 import {
   isCancelled, loadPrefs, loadStory, markActive, markCancelled, newId, savePrefs, saveStory,
 } from "./store.js";
-import { tg, type Keyboard } from "./telegram.js";
+import { appUrl, tg, type Keyboard } from "./telegram.js";
 import {
   DEFAULT_STEP, LANGS, LEVELS, STEPS, isLang, isLevel, parseStep,
   type Lang, type Level, type Prefs, type Story,
@@ -81,12 +81,16 @@ function storyKeyboard(story: Story, stage: number, step: number, showDict = fal
   } else {
     rows.push([{ text: tx.btnNewStory, callback_data: `w:${story.level}:${story.id}:${step}` }]);
   }
-  rows.push([
-    {
-      text: showDict ? tx.btnCloseDict : tx.btnDict,
-      callback_data: `d:${story.id}:${stage}:${story.level}:${step}:${showDict ? 0 : 1}`,
-    },
-  ]);
+  const dictBtn = {
+    text: showDict ? tx.btnCloseDict : tx.btnDict,
+    callback_data: `d:${story.id}:${stage}:${story.level}:${step}:${showDict ? 0 : 1}`,
+  };
+  const app = appUrl();
+  rows.push(
+    app
+      ? [dictBtn, { text: tx.btnOpenApp, web_app: { url: `${app}?story=${encodeURIComponent(story.id)}&stage=${stage}&step=${step}&level=${story.level}` } }]
+      : [dictBtn],
+  );
   rows.push([
     { text: tx.btnLevel(story.level), callback_data: "c" },
     { text: tx.btnWords(step), callback_data: `k:${story.level}` },
@@ -385,6 +389,15 @@ async function onCallback(cb: TgCallback) {
   }
 
   await tg.answer(cb.id);
+}
+
+/** Mini App'dagi "Yangi hikoya" tugmasi: hikoyani chatga yuboradi. */
+export async function sendStoryFromApp(chatId: number, name: string, topic?: string): Promise<boolean> {
+  const prefs = await loadPrefs(chatId);
+  if (!prefs) return false;
+  void markActive(chatId).catch((e) => console.error("store: markActive failed", e));
+  await sendNewStory(chatId, prefs, prefs.level, prefs.step, { name, topic: topic?.trim() || undefined });
+  return true;
 }
 
 export async function handleUpdate(update: TgUpdate): Promise<void> {

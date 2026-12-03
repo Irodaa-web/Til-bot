@@ -1,5 +1,5 @@
 /** Telegram Bot API uchun kichik yordamchi. */
-export type InlineButton = { text: string; callback_data: string };
+export type InlineButton = { text: string; callback_data: string } | { text: string; web_app: { url: string } };
 export type Keyboard = InlineButton[][];
 
 async function call(method: string, body: Record<string, unknown>): Promise<any> {
@@ -35,6 +35,9 @@ export const tg = {
   answer: (callback_query_id: string, text?: string) =>
     call("answerCallbackQuery", { callback_query_id, text }),
   typing: (chat_id: number) => call("sendChatAction", { chat_id, action: "typing" }),
+  /** Chat pastidagi doimiy "Menu" tugmasi — Mini App'ni ochadi. */
+  setMenuButton: (text: string, url: string) =>
+    call("setChatMenuButton", { menu_button: { type: "web_app", text, web_app: { url } } }),
   getChat: (chat_id: number): Promise<{ first_name?: string } | undefined> => call("getChat", { chat_id }),
   setWebhook: (url: string, secret_token: string) =>
     call("setWebhook", { url, secret_token, allowed_updates: ["message", "callback_query"], drop_pending_updates: true }),
@@ -55,4 +58,11 @@ export async function webhookSecret(): Promise<string> {
   const token = process.env.TELEGRAM_BOT_TOKEN ?? "";
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("til-bot:" + token));
   return Buffer.from(digest).toString("hex").slice(0, 48);
+}
+
+/** Mini App manzili (Vercel'da avtomatik; boshqa joyda APP_URL bilan beriladi). */
+export function appUrl(): string | null {
+  if (process.env.APP_URL) return process.env.APP_URL;
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return host ? `https://${host}/app.html` : null;
 }
