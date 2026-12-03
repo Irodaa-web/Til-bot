@@ -105,6 +105,7 @@ const T = {
     del: "O'chirish", practice: "🎮 Mashq qilish", match: "Juftlang: so'zni tarjimasi bilan", quiz: "To'g'ri tarjimani tanlang",
     result: (a, b) => `Natija: ${a}/${b}`, great: "🏆 Ajoyib!", good: "👍 Yaxshi!", again: "💪 Yana mashq qilamiz!",
     tooShort: "Bu hikoyada o'yin uchun so'z kam.", back: "⬅️ Orqaga", next: "Keyingi",
+    history: "📚 O'qilgan hikoyalar", noHistory: "Hali hikoya o'qilmagan.", listen: "🔊 Tinglash",
   },
   ru: {
     hello: (n) => `Привет${n ? ", " + n : ""}! 👋`, streak: "дней подряд", total: (n) => `Всего занимались ${n} дн.`,
@@ -124,6 +125,7 @@ const T = {
     del: "Удалить", practice: "🎮 Потренироваться", match: "Соедините слово с переводом", quiz: "Выберите правильный перевод",
     result: (a, b) => `Результат: ${a}/${b}`, great: "🏆 Отлично!", good: "👍 Хорошо!", again: "💪 Потренируемся ещё!",
     tooShort: "В этой истории мало слов для игры.", back: "⬅️ Назад", next: "Дальше",
+    history: "📚 Прочитанные истории", noHistory: "Пока нет прочитанных историй.", listen: "🔊 Послушать",
   },
   en: {
     hello: (n) => `Hi${n ? ", " + n : ""}! 👋`, streak: "days in a row", total: (n) => `${n} days of practice in total`,
@@ -143,6 +145,7 @@ const T = {
     del: "Delete", practice: "🎮 Practise", match: "Match each word with its translation", quiz: "Pick the right translation",
     result: (a, b) => `Score: ${a}/${b}`, great: "🏆 Excellent!", good: "👍 Good!", again: "💪 Let's practise more!",
     tooShort: "This story has too few words for a game.", back: "⬅️ Back", next: "Next",
+    history: "📚 Stories read", noHistory: "No stories read yet.", listen: "🔊 Listen",
   },
 };
 const LANGS = { uz: "🇺🇿 O'zbekcha", ru: "🇷🇺 Русский", en: "🇬🇧 English" };
@@ -176,6 +179,31 @@ function showSheet(html, ms = 3500) {
 $sheet.onclick = (e) => { if (!e.target.closest("button")) $sheet.classList.remove("show"); };
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const cleanTr = (tr, base) => base === "uz" ? tr.replace(/-(ga|ka|qa|da|ta|dan|tan|ni|ning)$/, "") : tr;
+
+// ---------------- 🔊 talaffuz (qurilmaning o'z ovozi, bepul) ----------------
+const LOCALE = { en: "en-US", ru: "ru-RU", uz: "uz-UZ" };
+const synth = window.speechSynthesis;
+let voices = [];
+const loadVoices = () => { try { voices = synth?.getVoices() || []; } catch { voices = []; } };
+loadVoices();
+if (synth) synth.onvoiceschanged = loadVoices;
+const voiceFor = (lang) => voices.find((v) => v.lang.toLowerCase().replace("_", "-").startsWith(lang));
+/** Shu tilda o'qiy oladimi. O'zbekcha ovoz kam qurilmada bor — yo'q bo'lsa tugma ko'rsatilmaydi. */
+function canSpeak(lang) {
+  if (!synth || typeof SpeechSynthesisUtterance === "undefined") return false;
+  if (voiceFor(lang)) return true;
+  return lang !== "uz" && voices.length === 0; // ovozlar hali yuklanmagan bo'lishi mumkin
+}
+function speak(text, lang) {
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = LOCALE[lang] || lang;
+    const v = voiceFor(lang); if (v) u.voice = v;
+    u.rate = 0.9;
+    synth.cancel(); synth.speak(u);
+  } catch {}
+}
+const speakBtn = (id) => `<button id="${id}" aria-label="listen">🔊</button>`;
 
 function mainButton(text, onClick) {
   const mb = tg.MainButton;
@@ -271,7 +299,10 @@ function readerView(story, startCut) {
       const i = Number(w.dataset.i);
       const s = segs[i];
       haptic();
-      showSheet(`<b>${esc(s.en)}</b> — ${esc(s.text)}<div class="row"><button id="star">${esc(L.save)}</button></div>`, 6000);
+      const word = cleanTr(s.en, story.base);
+      const say = canSpeak(story.target);
+      showSheet(`<b>${esc(s.en)}</b> — ${esc(s.text)}<div class="row"><button id="star">${esc(L.save)}</button>${say ? speakBtn("say") : ""}</div>`, 6000);
+      if (say) { document.getElementById("say").onclick = () => speak(word, story.target); speak(word, story.target); }
       document.getElementById("star").onclick = async (ev) => {
         ev.target.disabled = true;
         try {
@@ -284,9 +315,12 @@ function readerView(story, startCut) {
     }
     const sent = e.target.closest("[data-sent]");
     if (sent) {
-      const orig = segs.filter((s) => s.s === Number(sent.dataset.sent)).map((s) => s.text).join("").trim();
+      const si = Number(sent.dataset.sent);
+      const orig = segs.filter((s) => s.s === si).map((s) => s.text).join("").trim();
+      const say = canSpeak(story.target);
       haptic();
-      showSheet(`<small>${esc(L.original)}</small>${esc(orig)}`, 6000);
+      showSheet(`<small>${esc(L.original)}</small>${esc(orig)}${say ? `<div class="row">${speakBtn("say")}</div>` : ""}`, 7000);
+      if (say) { document.getElementById("say").onclick = () => speak(sentences[si], story.target); speak(sentences[si], story.target); }
     }
   };
   render();
@@ -379,9 +413,12 @@ async function cardsView() {
     const c = cards[k];
     $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.myWords)}</h1><span class="hint">${k + 1}/${cards.length}</span></div>
       <div class="card flash" id="card"><div>${esc(c.tr)}</div><div class="hint" style="font-size:14px">${esc(L.tapFlip)}</div></div>
+      ${canSpeak(c.target) ? `<p style="text-align:center;margin-top:-4px">${speakBtn("say")}</p>` : ""}
       <div class="two hidden" id="ans"><button class="btn2" id="no">${esc(L.dontKnow)}</button><button id="yes">${esc(L.know)}</button></div>
       <button class="ghost" id="h">${esc(L.home)}</button>`;
     document.getElementById("h").onclick = () => homeView();
+    const sayBtn = document.getElementById("say");
+    if (sayBtn) sayBtn.onclick = () => speak(c.tr, c.target);
     document.getElementById("card").onclick = () => {
       document.getElementById("card").innerHTML = `<div>${esc(c.tr)}</div><div class="back">${esc(c.src)}</div>` +
         (c.example ? `<div class="ex">${esc(c.example)}${c.exampleTr ? `<br><i>${esc(c.exampleTr)}</i>` : ""}</div>` : "");
@@ -413,6 +450,27 @@ async function listView() {
   };
 }
 
+// ---------------- 📚 o'qilgan hikoyalar ----------------
+async function historyView() {
+  $app.innerHTML = `<p class="center hint">⏳</p>`;
+  let data;
+  try { data = await api("GET", "action=history"); } catch { $app.innerHTML = `<p class="center">${esc(L.error)}</p>`; return; }
+  tg.MainButton.hide();
+  const FL = { uz: "🇺🇿", ru: "🇷🇺", en: "🇬🇧" };
+  const date = (d) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  $app.innerHTML = `<h1>${esc(L.history)}</h1>
+    <div class="card" id="hist">${data.items.length ? data.items.map((h) => `<div class="wordrow" data-story="${esc(h.storyId)}" style="cursor:pointer">
+      <span><b>${esc(h.title)}</b><br><span class="hint">${FL[h.base]}→${FL[h.target]} · ${h.level} · ${date(h.readAt)}</span></span><span class="hint">›</span></div>`).join("") : esc(L.noHistory)}</div>
+    <button class="ghost" id="h">${esc(L.home)}</button>`;
+  document.getElementById("h").onclick = () => homeView();
+  document.getElementById("hist").onclick = async (e) => {
+    const id = e.target.closest("[data-story]")?.dataset.story; if (!id) return;
+    haptic();
+    try { readerView(await api("GET", `action=story&id=${encodeURIComponent(id)}`), 0); }
+    catch (err) { showSheet(err.status === 404 ? L.notFound : L.error); }
+  };
+}
+
 // ---------------- bosh sahifa ----------------
 async function homeView() {
   $app.innerHTML = `<p class="center hint">⏳</p>`;
@@ -436,6 +494,7 @@ async function homeView() {
       <h2>${esc(L.myWords)}</h2>
       <div class="hint">${esc(L.dueToday(me.words?.due ?? 0))} · ${esc(L.totalWords(me.words?.total ?? 0))}</div>
       <div class="two" style="margin-top:10px"><button id="cards"${me.words?.due ? "" : " disabled"}>${esc(L.review(me.words?.due ?? 0))}</button><button class="btn2" id="all">${esc(L.allWords)}</button></div>
+      <button class="btn2" id="hist" style="width:100%;margin-top:10px">${esc(L.history)}</button>
     </div>
     <div class="card">
       <h2>${esc(L.newStory)}</h2>
@@ -455,6 +514,7 @@ async function homeView() {
   document.getElementById("random").onclick = () => sendNew();
   document.getElementById("cards").onclick = () => cardsView();
   document.getElementById("all").onclick = () => listView();
+  document.getElementById("hist").onclick = () => historyView();
   document.getElementById("byTopic").onclick = () => {
     const t = document.getElementById("topic").value.trim();
     if (t) sendNew(t);

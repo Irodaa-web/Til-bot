@@ -118,12 +118,14 @@ assert.equal((await POST(req("POST", "", { action: "save", storyId: "nope", i: 1
 
 let words: any = await (await GET(req("GET", "action=words"))).json();
 assert.equal(words.all.length, 1);
-assert.equal(words.due.length, 0, "yangi so'z ertaga takrorlanadi, bugun emas");
+assert.equal(words.due.length, 1, "yangi so'z darhol takrorlashga chiqishi kerak");
 me = await (await GET(req("GET", "action=me"))).json();
-assert.deepEqual(me.words, { total: 1, due: 0 });
+assert.deepEqual(me.words, { total: 1, due: 1 });
 
 const rv: any = await (await POST(req("POST", "", { action: "review", id: sv.word.id, known: true }))).json();
 assert.equal(rv.word.box, 1);
+words = await (await GET(req("GET", "action=words"))).json();
+assert.equal(words.due.length, 0, "\"Bilaman\" dan keyin so'z bugun qayta chiqmasligi kerak");
 // boshqa foydalanuvchi birovning so'zini o'zgartira olmaydi
 const other = signInit({ id: 777, first_name: "Begona" });
 assert.equal((await POST(req("POST", "", { action: "review", id: sv.word.id, known: true }, other))).status, 404);
@@ -143,5 +145,12 @@ const lastKb = calls.filter((c) => c.method === "editMessageText").at(-1)!.body.
 const game = lastKb.find((b: any) => b.web_app?.url.includes("game=1"));
 assert.ok(game, "oxirgi bosqichda Mashq qilish tugmasi yo'q");
 assert.equal(game.text, "🎮 Mashq qilish");
+
+// ---- 📚 tarix ----
+const hist: any = await (await GET(req("GET", "action=history"))).json();
+assert.ok(hist.items.some((h: any) => h.storyId === "o3"), "ilovada ochilgan hikoya tarixda yo'q");
+assert.ok(hist.items[0].title && hist.items[0].readAt && !("chatId" in hist.items[0]));
+const { listHistory } = await import("../lib/history.js");
+assert.ok((await listHistory(42)).length >= 1, "chatga yuborilgan hikoya tarixda yo'q");
 
 console.log("✅ webapp test o'tdi");

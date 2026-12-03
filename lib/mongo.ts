@@ -1,0 +1,25 @@
+import { MongoClient, type Db } from "mongodb";
+
+/** Bitta umumiy MongoDB ulanishi (serverless'da qayta ishlatiladi). */
+let clientPromise: Promise<MongoClient> | null = null;
+
+export const useMongo = () => Boolean(process.env.MONGODB_URI);
+
+export async function getDb(): Promise<Db> {
+  clientPromise ??= (async () => {
+    const client = new MongoClient(process.env.MONGODB_URI!, { maxPoolSize: 5, serverSelectionTimeoutMS: 8000 });
+    await client.connect();
+    const db = client.db("tilbot");
+    await Promise.all([
+      db.collection("words").createIndex({ chatId: 1, base: 1, target: 1, tr: 1 }, { unique: true }),
+      db.collection("words").createIndex({ chatId: 1, due: 1 }),
+      db.collection("history").createIndex({ chatId: 1, storyId: 1 }, { unique: true }),
+      db.collection("history").createIndex({ chatId: 1, readAt: -1 }),
+    ]);
+    return client;
+  })().catch((e) => {
+    clientPromise = null; // keyingi so'rovda qayta urinamiz
+    throw e;
+  });
+  return (await clientPromise).db("tilbot");
+}

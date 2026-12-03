@@ -5,12 +5,14 @@ import { activeDates, loadPrefs, loadStory, markActive, savePrefs, tashkentDate 
 import { DEFAULT_STEP, isLang, isLevel, parseStep, type Prefs, type Story } from "../lib/types.js";
 import { streak, verifyInitData } from "../lib/webapp.js";
 import { countWords, deleteWord, dueWords, listWords, reviewWord, saveWord } from "../lib/words.js";
+import { addHistory, listHistory } from "../lib/history.js";
 
 /**
  * Mini App API. Har so'rovda Telegram bergan initData `X-Init-Data` sarlavhasida keladi.
  *   GET  ?action=me            — ism, sozlamalar, streak, oxirgi 14 kun
  *   GET  ?action=story&id=...  — hikoya (interaktiv o'quvchi uchun)
  *   GET  ?action=words         — bugungi kartochkalar va barcha saqlangan so'zlar
+ *   GET  ?action=history       — o'qilgan hikoyalar (oxirgi 30 ta)
  *   POST {action:"save", storyId, i} — hikoyadagi i-bo'lakni saqlash (⭐)
  *   POST {action:"review", id, known} — kartochka javobi
  *   POST {action:"delete", id}  — so'zni o'chirish
@@ -47,11 +49,16 @@ export async function GET(request: Request): Promise<Response> {
     const story = await getStory(id);
     if (!story) return json({ error: "not_found" }, 404);
     void markActive(user.id).catch((e) => console.error("store: markActive failed", e));
+    void addHistory(user.id, story).catch((e) => console.error("history: add failed", e));
     return json({
       id: story.id, title: story.title, level: story.level,
       base: story.base ?? "uz", target: story.target ?? "en",
       segments: story.segments, sentences: story.sentences ?? [],
     });
+  }
+
+  if (action === "history") {
+    return json({ items: await listHistory(user.id).catch(() => []) });
   }
 
   if (action === "words") {

@@ -1,12 +1,13 @@
-import { MongoClient, ObjectId, type Collection } from "mongodb";
+import { ObjectId, type Collection } from "mongodb";
+import { getDb, useMongo } from "./mongo.js";
 import type { Lang } from "./types.js";
 
 /**
  * Saqlangan so'zlar (⭐) va takrorlash kartochkalari (🃏).
  * MONGODB_URI bo'lsa — MongoDB, bo'lmasa — xotira (faqat kompyuterda sinash uchun).
  *
- * Takrorlash (Leitner usuli): har bir so'zning "qutisi" bor. "Bilaman" — keyingi qutiga
- * o'tadi va keyinroq chiqadi; "Esimda yo'q" — boshiga qaytadi va ertaga yana chiqadi.
+ * Takrorlash (Leitner usuli): yangi saqlangan so'z darhol takrorlashga chiqadi. "Bilaman" —
+ * keyingi qutiga o'tadi va keyinroq chiqadi; "Esimda yo'q" — boshiga qaytadi va ertaga yana chiqadi.
  */
 export const INTERVAL_DAYS = [1, 3, 7, 14, 30, 60];
 
@@ -26,6 +27,8 @@ export interface Word {
   box: number;
   due: Date;
   createdAt: Date;
+  /** Oxirgi takrorlash vaqti. Yo'q bo'lsa — hali takrorlanmagan, darhol chiqadi. */
+  lastReview?: Date;
 }
 
 export type NewWord = Pick<Word, "chatId" | "base" | "target" | "tr" | "src" | "example" | "exampleTr" | "storyId">;
@@ -47,20 +50,8 @@ export function cleanTr(tr: string, base: Lang): string {
 
 type WordDoc = Omit<Word, "id"> & { _id?: ObjectId };
 
-let clientPromise: Promise<MongoClient> | null = null;
 async function collection(): Promise<Collection<WordDoc>> {
-  clientPromise ??= (async () => {
-    const client = new MongoClient(process.env.MONGODB_URI!, { maxPoolSize: 5, serverSelectionTimeoutMS: 8000 });
-    await client.connect();
-    const col = client.db("tilbot").collection<WordDoc>("words");
-    await col.createIndex({ chatId: 1, base: 1, target: 1, tr: 1 }, { unique: true });
-    await col.createIndex({ chatId: 1, due: 1 });
-    return client;
-  })().catch((e) => {
-    clientPromise = null; // keyingi so'rovda qayta urinamiz
-    throw e;
-  });
-  return (await clientPromise).db("tilbot").collection<WordDoc>("words");
+  return (await getDb()).collection<WordDoc>("words");
 }
 
 const toWord = (d: WordDoc & { _id: ObjectId }): Word => {
@@ -73,14 +64,16 @@ const toWord = (d: WordDoc & { _id: ObjectId }): Word => {
 const mem = new Map<string, Word>();
 let memSeq = 0;
 
-const useMongo = () => Boolean(process.env.MONGODB_URI);
+/** Takrorlash vaqti kelganmi: hali takrorlanmagan yoki muddati yetgan. */
+const isDue = (w: Pick<Word, "due" | "lastReview">, now: Date) => !w.lastReview || w.due <= now;
+const dueFilter = (chatId: number, now: Date) => ({ chatId, $or: [{ lastReview: { $exists: false } }, { due: { $lte: now } }] });
 
 // ---------------- umumiy funksiyalar ----------------
 
 /** So'zni saqlaydi. Allaqachon bor bo'lsa — o'sha so'zni qaytaradi (takror qo'shilmaydi). */
 export async function saveWord(w: NewWord): Promise<{ word: Word; created: boolean }> {
   const tr = cleanTr(w.tr, w.base);
-  const doc: WordDoc = { ...w, tr, box: 0, due: new Date(Date.now() + DAY - 3600_000), createdAt: new Date() };
+  const doc: WordDoc = { ...w, tr, box: 0, due: new Date(), createdAt: new Date() };
   if (!useMongo()) {
     const dup = [...mem.values()].find((x) => x.chatId === w.chatId && x.base === w.base && x.target === w.target && x.tr === tr);
     if (dup) return { word: dup, created: false };
@@ -106,19 +99,19 @@ export async function listWords(chatId: number, limit = 300): Promise<Word[]> {
 /** Bugun takrorlanadigan kartochkalar (eng eskisi birinchi). */
 export async function dueWords(chatId: number, limit = 20, now = new Date()): Promise<Word[]> {
   if (!useMongo()) {
-    return [...mem.values()].filter((x) => x.chatId === chatId && x.due <= now).sort((a, b) => +a.due - +b.due).slice(0, limit);
+    return [...mem.values()].filter((x) => x.chatId === chatId && isDue(x, now)).sort((a, b) => +a.due - +b.due).slice(0, limit);
   }
   const col = await collection();
-  return (await col.find({ chatId, due: { $lte: now } }).sort({ due: 1 }).limit(limit).toArray()).map(toWord);
+  return (await col.find(dueFilter(chatId, now)).sort({ due: 1 }).limit(limit).toArray()).map(toWord);
 }
 
 export async function countWords(chatId: number, now = new Date()): Promise<{ total: number; due: number }> {
   if (!useMongo()) {
     const mine = [...mem.values()].filter((x) => x.chatId === chatId);
-    return { total: mine.length, due: mine.filter((x) => x.due <= now).length };
+    return { total: mine.length, due: mine.filter((x) => isDue(x, now)).length };
   }
   const col = await collection();
-  const [total, due] = await Promise.all([col.countDocuments({ chatId }), col.countDocuments({ chatId, due: { $lte: now } })]);
+  const [total, due] = await Promise.all([col.countDocuments({ chatId }), col.countDocuments(dueFilter(chatId, now))]);
   return { total, due };
 }
 
@@ -127,14 +120,14 @@ export async function reviewWord(chatId: number, id: string, known: boolean): Pr
   if (!useMongo()) {
     const w = mem.get(id);
     if (!w || w.chatId !== chatId) return null;
-    Object.assign(w, nextDue(w.box, known));
+    Object.assign(w, nextDue(w.box, known), { lastReview: new Date() });
     return w;
   }
   if (!ObjectId.isValid(id)) return null;
   const col = await collection();
   const cur = await col.findOne({ _id: new ObjectId(id), chatId });
   if (!cur) return null;
-  const upd = nextDue(cur.box, known);
+  const upd = { ...nextDue(cur.box, known), lastReview: new Date() };
   await col.updateOne({ _id: cur._id }, { $set: upd });
   return toWord({ ...cur, ...upd } as WordDoc & { _id: ObjectId });
 }

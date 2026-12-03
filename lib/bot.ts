@@ -1,4 +1,5 @@
 import { generateStory, hasAgent } from "./agent.js";
+import { addHistory } from "./history.js";
 import { CONTINUE_BTN, FLAG, NATIVE, chooseLangsText, chooseMainText, levelLabel, t } from "./i18n.js";
 import { offlineStory, randomOfflineStory } from "./offline.js";
 import { rankedCount, renderStory, stageCount } from "./render.js";
@@ -191,6 +192,7 @@ async function sendNewStory(
   const text = renderStory(story, 1, step, { name: opts.name });
   if (messageId) await tg.edit(chatId, messageId, text, storyKeyboard(story, 1, step));
   else await tg.send(chatId, text, storyKeyboard(story, 1, step));
+  void addHistory(chatId, story).catch((e) => console.error("history: add failed", e));
 }
 
 // ---------------- Telegram update turlari (faqat kerakli maydonlar) ----------------
