@@ -9,6 +9,7 @@ import { addHistory, listHistory } from "../lib/history.js";
 import { generateStory } from "../lib/agent.js";
 import { randomOfflineStory } from "../lib/offline.js";
 import { newId, saveStory } from "../lib/store.js";
+import { itemsFromStory, itemsFromWords, mergeItems } from "../lib/practice.js";
 
 /**
  * Mini App API. Har so'rovda Telegram bergan initData `X-Init-Data` sarlavhasida keladi.
@@ -16,6 +17,8 @@ import { newId, saveStory } from "../lib/store.js";
  *   GET  ?action=story&id=...  — hikoya (interaktiv o'quvchi uchun)
  *   GET  ?action=words         — bugungi kartochkalar va barcha saqlangan so'zlar
  *   GET  ?action=history       — o'qilgan hikoyalar (oxirgi 30 ta)
+ *   GET  ?action=practice[&story=id] — mashq uchun so'zlar (saqlanganlar + o'qilgan hikoyalar)
+ *   POST {action:"practiced", results:[{wordId, ok}]} — mashq natijasi (saqlangan so'zlar jadvali)
  *   POST {action:"save", storyId, i} — hikoyadagi i-bo'lakni saqlash (⭐)
  *   POST {action:"review", id, known} — kartochka javobi
  *   POST {action:"delete", id}  — so'zni o'chirish
@@ -64,6 +67,30 @@ export async function GET(request: Request): Promise<Response> {
 
   if (action === "history") {
     return json({ items: await listHistory(user.id).catch(() => []) });
+  }
+
+  if (action === "practice") {
+    const prefs = await loadPrefs(user.id);
+    if (!prefs) return json({ error: "no_prefs" }, 409);
+    const only = url.searchParams.get("story");
+    let lists;
+    if (only) {
+      const story = await getStory(only);
+      lists = [story ? itemsFromStory(story) : []];
+    } else {
+      // avval takrorlash vaqti kelgan saqlangan so'zlar, keyin qolganlari, keyin oxirgi hikoyalar
+      const [due, all, hist] = await Promise.all([
+        dueWords(user.id, 40).catch(() => []), listWords(user.id, 200).catch(() => []), listHistory(user.id, 10).catch(() => []),
+      ]);
+      const pair = (x: { base: string; target: string }) => x.base === prefs.base && x.target === prefs.target;
+      const stories = await Promise.all(hist.filter(pair).slice(0, 8).map((h) => getStory(h.storyId).catch(() => null)));
+      lists = [
+        itemsFromWords(due.filter(pair)),
+        itemsFromWords(all.filter(pair)),
+        ...stories.filter((x): x is Story => Boolean(x)).map(itemsFromStory),
+      ];
+    }
+    return json({ base: prefs.base, target: prefs.target, items: mergeItems(lists) });
   }
 
   if (action === "words") {
@@ -148,6 +175,14 @@ export async function POST(request: Request): Promise<Response> {
     });
     void markActive(user.id).catch(() => {});
     return json({ ok: true, created, word });
+  }
+
+  if (body.action === "practiced") {
+    const results = Array.isArray(body.results) ? body.results.slice(0, 100) : [];
+    await Promise.all(results.map((r: any) =>
+      typeof r?.wordId === "string" ? reviewWord(user.id, r.wordId, r.ok === true).catch(() => null) : null));
+    void markActive(user.id).catch(() => {});
+    return json({ ok: true });
   }
 
   if (body.action === "review") {

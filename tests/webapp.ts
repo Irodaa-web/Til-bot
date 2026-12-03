@@ -183,6 +183,42 @@ const rem = calls.slice(before).find((c) => c.method === "sendMessage" && c.body
 assert.ok(rem, "eslatma yuborilmadi");
 assert.match(rem.body.reply_markup.inline_keyboard[0][0].web_app.url, /tab=story/);
 
+// ---- 🎮 mashqlar ----
+const { checkAnswer, containsWord, normalizeAnswer, itemsFromStory, mergeItems } = await import("../lib/practice.js");
+assert.equal(checkAnswer("Window", "window"), "ok");
+assert.equal(checkAnswer("  the bread. ", "bread"), "ok", "artikl va tinish belgisi hisobga olinmaydi");
+assert.equal(checkAnswer("windw", "window"), "close", "bitta harf xato — deyarli");
+assert.equal(checkAnswer("tea", "tee"), "wrong", "qisqa so'zda xato kechirilmaydi");
+assert.equal(checkAnswer("", "window"), "wrong");
+assert.equal(checkAnswer("ko‘cha", "ko'cha"), "ok", "har xil apostrof bir xil");
+assert.equal(normalizeAnswer("An apple!"), "apple");
+assert.ok(containsWord("The sun was shining through the window.", "window"));
+assert.ok(!containsWord("The windows are open.", "window"), "so'z bo'lagi emas, butun so'z");
+assert.ok(containsWord("Мы пошли в аптеку.", "аптеку"));
+const { offlineStory: offStory } = await import("../lib/offline.js");
+const items = itemsFromStory(offStory(0)!);
+assert.ok(items.length > 10);
+assert.ok(items.every((x: any) => x.hard > 0 && x.hard <= 1 && !x.tr.endsWith("-ga")));
+assert.ok(items.some((x: any) => x.sentence), "gapli (cloze) so'zlar bo'lishi kerak");
+assert.ok(items.filter((x: any) => x.sentence).every((x: any) => containsWord(x.sentence, x.tr)));
+const merged = mergeItems([[{ key: "tea", tr: "tea", src: "choy", hard: .1 }], [{ key: "tea", tr: "tea", src: "choy", hard: .7, saved: true, wordId: "w1" }]]);
+assert.equal(merged.length, 1); assert.equal(merged[0].wordId, "w1", "saqlangan so'z ustun");
+assert.ok(!items.some((x: any) => ["was", "and", "i", "he", "the"].includes(x.tr.toLowerCase())), "yordamchi so'zlar mashqqa kirmasligi kerak");
+const dupSrc = mergeItems([[{ key: "took", tr: "took", src: "oldim", hard: .5 }, { key: "set off", tr: "set off", src: "oldim", hard: .9 }]]);
+assert.equal(dupSrc.length, 1, "bir xil asosiy so'z ikki xil tarjima bilan chiqmasligi kerak");
+
+const pr: any = await (await GET(req("GET", "action=practice"))).json();
+assert.equal(pr.base, "uz"); assert.equal(pr.target, "en");
+assert.ok(pr.items.length >= 4, "o'qilgan hikoyalardan so'zlar yig'ilishi kerak");
+const prS: any = await (await GET(req("GET", "action=practice&story=o3"))).json();
+assert.ok(prS.items.length > 5);
+// saqlangan so'z mashqda xato topilsa — takrorlash jadvali boshiga qaytadi
+const sw: any = await (await POST(req("POST", "", { action: "save", storyId: "o3", i: wi }))).json();
+await POST(req("POST", "", { action: "review", id: sw.word.id, known: true }));
+await POST(req("POST", "", { action: "practiced", results: [{ wordId: sw.word.id, ok: false }] }));
+const after: any = await (await GET(req("GET", "action=words"))).json();
+assert.equal(after.all.find((w: any) => w.id === sw.word.id).box, 0);
+
 // ---- 🔊 server ovozi ----
 const { GET: TTS } = await import("../api/tts.js");
 const { pcmToWav } = await import("../lib/tts.js");
