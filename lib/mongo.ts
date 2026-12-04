@@ -15,6 +15,7 @@ export async function getDb(): Promise<Db> {
       db.collection("words").createIndex({ chatId: 1, due: 1 }),
       db.collection("history").createIndex({ chatId: 1, storyId: 1 }, { unique: true }),
       db.collection("history").createIndex({ chatId: 1, readAt: -1 }),
+      db.collection("progress").createIndex({ chatId: 1 }, { unique: true }),
     ]);
     return client;
   })().catch((e) => {

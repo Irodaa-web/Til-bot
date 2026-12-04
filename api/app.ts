@@ -10,6 +10,9 @@ import { generateStory } from "../lib/agent.js";
 import { randomOfflineStory } from "../lib/offline.js";
 import { newId, saveStory } from "../lib/store.js";
 import { itemsFromStory, itemsFromWords, mergeItems } from "../lib/practice.js";
+import { makeTest, scoreTest } from "../lib/leveltest.js";
+import { addProgress, getProgress, LEVEL_UP, nextLevel, POINTS, type Activity } from "../lib/progress.js";
+import { LEVELS } from "../lib/types.js";
 
 /**
  * Mini App API. Har so'rovda Telegram bergan initData `X-Init-Data` sarlavhasida keladi.
@@ -19,6 +22,9 @@ import { itemsFromStory, itemsFromWords, mergeItems } from "../lib/practice.js";
  *   GET  ?action=history       — o'qilgan hikoyalar (oxirgi 30 ta)
  *   GET  ?action=practice[&story=id] — mashq uchun so'zlar (saqlanganlar + o'qilgan hikoyalar)
  *   POST {action:"practiced", results:[{wordId, ok}]} — mashq natijasi (saqlangan so'zlar jadvali)
+ *   GET  ?action=test          — darajani aniqlash testi (15 savol)
+ *   POST {action:"testResult", levels, correct} — test natijasi -> daraja
+ *   POST {action:"progress", activity, count} — ball (match/cloze/car/story); yetsa — daraja ko'tariladi
  *   POST {action:"save", storyId, i} — hikoyadagi i-bo'lakni saqlash (⭐)
  *   POST {action:"review", id, known} — kartochka javobi
  *   POST {action:"delete", id}  — so'zni o'chirish
@@ -49,7 +55,11 @@ export async function GET(request: Request): Promise<Response> {
       const d = tashkentDate(13 - i);
       return { date: d, active: set.has(d) };
     });
-    return json({ name: user.first_name ?? "", prefs, streak: streak(dates, today), totalDays: set.size, last14, words });
+    const progress = prefs ? await getProgress(user.id, prefs.level).catch(() => null) : null;
+    const level = progress
+      ? { xp: progress.xp, need: Number.isFinite(LEVEL_UP[progress.level]) ? LEVEL_UP[progress.level] : null, next: nextLevel(progress.level), totals: progress.totals, points: POINTS }
+      : null;
+    return json({ name: user.first_name ?? "", prefs, streak: streak(dates, today), totalDays: set.size, last14, words, level });
   }
 
   if (action === "story") {
@@ -91,6 +101,14 @@ export async function GET(request: Request): Promise<Response> {
       ];
     }
     return json({ base: prefs.base, target: prefs.target, items: mergeItems(lists) });
+  }
+
+  if (action === "test") {
+    const prefs = await loadPrefs(user.id);
+    if (!prefs) return json({ error: "no_prefs" }, 409);
+    const test = await makeTest(prefs.base, prefs.target);
+    if (!test) return json({ error: "busy" }, 503);
+    return json({ ...test, target: prefs.target, base: prefs.base });
   }
 
   if (action === "words") {
@@ -183,6 +201,33 @@ export async function POST(request: Request): Promise<Response> {
       typeof r?.wordId === "string" ? reviewWord(user.id, r.wordId, r.ok === true).catch(() => null) : null));
     void markActive(user.id).catch(() => {});
     return json({ ok: true });
+  }
+
+  if (body.action === "testResult") {
+    const prefs = await loadPrefs(user.id);
+    if (!prefs) return json({ error: "no_prefs" }, 409);
+    const levels = Array.isArray(body.levels) ? body.levels.slice(0, 30) : [];
+    const correct = Array.isArray(body.correct) ? body.correct.slice(0, 30).map((x: unknown) => x === true) : [];
+    if (!levels.length || levels.length !== correct.length || !levels.every((l: unknown) => (LEVELS as readonly unknown[]).includes(l))) {
+      return json({ error: "bad_request" }, 400);
+    }
+    const level = scoreTest(levels.map((l: string) => ({ level: l as (typeof LEVELS)[number] })), correct);
+    await savePrefs(user.id, { ...prefs, level });
+    void markActive(user.id).catch(() => {});
+    return json({ ok: true, level, correct: correct.filter(Boolean).length, total: correct.length });
+  }
+
+  if (body.action === "progress") {
+    const prefs = await loadPrefs(user.id);
+    if (!prefs) return json({ error: "no_prefs" }, 409);
+    const activity = String(body.activity) as Activity;
+    if (!(activity in POINTS)) return json({ error: "bad_request" }, 400);
+    const { progress, levelUp } = await addProgress(user.id, prefs.level, activity, Number(body.count) || 0);
+    if (levelUp) await savePrefs(user.id, { ...prefs, level: levelUp });
+    return json({
+      ok: true, levelUp, level: progress.level, xp: progress.xp,
+      need: Number.isFinite(LEVEL_UP[progress.level]) ? LEVEL_UP[progress.level] : null,
+    });
   }
 
   if (body.action === "review") {

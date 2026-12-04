@@ -49,9 +49,11 @@ function mainPickKeyboard(a: Lang, b: Lang): Keyboard {
 }
 
 function levelKeyboard(ui: Lang): Keyboard {
+  const test = appLink({ test: 1 });
   return [
     ...LEVELS.map((l) => [{ text: levelLabel(ui, l), callback_data: `l:${l}` }]),
     [{ text: t(ui).dontKnow, callback_data: "l:A1" }],
+    ...(test ? [[{ text: t(ui).btnTest, web_app: { url: test } }]] : []),
   ];
 }
 

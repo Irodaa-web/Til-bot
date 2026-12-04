@@ -240,4 +240,60 @@ assert.equal(appLink({ story: "o1", game: 1 }), "https://example.test/app.html?s
 assert.equal(appLink(), "https://example.test/app.html?v=abcdef1");
 delete process.env.VERCEL_GIT_COMMIT_SHA;
 
+// ---- daraja testi ----
+const { parseTest, scoreTest, bankTest } = await import("../lib/leveltest.js");
+const bank = bankTest();
+assert.equal(bank.length, 15);
+assert.ok(parseTest(JSON.stringify({ questions: bank })), "tayyor test parseTest'dan o'tishi kerak");
+assert.equal(parseTest(JSON.stringify({ questions: bank.slice(0, 5) })), null, "savol kam — rad");
+assert.equal(parseTest(JSON.stringify({ questions: bank.map((q) => ({ ...q, options: ["a", "a", "b", "c"] })) })), null, "bir xil variantlar — rad");
+assert.equal(parseTest("not json"), null);
+const lv = (arr: boolean[]) => scoreTest(bank, arr);
+assert.equal(lv(Array(15).fill(false)), "A1");
+assert.equal(lv(Array(15).fill(true)), "C1");
+assert.equal(lv([...Array(6).fill(true), ...Array(9).fill(false)]), "A2");
+assert.equal(lv([true, true, false, false, false, false, ...Array(9).fill(true)]), "A1", "A2 yiqilsa — yuqorisi hisoblanmaydi");
+assert.equal(lv([...Array(9).fill(true), true, true, false, false, false, false]), "B2");
+
+let tst: any = await (await GET(req("GET", "action=test"))).json();
+assert.equal(tst.questions.length, 15, "AI yo'q — inglizcha tayyor test");
+assert.equal(tst.source, "bank");
+assert.equal((await POST(req("POST", "", { action: "testResult", levels: ["A1", "ZZ"], correct: [true, true] }))).status, 400);
+assert.equal((await POST(req("POST", "", { action: "testResult", levels: ["A1"], correct: [true, true] }))).status, 400);
+let tr: any = await (await POST(req("POST", "", { action: "testResult", levels: bank.map((q) => q.level), correct: [...Array(9).fill(true), ...Array(6).fill(false)] }))).json();
+assert.equal(tr.level, "B1");
+assert.equal(tr.correct, 9);
+me = await (await GET(req("GET", "action=me"))).json();
+assert.equal(me.prefs.level, "B1", "test natijasi sozlamaga yozilishi kerak");
+assert.equal(me.level.xp, 0);
+assert.equal(me.level.need, 350);
+assert.equal(me.level.next, "B2");
+
+// ---- ball va daraja ko'tarilishi ----
+assert.equal((await POST(req("POST", "", { action: "progress", activity: "hack", count: 5 }))).status, 400);
+let prg: any = await (await POST(req("POST", "", { action: "progress", activity: "car", count: 10 }))).json();
+assert.equal(prg.xp, 30);
+assert.equal(prg.levelUp, null);
+prg = await (await POST(req("POST", "", { action: "progress", activity: "match", count: 999 }))).json();
+assert.equal(prg.xp, 50, "bir so'rovda ko'pi bilan 20 ta");
+prg = await (await POST(req("POST", "", { action: "progress", activity: "story", count: 5 }))).json();
+assert.equal(prg.xp, 60, "hikoya — bir so'rovda bitta");
+for (let k = 0; k < 14 && !prg.levelUp; k++) prg = await (await POST(req("POST", "", { action: "progress", activity: "car", count: 10 }))).json();
+assert.equal(prg.levelUp, "B2", "350 ball — B2");
+assert.equal(prg.xp, 0);
+assert.equal(prg.need, 500);
+me = await (await GET(req("GET", "action=me"))).json();
+assert.equal(me.prefs.level, "B2");
+await POST(req("POST", "", { action: "prefs", base: "uz", target: "en", level: "A2", step: 5 }));
+me = await (await GET(req("GET", "action=me"))).json();
+assert.equal(me.level.xp, 0, "daraja qo'lda o'zgarsa — ball noldan");
+assert.equal(me.level.need, 250);
+
+// ---- chatda test tugmasi ----
+const { t: tx } = await import("../lib/i18n.js");
+calls.length = 0;
+await handleUpdate({ update_id: 90, message: { message_id: 1, chat: { id: 555 }, from: { id: 555, first_name: "Iroda" }, text: "/level" } } as any);
+const kb = calls.at(-1)?.body?.reply_markup?.inline_keyboard?.flat() ?? [];
+assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.includes("test=1")), "daraja tanlashda test tugmasi bo'lishi kerak");
+
 console.log("✅ webapp test o'tdi");

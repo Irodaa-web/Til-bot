@@ -36,12 +36,16 @@ const MOODS = [
   "oxiri iliq va yoqimli tugasin",
 ];
 
+/**
+ * Darajalar bo'yicha ko'rsatma. So'z boyligi ataylab darajaning YUQORI chegarasida
+ * (keyingi darajadan ham bir oz) — o'quvchi faqat tanish so'zlarni o'qib qolmasin.
+ */
 const LEVEL_GUIDE: Record<Level, string> = {
-  A1: "Very short, very simple sentences (4-7 words). Only the most common everyday words.",
-  A2: "Short simple sentences (5-9 words). Common everyday words, simple past and present.",
-  B1: "Normal sentences (6-12 words). Everyday vocabulary, some conjunctions (because, but, when).",
-  B2: "Longer sentences (8-14 words). Richer vocabulary, a few idiomatic expressions.",
-  C1: "Natural, varied sentences (8-16 words). Rich vocabulary and idiomatic expressions.",
+  A1: "Short simple sentences (5-8 words). Use A1-A2 vocabulary: everyday nouns, verbs and adjectives beyond the 100 most basic words (e.g. kitchen, borrow, tired, quickly), present and past simple.",
+  A2: "Simple sentences (6-10 words). Use A2-B1 vocabulary: everyday words plus common collocations and a few phrasal verbs (pick up, look for, run out of), past and future forms.",
+  B1: "Normal sentences (8-13 words). Use B1-B2 vocabulary: less common everyday words, phrasal verbs, linking words (although, however, unless), present perfect and conditionals.",
+  B2: "Longer, varied sentences (9-15 words). Use B2-C1 vocabulary: precise verbs and adjectives, idioms and fixed expressions, passive voice and mixed tenses.",
+  C1: "Natural, rich sentences (10-18 words). Use C1-C2 vocabulary: nuanced and less frequent words, idiomatic and figurative expressions, complex grammar.",
 };
 
 const LANG_EN: Record<Lang, string> = { uz: "Uzbek", ru: "Russian", en: "English" };
@@ -217,8 +221,8 @@ async function geminiChain(
  * Kuchli va tez (lite) modellar BIR VAQTDA ishga tushadi.
  * Kuchli model ~12 soniyada javob bersa — u olinadi (sifatliroq), bo'lmasa lite'niki.
  */
-async function callGemini(
-  system: string, prompt: string, stop: AbortSignal | undefined, accept: (raw: string) => boolean,
+export async function callGemini(
+  system: string, prompt: string, stop: AbortSignal | undefined, accept: (raw: string) => boolean, schema: object = SCHEMA,
 ): Promise<string | null> {
   const start = Date.now();
   const deadline = start + 45_000; // Vercel funksiyasi 60 soniyada tugaydi
@@ -227,7 +231,7 @@ async function callGemini(
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: "user", parts: [{ text: prompt }] }],
-    generationConfig: { responseMimeType: "application/json", responseSchema: toGeminiSchema(SCHEMA) },
+    generationConfig: { responseMimeType: "application/json", responseSchema: toGeminiSchema(schema) },
   });
   const all = new AbortController();
   stop?.addEventListener("abort", () => all.abort());

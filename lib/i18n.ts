@@ -47,6 +47,7 @@ interface Texts {
   intro(name: string, target: Lang): string;
   levelQuestion(target: Lang): string;
   dontKnow: string;
+  btnTest: string;
   stepQuestion: string;
   topicQuestion: string;
   writeTopic: string;
@@ -106,6 +107,7 @@ const T: Record<Lang, Texts> = {
       "🔄 <b>Yangisi</b> — butunlay yangi hikoya\n📖 <b>Lug'at</b> — o'zingizni tekshirish uchun",
     levelQuestion: (target) => `🎚 <b>${capital(langName("uz", target))} tilini qay darajada bilasiz?</b>`,
     dontKnow: "🤷 Bilmayman — oson boshlaymiz",
+    btnTest: "🧪 Test bilan aniqlash",
     stepQuestion:
       "🔢 <b>Har safar nechta yangi so'z almashsin?</b>\n\nKam tanlasangiz — sekin va oson, ko'p tanlasangiz — tez o'rganasiz.",
     topicQuestion:
@@ -169,6 +171,7 @@ const T: Record<Lang, Texts> = {
       "🔄 <b>Новая</b> — совсем новая история\n📖 <b>Словарь</b> — чтобы проверить себя",
     levelQuestion: (target) => `🎚 <b>Как хорошо вы знаете ${langName("ru", target)} язык?</b>`,
     dontKnow: "🤷 Не знаю — начнём с простого",
+    btnTest: "🧪 Определить тестом",
     stepQuestion:
       "🔢 <b>Сколько новых слов заменять за раз?</b>\n\nМеньше — медленно и легко, больше — быстрее учитесь.",
     topicQuestion:
@@ -232,6 +235,7 @@ const T: Record<Lang, Texts> = {
       "🔄 <b>New</b> — a brand-new story\n📖 <b>Dictionary</b> — to check yourself",
     levelQuestion: (target) => `🎚 <b>How well do you know ${langName("en", target)}?</b>`,
     dontKnow: "🤷 Not sure — start easy",
+    btnTest: "🧪 Find out with a test",
     stepQuestion: "🔢 <b>How many new words should change each time?</b>\n\nFewer — slow and easy, more — you learn faster.",
     topicQuestion:
       "🎯 <b>What should the story be about?</b>\n\n🎲 <b>Random</b> — the AI picks an everyday topic\n" +

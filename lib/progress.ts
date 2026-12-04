@@ -1,0 +1,63 @@
+import { getDb, useMongo } from "./mongo.js";
+import { LEVELS, type Level } from "./types.js";
+
+/**
+ * Darajani ko'tarish uchun ballar. O'quvchi joriy darajada yetarli ball to'plasa,
+ * keyingi darajaga o'tadi. Qiymatlarni shu yerdan o'zgartirish mumkin.
+ */
+export const POINTS = { match: 1, cloze: 2, car: 3, story: 10 } as const;
+export type Activity = keyof typeof POINTS;
+/** Shu darajadan keyingisiga o'tish uchun kerakli ball. */
+export const LEVEL_UP: Record<Level, number> = { A1: 150, A2: 250, B1: 350, B2: 500, C1: Infinity };
+
+export interface Progress {
+  chatId: number;
+  /** Ballar qaysi darajada to'plangan (daraja qo'lda o'zgarsa — ball noldan). */
+  level: Level;
+  xp: number;
+  totals: Record<Activity, number>;
+  updatedAt: Date;
+}
+
+const empty = (chatId: number, level: Level): Progress => ({
+  chatId, level, xp: 0, totals: { match: 0, cloze: 0, car: 0, story: 0 }, updatedAt: new Date(),
+});
+const mem = new Map<number, Progress>();
+
+export async function getProgress(chatId: number, level: Level): Promise<Progress> {
+  let p: Progress | null;
+  if (!useMongo()) p = mem.get(chatId) ?? null;
+  else p = await (await getDb()).collection<Progress>("progress").findOne({ chatId }, { projection: { _id: 0 } });
+  if (!p) return empty(chatId, level);
+  // daraja boshqa joyda (sozlama, test) o'zgargan bo'lsa — yangi darajada noldan
+  return p.level === level ? p : { ...p, level, xp: 0 };
+}
+
+async function save(p: Progress): Promise<void> {
+  if (!useMongo()) { mem.set(p.chatId, p); return; }
+  await (await getDb()).collection<Progress>("progress").updateOne({ chatId: p.chatId }, { $set: p }, { upsert: true });
+}
+
+export const nextLevel = (l: Level): Level | null => LEVELS[LEVELS.indexOf(l) + 1] ?? null;
+
+/**
+ * Natijani qo'shadi. Ball yetsa — keyingi daraja (`levelUp`), ball noldan boshlanadi.
+ */
+export async function addProgress(
+  chatId: number, level: Level, activity: Activity, count: number,
+): Promise<{ progress: Progress; levelUp: Level | null }> {
+  const p = await getProgress(chatId, level);
+  const n = Math.max(0, Math.min(activity === "story" ? 1 : 20, Math.floor(count))); // bir so'rovda haddan oshmasin
+  p.totals[activity] = (p.totals[activity] ?? 0) + n;
+  p.xp += n * POINTS[activity];
+  p.updatedAt = new Date();
+  let levelUp: Level | null = null;
+  const next = nextLevel(p.level);
+  if (next && p.xp >= LEVEL_UP[p.level]) {
+    levelUp = next;
+    p.level = next;
+    p.xp = 0;
+  }
+  await save(p);
+  return { progress: p, levelUp };
+}

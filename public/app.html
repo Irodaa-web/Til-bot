@@ -79,7 +79,7 @@
   .sheet .row { margin-top: 10px; }
   .sheet button { background: var(--bg); color: var(--text); padding: 8px 12px; font-size: 15px; }
   /* pastki menyu */
-  .tabs { position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--tabs-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg2); border-top: 1px solid color-mix(in srgb, var(--hint) 20%, transparent); z-index: 20; }
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--tabs-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(4, 1fr); background: var(--bg2); border-top: 1px solid color-mix(in srgb, var(--hint) 20%, transparent); z-index: 20; }
   .tabs button { background: transparent; color: var(--hint); border-radius: 0; padding: 6px 2px; font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
   .tabs button .i { font-size: 22px; line-height: 1; }
   .tabs button.on { color: var(--accent); font-weight: 600; }
@@ -104,6 +104,14 @@
   /* mashqlar */
   .gamecard { display: flex; gap: 14px; align-items: center; text-align: left; width: 100%; background: var(--bg2); color: var(--text); padding: 16px; border-radius: 14px; margin-bottom: 12px; }
   .gamecard .e { font-size: 34px; }
+  .opt { display: block; width: 100%; text-align: left; background: var(--bg2); color: var(--text); padding: 14px 16px; border-radius: 12px; margin-bottom: 10px; font-size: 17px; }
+  .opt.ok { background: color-mix(in srgb, var(--ok) 25%, var(--bg2)); }
+  .opt.bad { background: color-mix(in srgb, var(--bad) 25%, var(--bg2)); }
+  .lvl { font-size: 34px; font-weight: 700; color: var(--accent); }
+  .xp { position: fixed; top: 14px; right: 14px; background: var(--accent); color: #fff; padding: 4px 12px; border-radius: 20px; font-weight: 600; z-index: 30; animation: xp 1.6s forwards; }
+  @keyframes xp { 0% { opacity: 0; transform: translateY(-8px); } 15%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
+  .confetti { font-size: 64px; animation: pop .6s ease-out; }
+  @keyframes pop { 0% { transform: scale(.3); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
   .gamecard b { display: block; font-size: 17px; }
   .pbar { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--hint) 25%, transparent); overflow: hidden; margin: 4px 0 14px; }
   .pbar > div { height: 100%; background: var(--ok); transition: width .25s; }
@@ -156,7 +164,16 @@ const params = new URLSearchParams(location.search);
 // ---------------- matnlar (interfeys tili = asosiy til) ----------------
 const T = {
   uz: {
-    tabs: { story: "Hikoya", words: "So'zlar", practice: "Mashq", stats: "Natijalar", settings: "Sozlama" },
+    tabs: { story: "Hikoya", words: "So'zlar", practice: "Mashq", profile: "Profil" },
+    profile: "👤 Profil", lvlTitle: "Darajangiz", toNext: (n, x, need) => `${n} darajagacha: ${x} / ${need} ball`, maxLevel: "Eng yuqori daraja 🎓",
+    pointsHow: "Ball: juftlash +1 · to'ldirish +2 · poyga +3 · hikoya oxirigacha +10", plus: (n) => `+${n} ball`,
+    testBtn: "🧪 Darajani test bilan aniqlash", testTitle: "🧪 Daraja testi",
+    testIntro: "15 ta savol — osondan qiyinga. Bilmasangiz «Bilmayman»ni bosing: taxmin qilmasangiz natija aniqroq chiqadi.",
+    testStart: "▶️ Boshlash", testMaking: "Test tayyorlanmoqda…", testBusy: "😔 Testni hozir tayyorlab bo'lmadi. Birozdan keyin urinib ko'ring.",
+    yourLevel: "Sizning darajangiz", testScore: (a, b) => `${a}/${b} ta to'g'ri`, testSaved: "Daraja saqlandi — hikoyalar endi shu darajada ✅",
+    toStories: "📖 Hikoya o'qish", toProfile: "👤 Profilga",
+    levelUpTitle: "🎉 Yangi daraja!", levelUpText: (l) => `Barakalla! Siz ${l} darajaga ko'tarildingiz. Endi hikoyalar biroz qiyinroq bo'ladi.`,
+    levelDown: "Qiyin bo'lsa, Profil → Sozlamalar'da darajani qaytarishingiz mumkin.", ok: "👍 Zo'r",
     practiceTitle: "🎮 Mashqlar", practiceFrom: (n) => `${n} ta so'z — saqlanganlar va o'qilgan hikoyalardan`,
     practiceStory: (n) => `Shu hikoyadan ${n} ta so'z`, needMore: "Mashq uchun avval 1–2 ta hikoya o'qing yoki so'z saqlang 🙂",
     gMatch: "🔗 Juftlash", gMatchD: "So'zni tarjimasi bilan moslang", gCloze: "✍️ Gapni to'ldirish", gClozeD: "Tushib qolgan so'zni o'zingiz yozing",
@@ -193,7 +210,16 @@ const T = {
     noVoice: "🔇 Ovozni hozir yuklab bo'lmadi. Birozdan keyin qayta bosing.",
   },
   ru: {
-    tabs: { story: "История", words: "Слова", practice: "Тренировка", stats: "Итоги", settings: "Настройки" },
+    tabs: { story: "История", words: "Слова", practice: "Тренировка", profile: "Профиль" },
+    profile: "👤 Профиль", lvlTitle: "Ваш уровень", toNext: (n, x, need) => `До уровня ${n}: ${x} / ${need} баллов`, maxLevel: "Высший уровень 🎓",
+    pointsHow: "Баллы: пары +1 · вставь слово +2 · гонка +3 · история до конца +10", plus: (n) => `+${n} баллов`,
+    testBtn: "🧪 Определить уровень тестом", testTitle: "🧪 Тест на уровень",
+    testIntro: "15 вопросов — от простых к сложным. Если не знаете — жмите «Не знаю»: без угадывания результат точнее.",
+    testStart: "▶️ Начать", testMaking: "Готовлю тест…", testBusy: "😔 Сейчас не удалось подготовить тест. Попробуйте чуть позже.",
+    yourLevel: "Ваш уровень", testScore: (a, b) => `Верно: ${a} из ${b}`, testSaved: "Уровень сохранён — истории теперь на этом уровне ✅",
+    toStories: "📖 Читать историю", toProfile: "👤 В профиль",
+    levelUpTitle: "🎉 Новый уровень!", levelUpText: (l) => `Молодец! Вы поднялись до уровня ${l}. Истории станут немного сложнее.`,
+    levelDown: "Если будет трудно — уровень можно вернуть в Профиль → Настройки.", ok: "👍 Отлично",
     practiceTitle: "🎮 Упражнения", practiceFrom: (n) => `${n} слов — сохранённые и из прочитанных историй`,
     practiceStory: (n) => `${n} слов из этой истории`, needMore: "Для упражнений сначала прочитайте 1–2 истории или сохраните слова 🙂",
     gMatch: "🔗 Пары", gMatchD: "Соедините слово с переводом", gCloze: "✍️ Вставь слово", gClozeD: "Напишите пропущенное слово сами",
@@ -230,7 +256,16 @@ const T = {
     noVoice: "🔇 Не удалось загрузить звук. Нажмите ещё раз чуть позже.",
   },
   en: {
-    tabs: { story: "Story", words: "Words", practice: "Practice", stats: "Progress", settings: "Settings" },
+    tabs: { story: "Story", words: "Words", practice: "Practice", profile: "Profile" },
+    profile: "👤 Profile", lvlTitle: "Your level", toNext: (n, x, need) => `To ${n}: ${x} / ${need} points`, maxLevel: "Top level 🎓",
+    pointsHow: "Points: match +1 · fill the gap +2 · car race +3 · finished story +10", plus: (n) => `+${n} points`,
+    testBtn: "🧪 Find my level with a test", testTitle: "🧪 Level test",
+    testIntro: "15 questions, easy to hard. If you don't know, tap “I don't know” — no guessing gives a more accurate result.",
+    testStart: "▶️ Start", testMaking: "Preparing the test…", testBusy: "😔 Couldn't prepare the test right now. Please try a bit later.",
+    yourLevel: "Your level", testScore: (a, b) => `${a}/${b} correct`, testSaved: "Level saved — stories now use this level ✅",
+    toStories: "📖 Read a story", toProfile: "👤 To profile",
+    levelUpTitle: "🎉 New level!", levelUpText: (l) => `Well done! You reached level ${l}. Stories will get a little harder.`,
+    levelDown: "If it feels too hard, change the level in Profile → Settings.", ok: "👍 Great",
     practiceTitle: "🎮 Practice", practiceFrom: (n) => `${n} words — saved ones and from stories you read`,
     practiceStory: (n) => `${n} words from this story`, needMore: "Read 1–2 stories or save some words first 🙂",
     gMatch: "🔗 Match", gMatchD: "Match each word with its translation", gCloze: "✍️ Fill the gap", gClozeD: "Type the missing word yourself",
@@ -283,6 +318,7 @@ const state = {
   next: null,        // oldindan tayyorlangan keyingi hikoya
   prefetching: false,
   gen: null,         // yozilayotgan hikoya so'rovi (To'xtatish uchun)
+  done: new Set(),   // shu safar oxirigacha o'qilgan hikoyalar (ball bir marta beriladi)
 };
 
 // ---------------- yordamchilar ----------------
@@ -359,7 +395,7 @@ const speakBtn = (id) => `<button id="${id}" aria-label="listen">🔊</button>`;
 // ---------------- pastki menyu ----------------
 function renderTabs() {
   const due = state.me?.words?.due ?? 0;
-  const items = [["story", "📖"], ["words", "⭐"], ["practice", "🎮"], ["stats", "📊"], ["settings", "⚙️"]];
+  const items = [["story", "📖"], ["words", "⭐"], ["practice", "🎮"], ["profile", "👤"]];
   $tabs.innerHTML = items.map(([id, icon]) =>
     `<button data-tab="${id}" class="${state.tab === id ? "on" : ""}"><span class="i">${icon}</span><span>${esc(L.tabs[id])}${id === "practice" && due ? `<span class="badge">${due}</span>` : ""}</span></button>`).join("");
   $tabs.classList.remove("hidden");
@@ -379,7 +415,7 @@ function openTab(id) {
   setBack(null);
   renderTabs();
   window.scrollTo(0, 0);
-  ({ story: storyTab, words: wordsTab, practice: () => practiceHub(), stats: statsTab, settings: settingsTab })[id]();
+  ({ story: storyTab, words: wordsTab, practice: () => practiceHub(), profile: profileTab })[id]();
 }
 
 async function refreshMe() {
@@ -584,7 +620,7 @@ function readerView() {
     v = Math.max(0, Math.min(total, v));
     if (v === cut) return;
     prev = cut; cut = v; state.cut = v; $range.value = v;
-    if (v >= total) { haptic("success"); setTimeout(() => document.getElementById("end").scrollIntoView({ behavior: "smooth", block: "center" }), 150); }
+    if (v >= total) { if (!state.done.has(story.id)) { state.done.add(story.id); addPoints("story", 1); } haptic("success"); setTimeout(() => document.getElementById("end").scrollIntoView({ behavior: "smooth", block: "center" }), 150); }
     else haptic();
     render();
   }
@@ -703,8 +739,9 @@ async function practiceHub(storyId = null) {
 }
 
 /** O'yin tugaganda umumiy natija ekrani. */
-function gameOver(title, score, total, mistakes, again) {
+function gameOver(title, score, total, mistakes, again, activity) {
   flushResults();
+  if (activity && score > 0) addPoints(activity, score);
   setBack(() => practiceHub(prac.storyId));
   haptic(score / total >= 0.7 ? "success" : "warning");
   $app.innerHTML = `<div class="card endcard" style="margin-top:10vh"><div class="big">${esc(title)}</div>
@@ -758,7 +795,7 @@ function matchGame() {
           a.outerHTML = tile("l", a.dataset.slot, { it: pool[n], i: n });
           b.outerHTML = tile("r", b.dataset.slot, { it: pool[n], i: n });
         } else { a.classList.add("gone"); b.classList.add("gone"); }
-        if (matched === pool.length) setTimeout(() => gameOver(verdict((pool.length - wrongOnce.size) / pool.length), pool.length - wrongOnce.size, pool.length, mistakes, matchGame), 300);
+        if (matched === pool.length) setTimeout(() => gameOver(verdict((pool.length - wrongOnce.size) / pool.length), pool.length - wrongOnce.size, pool.length, mistakes, matchGame, "match"), 300);
       }, 350);
     } else {
       mistakes++; wrongOnce.add(a.dataset.i); wrongOnce.add(b.dataset.i);
@@ -778,7 +815,7 @@ function clozeGame() {
   let q = 0, score = 0;
   function ask() {
     window.scrollTo(0, 0);
-    if (q >= qs.length) return gameOver(verdict(score / qs.length), score, qs.length, null, clozeGame);
+    if (q >= qs.length) return gameOver(verdict(score / qs.length), score, qs.length, null, clozeGame, "cloze");
     const it = qs[q];
     // gapdagi so'zni (katta-kichik harfi bilan) topib, bo'sh joy qilamiz
     const re = new RegExp(`(^|[^\\p{L}'])(${it.tr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})(?=$|[^\\p{L}'])`, "iu");
@@ -885,8 +922,8 @@ function carGame() {
       passed++; idx++;
       document.getElementById("boxn").textContent = passed;
       setTimeout(() => {
-        if (lives <= 0) { cancelAnimationFrame(raf); return gameOver(L.carOver, score, qs.length, null, carGame); }
-        if (idx >= qs.length) { cancelAnimationFrame(raf); return gameOver(L.carWin, score, qs.length, null, carGame); }
+        if (lives <= 0) { cancelAnimationFrame(raf); return gameOver(L.carOver, score, qs.length, null, carGame, "car"); }
+        if (idx >= qs.length) { cancelAnimationFrame(raf); return gameOver(L.carWin, score, qs.length, null, carGame, "car"); }
         $panel.innerHTML = `<p class="hint" style="margin:0">🚗💨</p>`;
         resetBox(); speed *= 1.07; drive();
       }, ok ? 900 : 1700);
@@ -898,13 +935,52 @@ function carGame() {
   raf = requestAnimationFrame(frame);
 }
 
-// ================= 📊 NATIJALAR =================
-async function statsTab() {
+// ================= ⭐ BALL VA DARAJA =================
+const POINTS = { match: 1, cloze: 2, car: 3, story: 10 };
+/** Ball qo'shadi; yetarli bo'lsa server darajani ko'taradi — tabrik ko'rsatamiz. */
+async function addPoints(activity, count) {
+  const n = (POINTS[activity] || 0) * count;
+  if (!n) return;
+  const el = document.createElement("div");
+  el.className = "xp"; el.textContent = L.plus(n);
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1700);
+  try {
+    const r = await api("POST", "", { action: "progress", activity, count });
+    if (state.me) {
+      state.me.level = { ...(state.me.level || {}), xp: r.xp, need: r.need };
+      if (r.levelUp && state.me.prefs) { state.me.prefs.level = r.levelUp; state.next = null; }
+    }
+    if (r.levelUp) levelUpView(r.levelUp);
+  } catch {}
+}
+function levelUpView(level) {
+  haptic("success");
+  setBack(null);
+  window.scrollTo(0, 0);
+  $app.innerHTML = `<div class="card endcard" style="margin-top:8vh"><div class="confetti">🎉</div>
+    <div class="big">${esc(L.levelUpTitle)}</div><div class="lvl">${esc(level)}</div>
+    <p>${esc(L.levelUpText(level))}</p><p class="hint">${esc(L.levelDown)}</p>
+    <button class="wide" id="ok">${esc(L.ok)}</button></div>`;
+  document.getElementById("ok").onclick = () => openTab("profile");
+}
+
+// ================= 👤 PROFIL: natijalar + sozlamalar =================
+async function profileTab() {
   await refreshMe();
-  if (state.tab !== "stats") return;
-  const me = state.me;
-  let stories = "…";
+  if (state.tab !== "profile") return;
+  const me = state.me, p = me.prefs, lv = me.level;
+  const idx = LEVELS.indexOf(p.level), next = LEVELS[idx + 1];
+  const levelCard = `<div class="card">
+      <div class="row"><div class="grow"><div class="hint">${esc(L.lvlTitle)}</div><div class="lvl">${esc(p.level)}</div></div>
+        <div style="font-size:28px">${FLAGS[p.base]}→${FLAGS[p.target]}</div></div>
+      ${next && lv?.need ? `<div class="progress"><div style="width:${Math.min(100, (lv.xp / lv.need) * 100)}%"></div></div>
+        <div class="hint">${esc(L.toNext(next, lv.xp, lv.need))}</div>` : `<div class="hint">${esc(L.maxLevel)}</div>`}
+      <div class="hint" style="margin-top:6px;font-size:13px">${esc(L.pointsHow)}</div>
+      <button class="wide btn2" id="test" style="margin-top:12px">${esc(L.testBtn)}</button>
+    </div>`;
+  const opt = (list, cur, label = (x) => x) => list.map((x) => `<option value="${x}"${x == cur ? " selected" : ""}>${esc(label(x))}</option>`).join("");
   $app.innerHTML = `<h1>${esc(L.hello(me.name))}</h1>
+    ${levelCard}
     <div class="card">
       <div class="row"><div class="streak">🔥 ${me.streak}</div><div class="grow hint">${esc(L.streak)}</div></div>
       ${me.streak ? "" : `<div class="hint">${esc(L.noStreak)}</div>`}
@@ -914,16 +990,9 @@ async function statsTab() {
     <div class="stats">
       <div class="card"><div class="big">${me.totalDays}</div><div class="hint">${esc(L.statDays)}</div></div>
       <div class="card"><div class="big">${me.words?.total ?? 0}</div><div class="hint">${esc(L.statWords)}</div></div>
-      <div class="card"><div class="big" id="nStories">${stories}</div><div class="hint">${esc(L.statStories)}</div></div>
-    </div>`;
-  try { const h = await api("GET", "action=history"); const el = document.getElementById("nStories"); if (el) el.textContent = h.items.length >= 30 ? "30+" : h.items.length; } catch {}
-}
-
-// ================= ⚙️ SOZLAMALAR =================
-function settingsTab() {
-  const p = state.me.prefs;
-  const opt = (list, cur, label = (x) => x) => list.map((x) => `<option value="${x}"${x == cur ? " selected" : ""}>${esc(label(x))}</option>`).join("");
-  $app.innerHTML = `<h1>${esc(L.settings)}</h1>
+      <div class="card"><div class="big" id="nStories">…</div><div class="hint">${esc(L.statStories)}</div></div>
+    </div>
+    <h2 style="margin-top:24px">${esc(L.settings)}</h2>
     <div class="card">
       <label>${esc(L.base)}</label><select id="base">${opt(Object.keys(LANGS), p.base, (x) => LANGS[x])}</select>
       <label>${esc(L.target)}</label><select id="target">${opt(Object.keys(LANGS), p.target, (x) => LANGS[x])}</select>
@@ -931,6 +1000,7 @@ function settingsTab() {
       <label>${esc(L.step)}</label><select id="step">${opt(STEPS, p.step)}</select>
       <button class="wide" id="save" style="margin-top:16px">${esc(L.saveSettings)}</button>
     </div>`;
+  document.getElementById("test").onclick = () => testView();
   document.getElementById("save").onclick = async (e) => {
     const val = (id) => document.getElementById(id).value;
     if (val("base") === val("target")) return showSheet(L.same);
@@ -940,10 +1010,72 @@ function settingsTab() {
       haptic("success");
       state.next = null; // eski sozlamadagi tayyor hikoya endi mos emas
       state.story = null;
-      await refreshMe();
       showSheet(L.saved);
-      settingsTab();
+      profileTab();
     } catch { showSheet(L.error); e.target.disabled = false; }
+  };
+  try { const h = await api("GET", "action=history"); const el = document.getElementById("nStories"); if (el) el.textContent = h.items.length >= 30 ? "30+" : h.items.length; } catch {}
+}
+
+// ================= 🧪 DARAJA TESTI =================
+async function testView() {
+  const back = () => openTab("profile");
+  setBack(back);
+  window.scrollTo(0, 0);
+  $app.innerHTML = `<h1>${esc(L.testTitle)}</h1><div class="card"><p style="margin-top:0">${esc(L.testIntro)}</p>
+    <button class="wide" id="start">${esc(L.testStart)}</button></div>`;
+  document.getElementById("start").onclick = async () => {
+    $app.innerHTML = `<h1>${esc(L.testTitle)}</h1><p class="center hint">⏳ ${esc(L.testMaking)}</p>`;
+    let test;
+    try { test = await api("GET", "action=test"); } catch {
+      $app.innerHTML = `<h1>${esc(L.testTitle)}</h1><div class="card">${esc(L.testBusy)}</div><button class="wide" id="retry">${esc(L.retry)}</button>`;
+      document.getElementById("retry").onclick = testView;
+      return;
+    }
+    const qs = test.questions.map((q) => ({ ...q, order: shuffle([0, 1, 2, 3]) }));
+    const correct = [];
+    let i = 0;
+    const ask = () => {
+      window.scrollTo(0, 0);
+      if (i >= qs.length) return finish();
+      const q = qs[i];
+      $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.testTitle)}</h1><span class="hint">${i + 1}/${qs.length}</span></div>
+        <div class="pbar"><div style="width:${(i / qs.length) * 100}%"></div></div>
+        <div class="card"><div style="font-size:19px">${esc(q.question)}</div></div>
+        <div id="opts">${q.order.map((k) => `<button class="opt" data-k="${k}">${esc(q.options[k])}</button>`).join("")}</div>
+        <button class="wide btn2" id="idk">${esc(L.dontKnowW)}</button>`;
+      let done = false;
+      const pick = (k) => {
+        if (done) return; done = true;
+        const ok = k === q.answer;
+        correct.push(ok);
+        haptic(ok ? "success" : "error");
+        document.querySelectorAll(".opt").forEach((b) => {
+          const bk = Number(b.dataset.k);
+          if (bk === q.answer) b.classList.add("ok"); else if (bk === k) b.classList.add("bad");
+        });
+        setTimeout(() => { i++; ask(); }, ok ? 500 : 1100);
+      };
+      document.getElementById("opts").onclick = (e) => { const b = e.target.closest(".opt"); if (b) pick(Number(b.dataset.k)); };
+      document.getElementById("idk").onclick = () => pick(-1);
+    };
+    const finish = async () => {
+      $app.innerHTML = `<p class="center hint">⏳</p>`;
+      try {
+        const r = await api("POST", "", { action: "testResult", levels: qs.map((q) => q.level), correct });
+        haptic("success");
+        state.next = null; state.story = null;
+        await refreshMe();
+        $app.innerHTML = `<div class="card endcard" style="margin-top:8vh"><div class="hint">${esc(L.yourLevel)}</div>
+          <div class="lvl" style="font-size:56px">${esc(r.level)}</div><p>${esc(L.testScore(r.correct, r.total))}</p>
+          <p class="hint">${esc(L.testSaved)}</p>
+          <button class="wide" id="read">${esc(L.toStories)}</button>
+          <button class="wide btn2" id="prof">${esc(L.toProfile)}</button></div>`;
+        document.getElementById("read").onclick = () => openTab("story");
+        document.getElementById("prof").onclick = back;
+      } catch { showSheet(L.error); back(); }
+    };
+    ask();
   };
 }
 
@@ -960,7 +1092,9 @@ function settingsTab() {
 
   const id = params.get("story");
   if (params.get("cards")) return openTab("practice");
-  if (!id) return openTab(params.get("tab") || "story");
+  if (params.get("test")) { state.tab = "profile"; renderTabs(); return testView(); }
+  const tabMap = { stats: "profile", settings: "profile" };
+  if (!id) return openTab(tabMap[params.get("tab")] || params.get("tab") || "story");
   try {
     const story = await api("GET", `action=story&id=${encodeURIComponent(id)}`);
     const step = Number(params.get("step")) || story.step || 5;
