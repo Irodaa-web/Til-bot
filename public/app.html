@@ -231,7 +231,7 @@ const T = {
     readingStat: (r, t) => `O'qib tushunish: ${t ? Math.round((r / t) * 100) : 0}% (${r}/${t})`,
     doneTitle: "🏆 Barakalla!", doneText: "Hikoyani to'liq o'qidingiz.", practice: "🎮 Mashq qilish",
     moreTopic: "➡️ Shu mavzuda yana", nextStory: "➡️ Keyingi hikoya", otherTopic: "🎲 Boshqa mavzu",
-    original: "Asl gap", saveWord: "⭐ Saqlash", savedWord: "✅ Saqlandi", already: "⭐ Allaqachon saqlangan",
+    original: "Asl gap", saveWord: "⭐ Saqlash", listen: "🔊 Tinglash", savedWord: "✅ Saqlandi", already: "⭐ Allaqachon saqlangan",
     myWords: "🃏 Mening so'zlarim", dueToday: (n) => n ? `Bugun takrorlash: ${n} ta` : "Bugun takrorlash yo'q 🎉",
     totalWords: (n) => `Jami saqlangan: ${n} ta`, review: (n) => `🃏 Takrorlash (${n})`,
     noWords: "Hali so'z saqlanmagan. Hikoyada so'zga bosing va ⭐ ni bosing.", tapFlip: "Bosing — tarjimasi ochiladi",
@@ -305,7 +305,7 @@ const T = {
     readingStat: (r, t) => `Понимание текста: ${t ? Math.round((r / t) * 100) : 0}% (${r}/${t})`,
     doneTitle: "🏆 Молодец!", doneText: "Вы прочитали всю историю.", practice: "🎮 Потренироваться",
     moreTopic: "➡️ Ещё на эту тему", nextStory: "➡️ Следующая история", otherTopic: "🎲 Другая тема",
-    original: "Оригинал", saveWord: "⭐ Сохранить", savedWord: "✅ Сохранено", already: "⭐ Уже сохранено",
+    original: "Оригинал", saveWord: "⭐ Сохранить", listen: "🔊 Слушать", savedWord: "✅ Сохранено", already: "⭐ Уже сохранено",
     myWords: "🃏 Мои слова", dueToday: (n) => n ? `Повторить сегодня: ${n}` : "Сегодня повторять нечего 🎉",
     totalWords: (n) => `Всего сохранено: ${n}`, review: (n) => `🃏 Повторить (${n})`,
     noWords: "Пока нет слов. В истории нажмите на слово и затем ⭐.", tapFlip: "Нажмите — откроется перевод",
@@ -379,7 +379,7 @@ const T = {
     readingStat: (r, t) => `Reading comprehension: ${t ? Math.round((r / t) * 100) : 0}% (${r}/${t})`,
     doneTitle: "🏆 Well done!", doneText: "You read the whole story.", practice: "🎮 Practise",
     moreTopic: "➡️ More on this topic", nextStory: "➡️ Next story", otherTopic: "🎲 Another topic",
-    original: "Original", saveWord: "⭐ Save", savedWord: "✅ Saved", already: "⭐ Already saved",
+    original: "Original", saveWord: "⭐ Save", listen: "🔊 Listen", savedWord: "✅ Saved", already: "⭐ Already saved",
     myWords: "🃏 My words", dueToday: (n) => n ? `To review today: ${n}` : "Nothing to review today 🎉",
     totalWords: (n) => `Saved in total: ${n}`, review: (n) => `🃏 Review (${n})`,
     noWords: "No words yet. In a story, tap a word and then ⭐.", tapFlip: "Tap to see the translation",
@@ -466,7 +466,7 @@ if (synth) synth.onvoiceschanged = loadVoices;
 const voiceFor = (lang) => voices.find((v) => v.lang.toLowerCase().replace("_", "-").startsWith(lang));
 const audio = new Audio();
 let speakingBtn = null;
-const resetBtn = () => { if (speakingBtn) { speakingBtn.textContent = "🔊"; speakingBtn.disabled = false; speakingBtn = null; } };
+const resetBtn = () => { if (speakingBtn) { speakingBtn.textContent = speakingBtn.dataset.label || "🔊"; speakingBtn.disabled = false; speakingBtn = null; } };
 audio.onplaying = resetBtn;
 audio.onerror = () => { resetBtn(); showSheet(L.noVoice); };
 function speak(text, lang, btn) {
@@ -481,11 +481,11 @@ function speak(text, lang, btn) {
     } catch {}
   }
   resetBtn();
-  if (btn) { speakingBtn = btn; btn.textContent = "⏳"; btn.disabled = true; }
+  if (btn) { btn.dataset.label = btn.dataset.label || btn.textContent; speakingBtn = btn; btn.textContent = "⏳"; btn.disabled = true; }
   audio.src = `/api/tts?lang=${lang}&text=${encodeURIComponent(text.slice(0, 300))}&init=${encodeURIComponent(tg.initData)}`;
   audio.play().catch((e) => { if (e?.name !== "AbortError") { resetBtn(); showSheet(L.noVoice); } });
 }
-const speakBtn = (id) => `<button id="${id}" aria-label="listen">🔊</button>`;
+const speakBtn = (id) => `<button id="${id}" aria-label="listen">${esc(L.listen)}</button>`;
 
 // ---------------- pastki menyu ----------------
 function renderTabs() {

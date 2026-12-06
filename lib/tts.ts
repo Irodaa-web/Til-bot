@@ -7,8 +7,6 @@ import type { Lang } from "./types.js";
  * ovozni Gemini yaratadi. Har bir matn bir marta yaratiladi va Blob'da saqlanadi —
  * keyingi safar darhol, AI'siz beriladi.
  */
-const LANG_NAME: Record<Lang, string> = { uz: "Uzbek", ru: "Russian", en: "English" };
-
 /** Kalit bilan ochiq TTS modellari (ro'yxatni /api/setup yoki Gemini models API bilan tekshiring). */
 const TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-3.8-flash-lite-tts"];
 
@@ -33,17 +31,23 @@ export function pcmToWav(pcm: Buffer, rate = 24000): Buffer {
   return Buffer.concat([h, pcm]);
 }
 
+/**
+ * Ovoz matnga nisbatan haddan tashqari uzunmi (sekin o'qishni ham hisobga olib, ~8 harf/soniya + 2 soniya jimlik).
+ * Masalan "kitchen" uchun 3 soniyadan uzun ovoz — model so'zdan boshqa narsa ham aytgan.
+ */
+export const tooLong = (seconds: number, text: string): boolean => seconds > 2 + text.length / 8;
+
 async function geminiTts(text: string, lang: Lang): Promise<Buffer | null> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return null;
-  const prompt = `Read aloud in ${LANG_NAME[lang]} with natural native ${LANG_NAME[lang]} pronunciation, clearly and a little slowly: ${text}`;
+  // Faqat matnning o'zi yuboriladi: ko'rsatma ("Read aloud ...") qo'shilsa, model uni ham ovoz chiqarib o'qib yuborardi.
   for (const model of TTS_MODELS) {
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
+          contents: [{ parts: [{ text }] }],
           generationConfig: {
             responseModalities: ["AUDIO"],
             speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } },
@@ -62,8 +66,14 @@ async function geminiTts(text: string, lang: Lang): Promise<Buffer | null> {
         continue;
       }
       const rate = Number(/rate=(\d+)/.exec(part.inlineData.mimeType ?? "")?.[1]) || 24000;
+      const pcm = Buffer.from(part.inlineData.data, "base64");
+      if (tooLong(pcm.length / (2 * rate), text)) {
+        // ovoz matndan ancha uzun — model ortiqcha narsa gapirgan; bunday ovozni saqlamaymiz
+        console.warn(`tts: ${model} ortiqcha uzun ovoz (${(pcm.length / (2 * rate)).toFixed(1)} s)`);
+        continue;
+      }
       lastTtsModel = model;
-      return pcmToWav(Buffer.from(part.inlineData.data, "base64"), rate);
+      return pcmToWav(pcm, rate);
     } catch (e) {
       console.warn(`tts: ${model} ulanmadi: ${(e as Error).message}`);
     }
@@ -75,7 +85,8 @@ async function geminiTts(text: string, lang: Lang): Promise<Buffer | null> {
 export async function ttsUrl(text: string, lang: Lang): Promise<string | null> {
   const clean = text.trim().slice(0, 300);
   if (!clean || !process.env.BLOB_READ_WRITE_TOKEN) return null;
-  const path = `tts/${lang}/${createHash("sha1").update(clean).digest("hex")}.wav`;
+  // "tts2/" — eski (ko'rsatma ham o'qilgan) ovozlar endi ishlatilmaydi
+  const path = `tts2/${lang}/${createHash("sha1").update(clean).digest("hex")}.wav`;
   try {
     return (await head(path)).url;
   } catch {

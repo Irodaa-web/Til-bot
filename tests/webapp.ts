@@ -284,7 +284,10 @@ assert.equal((await POST(req("POST", "", { action: "storyDone", storyId: "yoq" }
 
 // ---- 🔊 server ovozi ----
 const { GET: TTS } = await import("../api/tts.js");
-const { pcmToWav } = await import("../lib/tts.js");
+const { pcmToWav, tooLong } = await import("../lib/tts.js");
+assert.equal(tooLong(1.2, "kitchen"), false, "oddiy so'z talaffuzi");
+assert.equal(tooLong(7, "kitchen"), true, "ko'rsatma ham o'qilgan ovoz rad etiladi");
+assert.equal(tooLong(15, "x".repeat(200)), false, "uzun gap");
 const ttsReq = (q: string) => new Request(`https://example.test/api/tts?${q}`);
 assert.equal((await TTS(ttsReq("lang=uz&text=salom"))).status, 401, "imzosiz so'rov rad etilishi kerak");
 assert.equal((await TTS(ttsReq(`lang=xx&text=salom&init=${encodeURIComponent(init)}`))).status, 400);
