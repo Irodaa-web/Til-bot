@@ -33,44 +33,55 @@ function profile(pcm: Buffer, rate: number): string {
 
 /**
  * Ovoz oxiridagi shovqinni ("ratsiya"/eski televizor shovqini) olib tashlaydi.
- * Nutq (unli tovushlar) — kuchli va past chastotali: o'tish soni (zero-crossing) kam.
- * Shovqin — keng polosali: o'tish soni juda ko'p. Oxirgi aniq nutq bo'lagidan keyin
- * 200 ms qoldiriladi (so'z oxiridagi "s", "t" kabi undoshlar uchun), qolgani kesiladi
- * va oxiri 120 ms davomida asta pasaytiriladi (chertish bo'lmasin).
+ * Gemini ovozi ko'pincha shunday tugaydi: nutq → 0.2+ s to'liq jimlik → oxirida 0.1–0.3 s baland shovqin.
+ * Shuning uchun: oxirgi qisqa (≤ 0.4 s) ovozli bo'lak oldida 0.12 s dan uzun jimlik bo'lsa — o'sha bo'lak shovqin,
+ * jimlik boshidan 0.1 s keyin kesiladi. So'ng ortiqcha jimlik qisqartiriladi va oxiri asta pasaytiriladi.
+ * Gap ichidagi qisqa pauzalar (so'zlar orasida) bunchalik uzun va to'liq jim bo'lmaydi.
  */
 export function trimTail(pcm: Buffer, rate = 24000): { pcm: Buffer; cutMs: number } {
   const n = Math.floor(pcm.length / 2);
   if (!n) return { pcm, cutMs: 0 };
-  const s = new Int16Array(n);
-  for (let i = 0; i < n; i++) s[i] = pcm.readInt16LE(i * 2);
   const fl = Math.max(1, Math.round((rate * FRAME_MS) / 1000));
-  const frames: { rms: number; zcr: number }[] = [];
-  for (let f = 0; f * fl < n; f++) {
+  const nf = Math.ceil(n / fl);
+  const SILENT = 300; // ~1% to'liq balandlikdan
+  const silent: boolean[] = [];
+  for (let f = 0; f < nf; f++) {
     const a = f * fl, b = Math.min(n, a + fl);
-    let e = 0, z = 0;
-    for (let i = a; i < b; i++) {
-      e += s[i] * s[i];
-      if (i > a && (s[i] >= 0) !== (s[i - 1] >= 0)) z++;
-    }
-    frames.push({ rms: Math.sqrt(e / (b - a)), zcr: z / Math.max(1, b - a - 1) });
+    let e = 0;
+    for (let i = a; i < b; i++) { const v = pcm.readInt16LE(i * 2); e += v * v; }
+    silent.push(Math.sqrt(e / (b - a)) < SILENT);
   }
-  const peak = Math.max(...frames.map((f) => f.rms));
-  if (peak < 1) return { pcm, cutMs: 0 };
-  let last = -1;
-  frames.forEach((f, i) => { if (f.rms >= 0.1 * peak && f.zcr < 0.2) last = i; });
-  if (last < 0) return { pcm, cutMs: 0 }; // nutq topilmadi — tegmaymiz
-  const end = Math.min(n, (last + 1) * fl + Math.round(rate * 0.2));
-  const out = s.slice(0, end);
-  const fade = Math.min(end, Math.round(rate * 0.12));
-  for (let i = 0; i < fade; i++) {
-    const k = end - fade + i;
-    out[k] = Math.round(out[k] * ((fade - i) / fade) ** 2);
+  const ms = (frames: number) => frames * FRAME_MS;
+  let endF = nf;
+  // 1) oxirgi shovqin bo'lagi: [nutq] [jimlik ≥ 120 ms] [ovoz ≤ 400 ms] — oxirgi bo'lak tashlanadi
+  let i = nf - 1;
+  while (i >= 0 && silent[i]) i--; // oxiridagi jimlik
+  let tailEnd = i + 1;
+  while (i >= 0 && !silent[i]) i--; // oxirgi ovozli bo'lak
+  const burst = tailEnd - (i + 1);
+  let gapEnd = i + 1;
+  while (i >= 0 && silent[i]) i--; // undan oldingi jimlik
+  const gap = gapEnd - (i + 1);
+  const speechBefore = i >= 0;
+  if (speechBefore && burst > 0 && ms(burst) <= 400 && ms(gap) >= 120) {
+    endF = i + 1 + Math.min(gap, Math.round(100 / FRAME_MS));
+    tailEnd = i + 1;
   }
-  // oxiriga qisqa jimlik — pleyer oxirgi bo'lakni "chertmasin"
-  const tail = Math.round(rate * 0.05);
-  const res = Buffer.alloc((end + tail) * 2);
-  for (let i = 0; i < end; i++) res.writeInt16LE(out[i], i * 2);
-  return { pcm: res, cutMs: Math.round(((n - end) / rate) * 1000) };
+  // 2) oxirida 150 ms dan ortiq jimlik qoldirmaymiz
+  if (endF === nf) {
+    let j = nf - 1;
+    while (j >= 0 && silent[j]) j--;
+    if (j >= 0) endF = Math.min(nf, j + 1 + Math.round(150 / FRAME_MS));
+  }
+  const end = Math.min(n, endF * fl);
+  const out = Buffer.from(pcm.subarray(0, end * 2));
+  // 3) oxiri asta pasayadi (chertish bo'lmasin)
+  const fade = Math.min(end, Math.round(rate * 0.03));
+  for (let k = 0; k < fade; k++) {
+    const idx = end - fade + k;
+    out.writeInt16LE(Math.round(out.readInt16LE(idx * 2) * ((fade - k) / fade)), idx * 2);
+  }
+  return { pcm: out, cutMs: Math.round(((n - end) / rate) * 1000) };
 }
 
 /** PCM (16-bit, mono) ni brauzer o'qiy oladigan WAV faylga o'raydi. */
@@ -149,8 +160,8 @@ export async function geminiTts(text: string, lang: Lang): Promise<Buffer | null
 export async function ttsUrl(text: string, lang: Lang): Promise<string | null> {
   const clean = text.trim().slice(0, 300);
   if (!clean || !process.env.BLOB_READ_WRITE_TOKEN) return null;
-  // "tts3/" — eski ovozlar (ko'rsatma o'qilgan yoki oxirida shovqin bor) endi ishlatilmaydi
-  const path = `tts3/${lang}/${createHash("sha1").update(clean).digest("hex")}.wav`;
+  // "tts4/" — eski ovozlar (ko'rsatma o'qilgan yoki oxirida shovqin bor) endi ishlatilmaydi
+  const path = `tts4/${lang}/${createHash("sha1").update(clean).digest("hex")}.wav`;
   try {
     return (await head(path)).url;
   } catch {

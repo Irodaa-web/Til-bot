@@ -286,14 +286,21 @@ assert.equal((await POST(req("POST", "", { action: "storyDone", storyId: "yoq" }
 const { GET: TTS } = await import("../api/tts.js");
 const { pcmToWav, tooLong, trimTail } = await import("../lib/tts.js");
 {
-  // ovoz oxiridagi shovqin kesiladi, toza ovozga tegilmaydi
-  const rate = 24000, sp = Math.round(rate * 0.8), nz = rate;
-  const b = Buffer.alloc((sp + nz) * 2);
-  for (let i = 0; i < sp; i++) b.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 180 * i) / rate) * 10000), i * 2);
-  for (let i = 0; i < nz; i++) b.writeInt16LE(Math.round((Math.random() * 2 - 1) * 4000), (sp + i) * 2);
-  const r = trimTail(b, rate);
-  assert.ok(r.cutMs > 700, "oxiridagi shovqin kesilishi kerak");
-  assert.equal(trimTail(b.subarray(0, sp * 2), rate).cutMs, 0, "toza ovoz kesilmaydi");
+  // Gemini ovozi: nutq → jimlik → oxirida baland shovqin. Shovqin kesiladi, nutqqa tegilmaydi.
+  const rate = 24000;
+  const build = (parts: [number, "sp" | "sil" | "nz"][]) => {
+    const v: number[] = [];
+    for (const [sec, k] of parts) for (let i = 0; i < Math.round(sec * rate); i++)
+      v.push(k === "sp" ? Math.sin((2 * Math.PI * 180 * i) / rate) * 8000 : k === "nz" ? (Math.random() * 2 - 1) * 20000 : 0);
+    const b = Buffer.alloc(v.length * 2); v.forEach((x, i) => b.writeInt16LE(Math.round(x), i * 2)); return b;
+  };
+  const r = trimTail(build([[0.6, "sp"], [0.25, "sil"], [0.2, "nz"]]), rate);
+  assert.ok(r.cutMs >= 300 && r.cutMs <= 400, `oxiridagi shovqin kesilishi kerak (${r.cutMs})`);
+  assert.equal(r.pcm.length / 2, Math.round(0.7 * rate), "nutq + 100 ms jimlik qoladi");
+  const sentence = build([[0.5, "sp"], [0.08, "sil"], [0.3, "sp"]]);
+  assert.equal(trimTail(sentence, rate).cutMs, 0, "so'zlar orasidagi qisqa pauza — shovqin emas");
+  const longLast = build([[0.5, "sp"], [0.3, "sil"], [0.6, "sp"]]);
+  assert.equal(trimTail(longLast, rate).cutMs, 0, "pauzadan keyingi uzun so'z kesilmaydi");
 }
 assert.equal(tooLong(1.2, "kitchen"), false, "oddiy so'z talaffuzi");
 assert.equal(tooLong(7, "kitchen"), true, "ko'rsatma ham o'qilgan ovoz rad etiladi");
