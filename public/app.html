@@ -168,7 +168,8 @@ const T = {
     profile: "👤 Profil", lvlTitle: "Darajangiz", toNext: (n, x, need) => `${n} darajagacha: ${x} / ${need} ball`, maxLevel: "Eng yuqori daraja 🎓",
     pointsHow: "Ball: juftlash +1 · to'ldirish +2 · poyga +3 · hikoya oxirigacha +10", plus: (n) => `+${n} ball`,
     testBtn: "🧪 Darajani test bilan aniqlash", testTitle: "🧪 Daraja testi",
-    testIntro: "15 ta savol — osondan qiyinga. Bilmasangiz «Bilmayman»ni bosing: taxmin qilmasangiz natija aniqroq chiqadi.",
+    testIntro: "12–20 ta savol. Test javoblaringizga moslashadi: to'g'ri topsangiz qiyinlashadi, xato qilsangiz osonlashadi. Bilmasangiz «Bilmayman»ni bosing — taxmin qilmasangiz natija aniqroq chiqadi.",
+    nearLevel: (l) => `${l} ga yaqin`, sure: (n) => `Ishonch: ${n}%`,
     testStart: "▶️ Boshlash", testMaking: "Test tayyorlanmoqda…", testBusy: "😔 Testni hozir tayyorlab bo'lmadi. Birozdan keyin urinib ko'ring.",
     yourLevel: "Sizning darajangiz", testScore: (a, b) => `${a}/${b} ta to'g'ri`, testSaved: "Daraja saqlandi — hikoyalar endi shu darajada ✅",
     toStories: "📖 Hikoya o'qish", toProfile: "👤 Profilga",
@@ -214,7 +215,8 @@ const T = {
     profile: "👤 Профиль", lvlTitle: "Ваш уровень", toNext: (n, x, need) => `До уровня ${n}: ${x} / ${need} баллов`, maxLevel: "Высший уровень 🎓",
     pointsHow: "Баллы: пары +1 · вставь слово +2 · гонка +3 · история до конца +10", plus: (n) => `+${n} баллов`,
     testBtn: "🧪 Определить уровень тестом", testTitle: "🧪 Тест на уровень",
-    testIntro: "15 вопросов — от простых к сложным. Если не знаете — жмите «Не знаю»: без угадывания результат точнее.",
+    testIntro: "12–20 вопросов. Тест подстраивается под вас: отвечаете верно — вопросы сложнее, ошибаетесь — проще. Если не знаете — жмите «Не знаю»: без угадывания результат точнее.",
+    nearLevel: (l) => `близко к ${l}`, sure: (n) => `Уверенность: ${n}%`,
     testStart: "▶️ Начать", testMaking: "Готовлю тест…", testBusy: "😔 Сейчас не удалось подготовить тест. Попробуйте чуть позже.",
     yourLevel: "Ваш уровень", testScore: (a, b) => `Верно: ${a} из ${b}`, testSaved: "Уровень сохранён — истории теперь на этом уровне ✅",
     toStories: "📖 Читать историю", toProfile: "👤 В профиль",
@@ -260,7 +262,8 @@ const T = {
     profile: "👤 Profile", lvlTitle: "Your level", toNext: (n, x, need) => `To ${n}: ${x} / ${need} points`, maxLevel: "Top level 🎓",
     pointsHow: "Points: match +1 · fill the gap +2 · car race +3 · finished story +10", plus: (n) => `+${n} points`,
     testBtn: "🧪 Find my level with a test", testTitle: "🧪 Level test",
-    testIntro: "15 questions, easy to hard. If you don't know, tap “I don't know” — no guessing gives a more accurate result.",
+    testIntro: "12–20 questions. The test adapts to you: right answers make it harder, mistakes make it easier. If you don't know, tap “I don't know” — no guessing gives a more accurate result.",
+    nearLevel: (l) => `close to ${l}`, sure: (n) => `Confidence: ${n}%`,
     testStart: "▶️ Start", testMaking: "Preparing the test…", testBusy: "😔 Couldn't prepare the test right now. Please try a bit later.",
     yourLevel: "Your level", testScore: (a, b) => `${a}/${b} correct`, testSaved: "Level saved — stories now use this level ✅",
     toStories: "📖 Read a story", toProfile: "👤 To profile",
@@ -1032,29 +1035,45 @@ async function testView() {
       document.getElementById("retry").onclick = testView;
       return;
     }
-    const qs = test.questions.map((q) => ({ ...q, order: shuffle([0, 1, 2, 3]) }));
-    const correct = [];
-    let i = 0;
+    // Moslashuvchan test: har javobdan keyin darajani qayta baholaymiz va unga eng yaqin savolni beramiz
+    const { irt, cat } = test;
+    const pools = LEVELS.map((l) => shuffle(test.questions.filter((q) => q.level === l)));
+    const GRID = Array.from({ length: 61 }, (_, k) => -1 + k * 0.1);
+    const PRIOR = GRID.map((g) => Math.exp(-((g - 1.5) ** 2) / (2 * 1.6 ** 2)));
+    const pOk = (th, li) => irt.c + (1 - irt.c) / (1 + Math.exp(-irt.a * (th - (li - irt.off))));
+    const estimate = () => {
+      const w = GRID.map((g, k) => answers.reduce((x, r) => { const p = pOk(g, LEVELS.indexOf(r.level)); return x * (r.correct ? p : 1 - p); }, PRIOR[k]));
+      const sum = w.reduce((x, y) => x + y, 0);
+      const th = GRID.reduce((x, g, k) => x + g * w[k], 0) / sum;
+      const sd = Math.sqrt(GRID.reduce((x, g, k) => x + (g - th) ** 2 * w[k], 0) / sum);
+      return { th, sd };
+    };
+    const answers = [];
     const ask = () => {
       window.scrollTo(0, 0);
-      if (i >= qs.length) return finish();
-      const q = qs[i];
-      $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.testTitle)}</h1><span class="hint">${i + 1}/${qs.length}</span></div>
-        <div class="pbar"><div style="width:${(i / qs.length) * 100}%"></div></div>
+      const { th, sd } = estimate();
+      let li = -1;
+      pools.forEach((p, l) => { if (p.length && (li < 0 || Math.abs(l - irt.off - th) < Math.abs(li - irt.off - th))) li = l; });
+      if (li < 0 || answers.length >= cat.max || (answers.length >= cat.min && sd < cat.sd)) return finish();
+      const q = pools[li].pop();
+      const order = shuffle([0, 1, 2, 3]);
+      const n = answers.length;
+      $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.testTitle)}</h1><span class="hint">${n + 1}</span></div>
+        <div class="pbar"><div style="width:${Math.min(100, (n / cat.max) * 100)}%"></div></div>
         <div class="card"><div style="font-size:19px">${esc(q.question)}</div></div>
-        <div id="opts">${q.order.map((k) => `<button class="opt" data-k="${k}">${esc(q.options[k])}</button>`).join("")}</div>
+        <div id="opts">${order.map((k) => `<button class="opt" data-k="${k}">${esc(q.options[k])}</button>`).join("")}</div>
         <button class="wide btn2" id="idk">${esc(L.dontKnowW)}</button>`;
       let done = false;
       const pick = (k) => {
         if (done) return; done = true;
         const ok = k === q.answer;
-        correct.push(ok);
+        answers.push({ level: q.level, correct: ok });
         haptic(ok ? "success" : "error");
         document.querySelectorAll(".opt").forEach((b) => {
           const bk = Number(b.dataset.k);
           if (bk === q.answer) b.classList.add("ok"); else if (bk === k) b.classList.add("bad");
         });
-        setTimeout(() => { i++; ask(); }, ok ? 500 : 1100);
+        setTimeout(ask, ok ? 500 : 1100);
       };
       document.getElementById("opts").onclick = (e) => { const b = e.target.closest(".opt"); if (b) pick(Number(b.dataset.k)); };
       document.getElementById("idk").onclick = () => pick(-1);
@@ -1062,12 +1081,14 @@ async function testView() {
     const finish = async () => {
       $app.innerHTML = `<p class="center hint">⏳</p>`;
       try {
-        const r = await api("POST", "", { action: "testResult", levels: qs.map((q) => q.level), correct });
+        const r = await api("POST", "", { action: "testResult", levels: answers.map((x) => x.level), correct: answers.map((x) => x.correct) });
         haptic("success");
         state.next = null; state.story = null;
         await refreshMe();
         $app.innerHTML = `<div class="card endcard" style="margin-top:8vh"><div class="hint">${esc(L.yourLevel)}</div>
-          <div class="lvl" style="font-size:56px">${esc(r.level)}</div><p>${esc(L.testScore(r.correct, r.total))}</p>
+          <div class="lvl" style="font-size:56px">${esc(r.level)}</div>
+          ${r.near ? `<div class="hint" style="font-size:17px">${esc(L.nearLevel(r.near))}</div>` : ""}
+          <p>${esc(L.testScore(r.correct, r.total))} · ${esc(L.sure(r.sure))}</p>
           <p class="hint">${esc(L.testSaved)}</p>
           <button class="wide" id="read">${esc(L.toStories)}</button>
           <button class="wide btn2" id="prof">${esc(L.toProfile)}</button></div>`;

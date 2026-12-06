@@ -10,7 +10,7 @@ import { generateStory } from "../lib/agent.js";
 import { randomOfflineStory } from "../lib/offline.js";
 import { newId, saveStory } from "../lib/store.js";
 import { itemsFromStory, itemsFromWords, mergeItems } from "../lib/practice.js";
-import { makeTest, scoreTest } from "../lib/leveltest.js";
+import { CAT, estimate, IRT, makeTest } from "../lib/leveltest.js";
 import { addProgress, getProgress, LEVEL_UP, nextLevel, POINTS, type Activity } from "../lib/progress.js";
 import { LEVELS } from "../lib/types.js";
 
@@ -108,7 +108,7 @@ export async function GET(request: Request): Promise<Response> {
     if (!prefs) return json({ error: "no_prefs" }, 409);
     const test = await makeTest(prefs.base, prefs.target);
     if (!test) return json({ error: "busy" }, 503);
-    return json({ ...test, target: prefs.target, base: prefs.base });
+    return json({ ...test, target: prefs.target, base: prefs.base, irt: IRT, cat: CAT });
   }
 
   if (action === "words") {
@@ -211,10 +211,13 @@ export async function POST(request: Request): Promise<Response> {
     if (!levels.length || levels.length !== correct.length || !levels.every((l: unknown) => (LEVELS as readonly unknown[]).includes(l))) {
       return json({ error: "bad_request" }, 400);
     }
-    const level = scoreTest(levels.map((l: string) => ({ level: l as (typeof LEVELS)[number] })), correct);
-    await savePrefs(user.id, { ...prefs, level });
+    const est = estimate(levels.map((l: string, i: number) => ({ level: l as (typeof LEVELS)[number], correct: correct[i] })));
+    await savePrefs(user.id, { ...prefs, level: est.level });
     void markActive(user.id).catch(() => {});
-    return json({ ok: true, level, correct: correct.filter(Boolean).length, total: correct.length });
+    return json({
+      ok: true, level: est.level, near: est.near, sure: Math.round(est.probs[LEVELS.indexOf(est.level)] * 100),
+      correct: correct.filter(Boolean).length, total: correct.length,
+    });
   }
 
   if (body.action === "progress") {

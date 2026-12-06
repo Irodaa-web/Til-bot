@@ -241,28 +241,63 @@ assert.equal(appLink(), "https://example.test/app.html?v=abcdef1");
 delete process.env.VERCEL_GIT_COMMIT_SHA;
 
 // ---- daraja testi ----
-const { parseTest, scoreTest, bankTest } = await import("../lib/leveltest.js");
+const { parseTest, bankTest, estimate, nextLevelToAsk, CAT } = await import("../lib/leveltest.js");
 const bank = bankTest();
-assert.equal(bank.length, 15);
+assert.equal(bank.length, 30);
+for (const l of ["A1", "A2", "B1", "B2", "C1"]) assert.equal(bank.filter((q) => q.level === l).length, 6, `${l}: 6 ta savol`);
 assert.ok(parseTest(JSON.stringify({ questions: bank })), "tayyor test parseTest'dan o'tishi kerak");
-assert.equal(parseTest(JSON.stringify({ questions: bank.slice(0, 5) })), null, "savol kam — rad");
+assert.equal(parseTest(JSON.stringify({ questions: bank.slice(0, 15) })), null, "savol kam — rad");
 assert.equal(parseTest(JSON.stringify({ questions: bank.map((q) => ({ ...q, options: ["a", "a", "b", "c"] })) })), null, "bir xil variantlar — rad");
 assert.equal(parseTest("not json"), null);
-const lv = (arr: boolean[]) => scoreTest(bank, arr);
-assert.equal(lv(Array(15).fill(false)), "A1");
-assert.equal(lv(Array(15).fill(true)), "C1");
-assert.equal(lv([...Array(6).fill(true), ...Array(9).fill(false)]), "A2");
-assert.equal(lv([true, true, false, false, false, false, ...Array(9).fill(true)]), "A1", "A2 yiqilsa — yuqorisi hisoblanmaydi");
-assert.equal(lv([...Array(9).fill(true), true, true, false, false, false, false]), "B2");
+const LV = ["A1", "A2", "B1", "B2", "C1"] as const;
+const upTo = (k: number) => LV.flatMap((l, i) => [0, 1, 2].map(() => ({ level: l, correct: i <= k })));
+assert.equal(estimate(upTo(-1)).level, "A1");
+assert.equal(estimate(upTo(4)).level, "C1");
+assert.equal(estimate(upTo(1)).level, "A2");
+assert.equal(estimate(upTo(2)).level, "B1");
+const slip = upTo(2); slip[3].correct = false; // A2 da bitta tasodifiy xato
+assert.equal(estimate(slip).level, "B1", "bitta tasodifiy xato natijani buzmasligi kerak");
+const lucky = upTo(1); lucky[9].correct = true; // B2 da bitta taxmin bilan topilgan javob
+assert.equal(estimate(lucky).level, "A2", "bitta omadli taxmin darajani ko'tarmasligi kerak");
+assert.equal(estimate([]).sd > 1, true);
+assert.equal(nextLevelToAsk(estimate([]).theta, [6, 6, 6, 6, 6]), 2, "boshida o'rtacha savol");
+assert.equal(nextLevelToAsk(4, [6, 6, 6, 6, 0]), 3, "savoli tugagan darajadan so'ralmaydi");
+
+// moslashuvchan test aniqligi: haqiqiy darajasi ma'lum "o'quvchilar" (modeldan mustaqil ehtimollik jadvali bilan)
+const P_TABLE: Record<number, number> = { [-4]: 0.97, [-3]: 0.96, [-2]: 0.94, [-1]: 0.9, 0: 0.75, 1: 0.45, 2: 0.32, 3: 0.27, 4: 0.26 };
+function simulate(trueIdx: number) {
+  const left = [6, 6, 6, 6, 6];
+  const resp: { level: (typeof LV)[number]; correct: boolean }[] = [];
+  for (;;) {
+    const e = estimate(resp);
+    if (resp.length >= CAT.max || (resp.length >= CAT.min && e.sd < CAT.sd)) return { lvl: LV.indexOf(e.level as any), n: resp.length };
+    const l = nextLevelToAsk(e.theta, left);
+    if (l < 0) return { lvl: LV.indexOf(e.level as any), n: resp.length };
+    left[l]--;
+    resp.push({ level: LV[l], correct: Math.random() < P_TABLE[l - trueIdx] });
+  }
+}
+let exact = 0, within1 = 0, total = 0, asked = 0;
+for (let t = 0; t < 5; t++) for (let k = 0; k < 300; k++) {
+  const r = simulate(t); total++; asked += r.n;
+  if (r.lvl === t) exact++;
+  if (Math.abs(r.lvl - t) <= 1) within1++;
+}
+console.log(`daraja testi (simulyatsiya): aniq ${Math.round((exact / total) * 100)}%, ±1 ichida ${Math.round((within1 / total) * 100)}%, o'rtacha ${(asked / total).toFixed(1)} savol`);
+assert.ok(exact / total >= 0.6, "aniq topish kamida 60%");
+assert.ok(within1 / total >= 0.95, "±1 daraja ichida kamida 95%");
 
 let tst: any = await (await GET(req("GET", "action=test"))).json();
-assert.equal(tst.questions.length, 15, "AI yo'q — inglizcha tayyor test");
+assert.equal(tst.questions.length, 30, "AI yo'q — inglizcha tayyor to'plam");
+assert.equal(tst.cat.max, 20);
 assert.equal(tst.source, "bank");
 assert.equal((await POST(req("POST", "", { action: "testResult", levels: ["A1", "ZZ"], correct: [true, true] }))).status, 400);
 assert.equal((await POST(req("POST", "", { action: "testResult", levels: ["A1"], correct: [true, true] }))).status, 400);
-let tr: any = await (await POST(req("POST", "", { action: "testResult", levels: bank.map((q) => q.level), correct: [...Array(9).fill(true), ...Array(6).fill(false)] }))).json();
+const b1 = upTo(2);
+let tr: any = await (await POST(req("POST", "", { action: "testResult", levels: b1.map((q) => q.level), correct: b1.map((q) => q.correct) }))).json();
 assert.equal(tr.level, "B1");
 assert.equal(tr.correct, 9);
+assert.ok(tr.sure > 0 && tr.sure <= 100);
 me = await (await GET(req("GET", "action=me"))).json();
 assert.equal(me.prefs.level, "B1", "test natijasi sozlamaga yozilishi kerak");
 assert.equal(me.level.xp, 0);
