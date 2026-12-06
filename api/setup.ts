@@ -1,7 +1,7 @@
 import { agentName } from "../lib/agent.js";
 import { allStats, isBad, MIN_N, type ItemStat } from "../lib/itemstats.js";
 import { appLink, tg, webhookSecret } from "../lib/telegram.js";
-import { lastTtsModel, ttsUrl } from "../lib/tts.js";
+import { lastTtsInfo, lastTtsModel, ttsUrl } from "../lib/tts.js";
 import { countWords, deleteWord, reviewWord, saveWord } from "../lib/words.js";
 
 /** Haqiqiy bazada sinov: so'z saqlash -> takrorlash -> o'chirish (mavjud bo'lmagan foydalanuvchi -1 uchun). */
@@ -81,7 +81,7 @@ export async function GET(request: Request): Promise<Response> {
   const t0 = Date.now();
   const ttsTest = await ttsUrl("Salom! Bugun havo juda yaxshi.", "uz").catch(() => null);
   const tts = ttsTest
-    ? `✅ <a href="${ttsTest}">o'zbekcha namuna</a> (${Date.now() - t0} ms${lastTtsModel ? ", " + lastTtsModel : ", saqlangan"})`
+    ? `✅ <a href="${ttsTest}">o'zbekcha namuna</a> (${Date.now() - t0} ms${lastTtsModel ? ", " + lastTtsModel + (lastTtsInfo ? ", " + lastTtsInfo : "") : ", saqlangan"})`
     : "⚠️ ishlamadi (GEMINI_API_KEY yoki Blob yo'q, yoki TTS modellari band)";
   return html(
     (ok ? `✅ Bot ulandi!<br><br>Webhook: <code>${url}</code>` : "❌ Ulanmadi — token to'g'rimi?") +

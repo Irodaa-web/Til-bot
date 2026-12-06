@@ -11,6 +11,52 @@ import type { Lang } from "./types.js";
 const TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-3.8-flash-lite-tts"];
 
 export let lastTtsModel = "";
+/** Oxirgi yaratilgan ovoz haqida (sozlash sahifasida ko'rsatish uchun): uzunligi va oxiridan kesilgan shovqin. */
+export let lastTtsInfo = "";
+
+const FRAME_MS = 20;
+
+/**
+ * Ovoz oxiridagi shovqinni ("ratsiya"/eski televizor shovqini) olib tashlaydi.
+ * Nutq (unli tovushlar) — kuchli va past chastotali: o'tish soni (zero-crossing) kam.
+ * Shovqin — keng polosali: o'tish soni juda ko'p. Oxirgi aniq nutq bo'lagidan keyin
+ * 200 ms qoldiriladi (so'z oxiridagi "s", "t" kabi undoshlar uchun), qolgani kesiladi
+ * va oxiri 120 ms davomida asta pasaytiriladi (chertish bo'lmasin).
+ */
+export function trimTail(pcm: Buffer, rate = 24000): { pcm: Buffer; cutMs: number } {
+  const n = Math.floor(pcm.length / 2);
+  if (!n) return { pcm, cutMs: 0 };
+  const s = new Int16Array(n);
+  for (let i = 0; i < n; i++) s[i] = pcm.readInt16LE(i * 2);
+  const fl = Math.max(1, Math.round((rate * FRAME_MS) / 1000));
+  const frames: { rms: number; zcr: number }[] = [];
+  for (let f = 0; f * fl < n; f++) {
+    const a = f * fl, b = Math.min(n, a + fl);
+    let e = 0, z = 0;
+    for (let i = a; i < b; i++) {
+      e += s[i] * s[i];
+      if (i > a && (s[i] >= 0) !== (s[i - 1] >= 0)) z++;
+    }
+    frames.push({ rms: Math.sqrt(e / (b - a)), zcr: z / Math.max(1, b - a - 1) });
+  }
+  const peak = Math.max(...frames.map((f) => f.rms));
+  if (peak < 1) return { pcm, cutMs: 0 };
+  let last = -1;
+  frames.forEach((f, i) => { if (f.rms >= 0.1 * peak && f.zcr < 0.2) last = i; });
+  if (last < 0) return { pcm, cutMs: 0 }; // nutq topilmadi — tegmaymiz
+  const end = Math.min(n, (last + 1) * fl + Math.round(rate * 0.2));
+  const out = s.slice(0, end);
+  const fade = Math.min(end, Math.round(rate * 0.12));
+  for (let i = 0; i < fade; i++) {
+    const k = end - fade + i;
+    out[k] = Math.round(out[k] * ((fade - i) / fade) ** 2);
+  }
+  // oxiriga qisqa jimlik — pleyer oxirgi bo'lakni "chertmasin"
+  const tail = Math.round(rate * 0.05);
+  const res = Buffer.alloc((end + tail) * 2);
+  for (let i = 0; i < end; i++) res.writeInt16LE(out[i], i * 2);
+  return { pcm: res, cutMs: Math.round(((n - end) / rate) * 1000) };
+}
 
 /** PCM (16-bit, mono) ni brauzer o'qiy oladigan WAV faylga o'raydi. */
 export function pcmToWav(pcm: Buffer, rate = 24000): Buffer {
@@ -72,8 +118,10 @@ async function geminiTts(text: string, lang: Lang): Promise<Buffer | null> {
         console.warn(`tts: ${model} ortiqcha uzun ovoz (${(pcm.length / (2 * rate)).toFixed(1)} s)`);
         continue;
       }
+      const clean = trimTail(pcm, rate);
       lastTtsModel = model;
-      return pcmToWav(pcm, rate);
+      lastTtsInfo = `${(pcm.length / (2 * rate)).toFixed(1)} s, oxiridan ${clean.cutMs} ms kesildi`;
+      return pcmToWav(clean.pcm, rate);
     } catch (e) {
       console.warn(`tts: ${model} ulanmadi: ${(e as Error).message}`);
     }
@@ -85,8 +133,8 @@ async function geminiTts(text: string, lang: Lang): Promise<Buffer | null> {
 export async function ttsUrl(text: string, lang: Lang): Promise<string | null> {
   const clean = text.trim().slice(0, 300);
   if (!clean || !process.env.BLOB_READ_WRITE_TOKEN) return null;
-  // "tts2/" — eski (ko'rsatma ham o'qilgan) ovozlar endi ishlatilmaydi
-  const path = `tts2/${lang}/${createHash("sha1").update(clean).digest("hex")}.wav`;
+  // "tts3/" — eski ovozlar (ko'rsatma o'qilgan yoki oxirida shovqin bor) endi ishlatilmaydi
+  const path = `tts3/${lang}/${createHash("sha1").update(clean).digest("hex")}.wav`;
   try {
     return (await head(path)).url;
   } catch {

@@ -284,7 +284,17 @@ assert.equal((await POST(req("POST", "", { action: "storyDone", storyId: "yoq" }
 
 // ---- 🔊 server ovozi ----
 const { GET: TTS } = await import("../api/tts.js");
-const { pcmToWav, tooLong } = await import("../lib/tts.js");
+const { pcmToWav, tooLong, trimTail } = await import("../lib/tts.js");
+{
+  // ovoz oxiridagi shovqin kesiladi, toza ovozga tegilmaydi
+  const rate = 24000, sp = Math.round(rate * 0.8), nz = rate;
+  const b = Buffer.alloc((sp + nz) * 2);
+  for (let i = 0; i < sp; i++) b.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 180 * i) / rate) * 10000), i * 2);
+  for (let i = 0; i < nz; i++) b.writeInt16LE(Math.round((Math.random() * 2 - 1) * 4000), (sp + i) * 2);
+  const r = trimTail(b, rate);
+  assert.ok(r.cutMs > 700, "oxiridagi shovqin kesilishi kerak");
+  assert.equal(trimTail(b.subarray(0, sp * 2), rate).cutMs, 0, "toza ovoz kesilmaydi");
+}
 assert.equal(tooLong(1.2, "kitchen"), false, "oddiy so'z talaffuzi");
 assert.equal(tooLong(7, "kitchen"), true, "ko'rsatma ham o'qilgan ovoz rad etiladi");
 assert.equal(tooLong(15, "x".repeat(200)), false, "uzun gap");
