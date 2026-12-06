@@ -15,6 +15,21 @@ export let lastTtsModel = "";
 export let lastTtsInfo = "";
 
 const FRAME_MS = 20;
+/** VAQTINCHALIK tashxis: oxirgi xom ovozning 50 ms bo'laklari (kuch % / o'tish soni). */
+export let lastRawProfile = "";
+function profile(pcm: Buffer, rate: number): string {
+  const n = Math.floor(pcm.length / 2), fl = Math.round(rate * 0.05);
+  const rows: string[] = [];
+  let peak = 1;
+  const fr: [number, number][] = [];
+  for (let a = 0; a < n; a += fl) {
+    const b = Math.min(n, a + fl); let e = 0, z = 0, prev = 0;
+    for (let i = a; i < b; i++) { const v = pcm.readInt16LE(i * 2); e += v * v; if (i > a && (v >= 0) !== (prev >= 0)) z++; prev = v; }
+    const rms = Math.sqrt(e / (b - a)); peak = Math.max(peak, rms); fr.push([rms, z / (b - a)]);
+  }
+  fr.forEach(([r, z], i) => rows.push(`${(i * 0.05).toFixed(2)}s ${Math.round((r / peak) * 100)}% z${z.toFixed(2)}`));
+  return `rate ${rate}, ${(n / rate).toFixed(2)} s, peak ${Math.round(peak)}\n` + rows.join("\n");
+}
 
 /**
  * Ovoz oxiridagi shovqinni ("ratsiya"/eski televizor shovqini) olib tashlaydi.
@@ -83,7 +98,7 @@ export function pcmToWav(pcm: Buffer, rate = 24000): Buffer {
  */
 export const tooLong = (seconds: number, text: string): boolean => seconds > 2 + text.length / 8;
 
-async function geminiTts(text: string, lang: Lang): Promise<Buffer | null> {
+export async function geminiTts(text: string, lang: Lang): Promise<Buffer | null> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return null;
   // Faqat matnning o'zi yuboriladi: ko'rsatma ("Read aloud ...") qo'shilsa, model uni ham ovoz chiqarib o'qib yuborardi.
@@ -118,6 +133,7 @@ async function geminiTts(text: string, lang: Lang): Promise<Buffer | null> {
         console.warn(`tts: ${model} ortiqcha uzun ovoz (${(pcm.length / (2 * rate)).toFixed(1)} s)`);
         continue;
       }
+      lastRawProfile = profile(pcm, rate);
       const clean = trimTail(pcm, rate);
       lastTtsModel = model;
       lastTtsInfo = `${(pcm.length / (2 * rate)).toFixed(1)} s, oxiridan ${clean.cutMs} ms kesildi`;
