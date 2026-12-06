@@ -1448,17 +1448,33 @@ async function testView() {
   };
 }
 
+// Mavzu: Telegram qaysi rejimda bo'lsa (yorug'/qorong'i), ilova ham shunday
+function telegramIsDark() {
+  // Fon rangining yorqinligi colorScheme'dan ishonchliroq (ba'zi mijozlar uni noto'g'ri beradi)
+  const hex = (tg?.themeParams?.bg_color || tg?.themeParams?.secondary_bg_color || "").replace("#", "");
+  if (/^[0-9a-f]{6}$/i.test(hex)) {
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    return 0.299 * r + 0.587 * g + 0.114 * b < 128;
+  }
+  if (tg?.colorScheme) return tg.colorScheme === "dark";
+  return matchMedia("(prefers-color-scheme: dark)").matches;
+}
+function applyTheme() {
+  document.documentElement.dataset.theme = telegramIsDark() ? "dark" : "light";
+  try { // Telegram'ning yuqori va pastki qismi ilova foni bilan bir xil bo'lsin
+    const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+    tg.setHeaderColor?.(bg); tg.setBackgroundColor?.(bg); tg.setBottomBarColor?.(bg);
+  } catch {}
+}
+try { tg?.onEvent("themeChanged", applyTheme); } catch {}
+applyTheme(); // birinchi chizishdan oldin — oq "chaqnash" bo'lmasin
+
 // ---------------- ishga tushirish ----------------
 (async function main() {
   if (!tg || !tg.initData) { $app.innerHTML = `<p class="center">${esc(T.uz.outside)}<br>${esc(T.ru.outside)}</p>`; return; }
   tg.ready();
   tg.expand();
   try { tg.MainButton.hide(); } catch {}
-  document.documentElement.dataset.theme = tg.colorScheme;
-  try { // Telegram'ning yuqori va pastki qismi ilova foni bilan bir xil bo'lsin
-    const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
-    tg.setHeaderColor?.(bg); tg.setBackgroundColor?.(bg); tg.setBottomBarColor?.(bg);
-  } catch {}
   try { state.me = await api("GET", "action=me"); } catch { $app.innerHTML = `<p class="center">${esc(L.error)}</p>`; return; }
   L = T[state.me.prefs?.base] || T[tg.initDataUnsafe?.user?.language_code === "ru" ? "ru" : "uz"];
   if (!state.me.prefs) { $app.innerHTML = `<p class="center">${esc(L.noPrefs)}</p>`; return; }
