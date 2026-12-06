@@ -10,9 +10,10 @@ import { generateStory } from "../lib/agent.js";
 import { randomOfflineStory } from "../lib/offline.js";
 import { newId, saveStory } from "../lib/store.js";
 import { itemsFromStory, itemsFromWords, mergeItems } from "../lib/practice.js";
-import { CAT, estimate, IRT, makeTest } from "../lib/leveltest.js";
-import { addProgress, getProgress, LEVEL_UP, nextLevel, POINTS, type Activity } from "../lib/progress.js";
-import { LEVELS } from "../lib/types.js";
+import { answerQuestion, finishTest, makeTest, nextQuestion, startTest, TIME_LIMIT, type TestState } from "../lib/leveltest.js";
+import { buildGame, checkPair, checkTyped, finishGame, gameView, isGame, type GameState } from "../lib/games.js";
+import { createSession, loadSession, saveSession } from "../lib/sessions.js";
+import { addProgress, getProgress, LEVEL_UP, nextLevel, POINTS } from "../lib/progress.js";
 
 /**
  * Mini App API. Har so'rovda Telegram bergan initData `X-Init-Data` sarlavhasida keladi.
@@ -20,11 +21,15 @@ import { LEVELS } from "../lib/types.js";
  *   GET  ?action=story&id=...  — hikoya (interaktiv o'quvchi uchun)
  *   GET  ?action=words         — bugungi kartochkalar va barcha saqlangan so'zlar
  *   GET  ?action=history       — o'qilgan hikoyalar (oxirgi 30 ta)
- *   GET  ?action=practice[&story=id] — mashq uchun so'zlar (saqlanganlar + o'qilgan hikoyalar)
- *   POST {action:"practiced", results:[{wordId, ok}]} — mashq natijasi (saqlangan so'zlar jadvali)
- *   GET  ?action=test          — darajani aniqlash testi (15 savol)
- *   POST {action:"testResult", levels, correct} — test natijasi -> daraja
- *   POST {action:"progress", activity, count} — ball (match/cloze/car/story); yetsa — daraja ko'tariladi
+ *   GET  ?action=practice[&story=id] — mashq uchun so'zlar soni (so'zlarning o'zi o'yin boshlanganda)
+ *
+ *   Haqqoniylik: to'g'ri javoblar faqat serverda (sessiyada) turadi, ilovaga yuborilmaydi.
+ *   POST {action:"gameStart", game, story?} — o'yin (match/cloze/car): savollar javobsiz
+ *   POST {action:"gameCheck", sid, left, rid} | {sid, id, answer} — bitta javobni tekshirish
+ *   POST {action:"gameEnd", sid} — natija, ball va takrorlash jadvali (server hisobidan)
+ *   POST {action:"testStart"} / {action:"testNext", sid} — daraja testi: keyingi savol (javobsiz, vaqt bilan)
+ *   POST {action:"testAnswer", sid, qi, choice} — javob; {action:"testFinish", sid} — natija -> daraja
+ *   POST {action:"storyDone", storyId} — hikoya oxirigacha o'qildi (har hikoyaga bir marta ball)
  *   POST {action:"save", storyId, i} — hikoyadagi i-bo'lakni saqlash (⭐)
  *   POST {action:"review", id, known} — kartochka javobi
  *   POST {action:"delete", id}  — so'zni o'chirish
@@ -37,6 +42,28 @@ const json = (data: unknown, status = 200) => Response.json(data, { status, head
 
 function auth(request: Request) {
   return verifyInitData(request.headers.get("x-init-data") ?? "");
+}
+
+/** Mashq uchun so'zlar: bitta hikoyadan yoki saqlangan so'zlar + oxirgi hikoyalardan. */
+async function practiceLists(userId: number, prefs: Prefs, only: string | null) {
+    let lists;
+    if (only) {
+      const story = await getStory(only);
+      lists = [story ? itemsFromStory(story) : []];
+    } else {
+      // avval takrorlash vaqti kelgan saqlangan so'zlar, keyin qolganlari, keyin oxirgi hikoyalar
+      const [due, all, hist] = await Promise.all([
+        dueWords(userId, 40).catch(() => []), listWords(userId, 200).catch(() => []), listHistory(userId, 10).catch(() => []),
+      ]);
+      const pair = (x: { base: string; target: string }) => x.base === prefs.base && x.target === prefs.target;
+      const stories = await Promise.all(hist.filter(pair).slice(0, 8).map((h) => getStory(h.storyId).catch(() => null)));
+      lists = [
+        itemsFromWords(due.filter(pair)),
+        itemsFromWords(all.filter(pair)),
+        ...stories.filter((x): x is Story => Boolean(x)).map(itemsFromStory),
+      ];
+    }
+  return lists;
 }
 
 export async function GET(request: Request): Promise<Response> {
@@ -82,33 +109,9 @@ export async function GET(request: Request): Promise<Response> {
   if (action === "practice") {
     const prefs = await loadPrefs(user.id);
     if (!prefs) return json({ error: "no_prefs" }, 409);
-    const only = url.searchParams.get("story");
-    let lists;
-    if (only) {
-      const story = await getStory(only);
-      lists = [story ? itemsFromStory(story) : []];
-    } else {
-      // avval takrorlash vaqti kelgan saqlangan so'zlar, keyin qolganlari, keyin oxirgi hikoyalar
-      const [due, all, hist] = await Promise.all([
-        dueWords(user.id, 40).catch(() => []), listWords(user.id, 200).catch(() => []), listHistory(user.id, 10).catch(() => []),
-      ]);
-      const pair = (x: { base: string; target: string }) => x.base === prefs.base && x.target === prefs.target;
-      const stories = await Promise.all(hist.filter(pair).slice(0, 8).map((h) => getStory(h.storyId).catch(() => null)));
-      lists = [
-        itemsFromWords(due.filter(pair)),
-        itemsFromWords(all.filter(pair)),
-        ...stories.filter((x): x is Story => Boolean(x)).map(itemsFromStory),
-      ];
-    }
-    return json({ base: prefs.base, target: prefs.target, items: mergeItems(lists) });
-  }
-
-  if (action === "test") {
-    const prefs = await loadPrefs(user.id);
-    if (!prefs) return json({ error: "no_prefs" }, 409);
-    const test = await makeTest(prefs.base, prefs.target);
-    if (!test) return json({ error: "busy" }, 503);
-    return json({ ...test, target: prefs.target, base: prefs.base, irt: IRT, cat: CAT });
+    const lists = await practiceLists(user.id, prefs, url.searchParams.get("story"));
+    const items = mergeItems(lists);
+    return json({ base: prefs.base, target: prefs.target, count: items.length, withSentence: items.filter((x) => x.sentence).length });
   }
 
   if (action === "words") {
@@ -195,42 +198,104 @@ export async function POST(request: Request): Promise<Response> {
     return json({ ok: true, created, word });
   }
 
-  if (body.action === "practiced") {
-    const results = Array.isArray(body.results) ? body.results.slice(0, 100) : [];
-    await Promise.all(results.map((r: any) =>
-      typeof r?.wordId === "string" ? reviewWord(user.id, r.wordId, r.ok === true).catch(() => null) : null));
-    void markActive(user.id).catch(() => {});
-    return json({ ok: true });
-  }
 
-  if (body.action === "testResult") {
+
+
+  // ---------- 🎮 mashq o'yinlari (serverda tekshiriladi) ----------
+  if (body.action === "gameStart") {
     const prefs = await loadPrefs(user.id);
     if (!prefs) return json({ error: "no_prefs" }, 409);
-    const levels = Array.isArray(body.levels) ? body.levels.slice(0, 30) : [];
-    const correct = Array.isArray(body.correct) ? body.correct.slice(0, 30).map((x: unknown) => x === true) : [];
-    if (!levels.length || levels.length !== correct.length || !levels.every((l: unknown) => (LEVELS as readonly unknown[]).includes(l))) {
-      return json({ error: "bad_request" }, 400);
+    if (!isGame(body.game)) return json({ error: "bad_request" }, 400);
+    const story = typeof body.story === "string" ? body.story : null;
+    const st = buildGame(body.game, mergeItems(await practiceLists(user.id, prefs, story)));
+    if (!st) return json({ error: "too_few" }, 409);
+    const sid = await createSession(user.id, "game", st);
+    return json({ sid, game: st.game, target: prefs.target, ...gameView(st) });
+  }
+
+  if (body.action === "gameCheck") {
+    const s = await loadSession<GameState>(user.id, "game", body.sid);
+    if (!s || s.data.done) return json({ error: "not_found" }, 404);
+    const r = s.data.game === "match"
+      ? checkPair(s.data, Number(body.left), String(body.rid ?? ""))
+      : checkTyped(s.data, Number(body.id), String(body.answer ?? ""));
+    if (!r) return json({ error: "bad_request" }, 400);
+    await saveSession(s);
+    return json(r);
+  }
+
+  if (body.action === "gameEnd") {
+    const s = await loadSession<GameState>(user.id, "game", body.sid);
+    if (!s) return json({ error: "not_found" }, 404);
+    const st = s.data;
+    if (st.result) return json({ ...st.result, xp: 0, levelUp: null }); // ikkinchi marta ball berilmaydi
+    const result = finishGame(st);
+    st.done = true; st.result = result;
+    await saveSession(s);
+    // saqlangan so'zlar — takrorlash jadvaliga (faqat javob berilganlari)
+    await Promise.all(st.items.map((it, i) =>
+      it.wordId && st.first[i] !== null ? reviewWord(user.id, it.wordId, st.first[i] === true).catch(() => null) : null));
+    void markActive(user.id).catch(() => {});
+    const prefs = await loadPrefs(user.id);
+    let xp = 0, levelUp = null;
+    if (prefs && result.score > 0) {
+      const r = await addProgress(user.id, prefs.level, st.game, result.score);
+      if (r) {
+        xp = result.score * POINTS[st.game];
+        levelUp = r.levelUp;
+        if (levelUp) await savePrefs(user.id, { ...prefs, level: levelUp });
+      }
     }
-    const est = estimate(levels.map((l: string, i: number) => ({ level: l as (typeof LEVELS)[number], correct: correct[i] })));
-    await savePrefs(user.id, { ...prefs, level: est.level });
-    void markActive(user.id).catch(() => {});
-    return json({
-      ok: true, level: est.level, near: est.near, sure: Math.round(est.probs[LEVELS.indexOf(est.level)] * 100),
-      correct: correct.filter(Boolean).length, total: correct.length,
-    });
+    return json({ ...result, xp, levelUp });
   }
 
-  if (body.action === "progress") {
+  if (body.action === "storyDone") {
     const prefs = await loadPrefs(user.id);
     if (!prefs) return json({ error: "no_prefs" }, 409);
-    const activity = String(body.activity) as Activity;
-    if (!(activity in POINTS)) return json({ error: "bad_request" }, 400);
-    const { progress, levelUp } = await addProgress(user.id, prefs.level, activity, Number(body.count) || 0);
-    if (levelUp) await savePrefs(user.id, { ...prefs, level: levelUp });
-    return json({
-      ok: true, levelUp, level: progress.level, xp: progress.xp,
-      need: Number.isFinite(LEVEL_UP[progress.level]) ? LEVEL_UP[progress.level] : null,
-    });
+    const story = typeof body.storyId === "string" ? await getStory(body.storyId) : null;
+    if (!story) return json({ error: "not_found" }, 404);
+    const r = await addProgress(user.id, prefs.level, "story", 1, story.id);
+    if (!r) return json({ ok: true, xp: 0, levelUp: null });
+    if (r.levelUp) await savePrefs(user.id, { ...prefs, level: r.levelUp });
+    return json({ ok: true, xp: POINTS.story, levelUp: r.levelUp });
+  }
+
+  // ---------- 🧪 daraja testi (javoblar serverda) ----------
+  if (body.action === "testStart") {
+    const prefs = await loadPrefs(user.id);
+    if (!prefs) return json({ error: "no_prefs" }, 409);
+    const test = await makeTest(prefs.base, prefs.target);
+    if (!test) return json({ error: "busy" }, 503);
+    const st = startTest(test.questions);
+    const q = nextQuestion(st);
+    const sid = await createSession(user.id, "test", st);
+    return json({ sid, source: test.source, timeLimit: TIME_LIMIT, ...q });
+  }
+
+  if (body.action === "testNext" || body.action === "testAnswer" || body.action === "testFinish") {
+    const s = await loadSession<TestState>(user.id, "test", body.sid);
+    if (!s) return json({ error: "not_found" }, 404);
+    if (body.action === "testNext") {
+      const q = nextQuestion(s.data);
+      await saveSession(s);
+      return json(q);
+    }
+    if (body.action === "testAnswer") {
+      const r = answerQuestion(s.data, body.qi, body.choice);
+      if (!r) return json({ error: "bad_request" }, 400);
+      await saveSession(s);
+      return json(r);
+    }
+    const already = Boolean(s.data.result);
+    const r = finishTest(s.data);
+    if (!r) return json({ error: "not_done" }, 409);
+    if (!already) {
+      await saveSession(s);
+      const prefs = await loadPrefs(user.id);
+      if (prefs) await savePrefs(user.id, { ...prefs, level: r.level });
+      void markActive(user.id).catch(() => {});
+    }
+    return json({ ok: true, ...r });
   }
 
   if (body.action === "review") {

@@ -169,6 +169,7 @@ const T = {
     pointsHow: "Ball: juftlash +1 · to'ldirish +2 · poyga +3 · hikoya oxirigacha +10", plus: (n) => `+${n} ball`,
     testBtn: "🧪 Darajani test bilan aniqlash", testTitle: "🧪 Daraja testi",
     testIntro: "12–20 ta savol. Test javoblaringizga moslashadi: to'g'ri topsangiz qiyinlashadi, xato qilsangiz osonlashadi. Bilmasangiz «Bilmayman»ni bosing — taxmin qilmasangiz natija aniqroq chiqadi.",
+    testTime: "Har savolga 60 soniya. Javoblarni server tekshiradi — natija haqqoniy.", timeUp: "⏱ Vaqt tugadi",
     nearLevel: (l) => `${l} ga yaqin`, sure: (n) => `Ishonch: ${n}%`,
     testStart: "▶️ Boshlash", testMaking: "Test tayyorlanmoqda…", testBusy: "😔 Testni hozir tayyorlab bo'lmadi. Birozdan keyin urinib ko'ring.",
     yourLevel: "Sizning darajangiz", testScore: (a, b) => `${a}/${b} ta to'g'ri`, testSaved: "Daraja saqlandi — hikoyalar endi shu darajada ✅",
@@ -216,6 +217,7 @@ const T = {
     pointsHow: "Баллы: пары +1 · вставь слово +2 · гонка +3 · история до конца +10", plus: (n) => `+${n} баллов`,
     testBtn: "🧪 Определить уровень тестом", testTitle: "🧪 Тест на уровень",
     testIntro: "12–20 вопросов. Тест подстраивается под вас: отвечаете верно — вопросы сложнее, ошибаетесь — проще. Если не знаете — жмите «Не знаю»: без угадывания результат точнее.",
+    testTime: "На каждый вопрос 60 секунд. Ответы проверяет сервер — результат честный.", timeUp: "⏱ Время вышло",
     nearLevel: (l) => `близко к ${l}`, sure: (n) => `Уверенность: ${n}%`,
     testStart: "▶️ Начать", testMaking: "Готовлю тест…", testBusy: "😔 Сейчас не удалось подготовить тест. Попробуйте чуть позже.",
     yourLevel: "Ваш уровень", testScore: (a, b) => `Верно: ${a} из ${b}`, testSaved: "Уровень сохранён — истории теперь на этом уровне ✅",
@@ -263,6 +265,7 @@ const T = {
     pointsHow: "Points: match +1 · fill the gap +2 · car race +3 · finished story +10", plus: (n) => `+${n} points`,
     testBtn: "🧪 Find my level with a test", testTitle: "🧪 Level test",
     testIntro: "12–20 questions. The test adapts to you: right answers make it harder, mistakes make it easier. If you don't know, tap “I don't know” — no guessing gives a more accurate result.",
+    testTime: "60 seconds per question. Answers are checked on the server, so the result is fair.", timeUp: "⏱ Time is up",
     nearLevel: (l) => `close to ${l}`, sure: (n) => `Confidence: ${n}%`,
     testStart: "▶️ Start", testMaking: "Preparing the test…", testBusy: "😔 Couldn't prepare the test right now. Please try a bit later.",
     yourLevel: "Your level", testScore: (a, b) => `${a}/${b} correct`, testSaved: "Level saved — stories now use this level ✅",
@@ -623,7 +626,7 @@ function readerView() {
     v = Math.max(0, Math.min(total, v));
     if (v === cut) return;
     prev = cut; cut = v; state.cut = v; $range.value = v;
-    if (v >= total) { if (!state.done.has(story.id)) { state.done.add(story.id); addPoints("story", 1); } haptic("success"); setTimeout(() => document.getElementById("end").scrollIntoView({ behavior: "smooth", block: "center" }), 150); }
+    if (v >= total) { if (!state.done.has(story.id)) { state.done.add(story.id); storyDone(story.id); } haptic("success"); setTimeout(() => document.getElementById("end").scrollIntoView({ behavior: "smooth", block: "center" }), 150); }
     else haptic();
     render();
   }
@@ -692,180 +695,166 @@ async function wordsTab() {
 }
 
 // ================= 🎮 MASHQLAR =================
-const normAns = (s) => String(s).toLowerCase().normalize("NFC").replace(/[ʻ’`‘]/g, "'").replace(/[.,!?;:«»"()]/g, " ").replace(/\s+/g, " ").trim().replace(/^(the|a|an) /, "");
-function lev(a, b) {
-  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
-  for (let j = 1; j <= b.length; j++) d[0][j] = j;
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
-    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-  return d[a.length][b.length];
-}
-/** "ok" | "close" (bitta harf xato, 5+ harfli so'z) | "wrong" — server bilan bir xil qoida. */
-function checkAns(input, expected) {
-  const a = normAns(input), b = normAns(expected);
-  if (!a) return "wrong";
-  if (a === b) return "ok";
-  return b.length >= 5 && lev(a, b) === 1 ? "close" : "wrong";
-}
-const prac = { data: null, storyId: null, results: new Map() };
-function record(item, ok) { if (item.wordId) prac.results.set(item.wordId, (prac.results.get(item.wordId) ?? true) && ok); }
-async function flushResults() {
-  if (!prac.results.size) return;
-  const results = [...prac.results].map(([wordId, ok]) => ({ wordId, ok }));
-  prac.results.clear();
-  try { await api("POST", "", { action: "practiced", results }); refreshMe(); } catch {}
-}
+// Haqqoniylik: to'g'ri javoblar ilovaga kelmaydi — har bir javobni server tekshiradi, ballni ham server beradi.
+const prac = { storyId: null, target: null, info: null };
 
 async function practiceHub(storyId = null) {
-  flushResults();
   setBack(null);
   hideSheet();
   window.scrollTo(0, 0);
   $app.innerHTML = `<p class="center hint">⏳</p>`;
   try {
-    prac.data = await api("GET", "action=practice" + (storyId ? `&story=${encodeURIComponent(storyId)}` : ""));
-    prac.storyId = storyId;
+    prac.info = await api("GET", "action=practice" + (storyId ? `&story=${encodeURIComponent(storyId)}` : ""));
+    prac.storyId = storyId; prac.target = prac.info.target;
   } catch { $app.innerHTML = `<p class="center">${esc(L.error)}</p>`; return; }
   if (state.tab !== "practice") return;
-  const items = prac.data.items;
-  const withSent = items.filter((x) => x.sentence).length;
-  if (items.length < 4) { $app.innerHTML = `<h1>${esc(L.practiceTitle)}</h1><div class="card">${esc(L.needMore)}</div>`; return; }
+  const n = prac.info.count;
+  if (n < 4) { $app.innerHTML = `<h1>${esc(L.practiceTitle)}</h1><div class="card">${esc(L.needMore)}</div>`; return; }
   $app.innerHTML = `<h1>${esc(L.practiceTitle)}</h1>
-    <p class="hint">${esc(storyId ? L.practiceStory(items.length) : L.practiceFrom(items.length))}${storyId ? ` · <a href="#" id="allw">${esc(L.allWords2)}</a>` : ""}</p>
+    <p class="hint">${esc(storyId ? L.practiceStory(n) : L.practiceFrom(n))}${storyId ? ` · <a href="#" id="allw">${esc(L.allWords2)}</a>` : ""}</p>
     <button class="gamecard" id="gM"><span class="e">🔗</span><span><b>${esc(L.gMatch.slice(3))}</b><span class="hint">${esc(L.gMatchD)}</span></span></button>
-    <button class="gamecard" id="gC"${withSent < 2 ? " disabled" : ""}><span class="e">✍️</span><span><b>${esc(L.gCloze.slice(3))}</b><span class="hint">${esc(L.gClozeD)}</span></span></button>
+    <button class="gamecard" id="gC"${prac.info.withSentence < 2 ? " disabled" : ""}><span class="e">✍️</span><span><b>${esc(L.gCloze.slice(3))}</b><span class="hint">${esc(L.gClozeD)}</span></span></button>
     <button class="gamecard" id="gR"><span class="e">🚗</span><span><b>${esc(L.gCar.slice(3))}</b><span class="hint">${esc(L.gCarD)}</span></span></button>`;
-  document.getElementById("gM").onclick = () => matchGame();
-  document.getElementById("gC").onclick = () => clozeGame();
-  document.getElementById("gR").onclick = () => carGame();
+  document.getElementById("gM").onclick = () => startGame("match");
+  document.getElementById("gC").onclick = () => startGame("cloze");
+  document.getElementById("gR").onclick = () => startGame("car");
   document.getElementById("allw")?.addEventListener("click", (e) => { e.preventDefault(); practiceHub(null); });
 }
 
-/** O'yin tugaganda umumiy natija ekrani. */
-function gameOver(title, score, total, mistakes, again, activity) {
-  flushResults();
-  if (activity && score > 0) addPoints(activity, score);
+/** Serverda yangi o'yin ochadi (savollar javobsiz keladi). */
+async function startGame(game) {
+  $app.innerHTML = `<p class="center hint">⏳</p>`;
+  let g;
+  try { g = await api("POST", "", { action: "gameStart", game, story: prac.storyId }); }
+  catch (e) { showSheet(e.status === 409 ? L.tooShort : L.error); return practiceHub(prac.storyId); }
+  ({ match: matchGame, cloze: clozeGame, car: carGame })[game](g);
+}
+const check = (g, body) => api("POST", "", { action: "gameCheck", sid: g.sid, ...body });
+
+/** O'yin tugadi: natijani server hisoblaydi (ball, takrorlash jadvali). */
+async function gameOver(g, title) {
   setBack(() => practiceHub(prac.storyId));
-  haptic(score / total >= 0.7 ? "success" : "warning");
-  $app.innerHTML = `<div class="card endcard" style="margin-top:10vh"><div class="big">${esc(title)}</div>
-    <p style="font-size:20px">${esc(L.result(score, total))}</p>${mistakes != null ? `<p class="hint">${esc(L.mistakes(mistakes))}</p>` : ""}
+  $app.innerHTML = `<p class="center hint">⏳</p>`;
+  let r;
+  try { r = await api("POST", "", { action: "gameEnd", sid: g.sid }); } catch { r = null; }
+  if (!r) { showSheet(L.error); return practiceHub(prac.storyId); }
+  refreshMe();
+  if (r.xp) showXp(r.xp);
+  if (r.levelUp) return levelUpView(r.levelUp);
+  const pct = r.total ? r.score / r.total : 0;
+  haptic(pct >= 0.7 ? "success" : "warning");
+  $app.innerHTML = `<div class="card endcard" style="margin-top:10vh"><div class="big">${esc(title || verdict(pct))}</div>
+    <p style="font-size:20px">${esc(L.result(r.score, r.total))}</p>${r.mistakes ? `<p class="hint">${esc(L.mistakes(r.mistakes))}</p>` : ""}
     <button class="wide" id="again">${esc(L.playAgain)}</button>
     <button class="wide btn2" id="other">${esc(L.otherGame)}</button></div>`;
-  document.getElementById("again").onclick = again;
+  document.getElementById("again").onclick = () => startGame(g.game);
   document.getElementById("other").onclick = () => practiceHub(prac.storyId);
 }
 const verdict = (pct) => pct >= 0.85 ? L.great : pct >= 0.5 ? L.good : L.again;
+function speakQuiet(text) { if (voiceFor(prac.target)) speak(text, prac.target); }
 
 // ---------- 🔗 1) Juftlash: 5 qator, to'g'ri juftlik o'rniga yangisi chiqadi ----------
-function matchGame() {
+function matchGame(g) {
   setBack(() => practiceHub(prac.storyId));
   window.scrollTo(0, 0);
-  // saqlangan va qiyin so'zlar ustun, ko'pi bilan 15 ta
-  const pool = shuffle(prac.data.items).sort((a, b) => (b.saved ? 1 : 0) - (a.saved ? 1 : 0)).slice(0, 15);
-  const ROWS = Math.min(5, pool.length);
-  let nextIdx = ROWS, matched = 0, mistakes = 0;
-  const wrongOnce = new Set();
-  const left = pool.slice(0, ROWS).map((it, i) => ({ it, i }));
-  const right = shuffle(pool.slice(0, ROWS).map((it, i) => ({ it, i })));
-  $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.gMatch)}</h1><span class="hint" id="cnt">0/${pool.length}</span></div>
+  const total = g.left.length;
+  let nextIdx = g.rows, matched = 0, busy = false;
+  $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.gMatch)}</h1><span class="hint" id="cnt">0/${total}</span></div>
     <div class="pbar"><div id="pb" style="width:0"></div></div>
     <div class="mgrid"><div class="mcol" id="L"></div><div class="mcol" id="R"></div></div>`;
   const $L = document.getElementById("L"), $R = document.getElementById("R");
-  const tile = (side, slot, cell) => `<button class="tile enter" data-side="${side}" data-slot="${slot}" data-i="${cell.i}">${esc(side === "l" ? cell.it.tr : cell.it.src)}</button>`;
-  $L.innerHTML = left.map((c, k) => tile("l", k, c)).join("");
-  $R.innerHTML = right.map((c, k) => tile("r", k, c)).join("");
+  const tileL = (slot, c) => `<button class="tile enter" data-side="l" data-slot="${slot}" data-id="${c.id}">${esc(c.text)}</button>`;
+  const tileR = (slot, c) => `<button class="tile enter" data-side="r" data-slot="${slot}" data-id="${esc(c.id)}">${esc(c.text)}</button>`;
+  $L.innerHTML = g.left.slice(0, g.rows).map((c, k) => tileL(k, c)).join("");
+  $R.innerHTML = g.right.slice(0, g.rows).map((c, k) => tileR(k, c)).join("");
   let sel = null;
-  const onTap = (e) => {
-    const b = e.target.closest(".tile"); if (!b || b.classList.contains("ok") || b.classList.contains("gone")) return;
+  const onTap = async (e) => {
+    const b = e.target.closest(".tile"); if (!b || busy || b.classList.contains("ok") || b.classList.contains("gone")) return;
     if (!sel || sel.dataset.side === b.dataset.side) {
       document.querySelectorAll(".tile.sel").forEach((x) => x.classList.remove("sel"));
       b.classList.add("sel"); sel = b; haptic();
-      if (b.dataset.side === "l") speakQuiet(pool[b.dataset.i].tr);
+      if (b.dataset.side === "l") speakQuiet(b.textContent);
       return;
     }
-    const a = sel; sel = null; a.classList.remove("sel");
-    const item = pool[a.dataset.i];
-    if (a.dataset.i === b.dataset.i) {
-      a.classList.add("ok"); b.classList.add("ok"); haptic("success");
-      record(item, !wrongOnce.has(a.dataset.i));
+    const a = sel; sel = null;
+    const l = a.dataset.side === "l" ? a : b, r = a.dataset.side === "l" ? b : a;
+    busy = true;
+    let res;
+    try { res = await check(g, { left: Number(l.dataset.id), rid: r.dataset.id }); } catch { busy = false; a.classList.remove("sel"); return showSheet(L.error); }
+    busy = false; a.classList.remove("sel");
+    if (res.ok) {
+      l.classList.add("ok"); r.classList.add("ok"); haptic("success");
       matched++;
-      document.getElementById("cnt").textContent = `${matched}/${pool.length}`;
-      document.getElementById("pb").style.width = `${(matched / pool.length) * 100}%`;
+      document.getElementById("cnt").textContent = `${matched}/${total}`;
+      document.getElementById("pb").style.width = `${(matched / total) * 100}%`;
       setTimeout(() => {
-        if (nextIdx < pool.length) {
-          // bo'shagan joylarga yangi juftlik (chap va o'ng — har xil qatorda)
+        if (nextIdx < total) {
           const n = nextIdx++;
-          a.outerHTML = tile("l", a.dataset.slot, { it: pool[n], i: n });
-          b.outerHTML = tile("r", b.dataset.slot, { it: pool[n], i: n });
-        } else { a.classList.add("gone"); b.classList.add("gone"); }
-        if (matched === pool.length) setTimeout(() => gameOver(verdict((pool.length - wrongOnce.size) / pool.length), pool.length - wrongOnce.size, pool.length, mistakes, matchGame, "match"), 300);
+          l.outerHTML = tileL(l.dataset.slot, g.left[n]);
+          r.outerHTML = tileR(r.dataset.slot, g.right[n]);
+        } else { l.classList.add("gone"); r.classList.add("gone"); }
+        if (matched === total) setTimeout(() => gameOver(g), 300);
       }, 350);
     } else {
-      mistakes++; wrongOnce.add(a.dataset.i); wrongOnce.add(b.dataset.i);
       haptic("error");
-      for (const x of [a, b]) { x.classList.add("bad", "shake"); setTimeout(() => x.classList.remove("bad", "shake"), 450); }
+      for (const x of [l, r]) { x.classList.add("bad", "shake"); setTimeout(() => x.classList.remove("bad", "shake"), 450); }
     }
   };
   $L.onclick = onTap; $R.onclick = onTap;
 }
-/** Juftlashda so'zni tanlaganda telefonda ovoz bo'lsa — o'qib beradi (server ovozisiz, jim kutmasin). */
-function speakQuiet(text) { if (voiceFor(prac.data.target)) speak(text, prac.data.target); }
 
 // ---------- ✍️ 2) Gapni to'ldirish (yozish) ----------
-function clozeGame() {
+function clozeGame(g) {
   setBack(() => practiceHub(prac.storyId));
-  const qs = shuffle(prac.data.items.filter((x) => x.sentence)).slice(0, 8);
-  let q = 0, score = 0;
+  const qs = g.qs;
+  let q = 0;
   function ask() {
     window.scrollTo(0, 0);
-    if (q >= qs.length) return gameOver(verdict(score / qs.length), score, qs.length, null, clozeGame, "cloze");
+    if (q >= qs.length) return gameOver(g);
     const it = qs[q];
-    // gapdagi so'zni (katta-kichik harfi bilan) topib, bo'sh joy qilamiz
-    const re = new RegExp(`(^|[^\\p{L}'])(${it.tr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})(?=$|[^\\p{L}'])`, "iu");
-    const m = re.exec(it.sentence);
-    const answer = m ? m[2] : it.tr;
-    const before = m ? it.sentence.slice(0, m.index + m[1].length) : it.sentence;
-    const after = m ? it.sentence.slice(m.index + m[1].length + m[2].length) : "";
     $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.gCloze)}</h1><span class="hint">${q + 1}/${qs.length}</span></div>
       <div class="pbar"><div style="width:${(q / qs.length) * 100}%"></div></div>
       <div class="card"><p class="hint" style="margin-top:0">${esc(L.clozeHint)}</p>
-        <div class="cloze">${esc(before)}<span class="blank" id="blank">?</span>${esc(after)}</div>
+        <div class="cloze">${esc(it.before)}<span class="blank" id="blank">?</span>${esc(it.after)}</div>
         <p style="margin-bottom:0">${esc(L.meaning)} <span class="chipw">${esc(it.src)}</span></p></div>
       <input class="answer" type="text" id="ans" placeholder="${esc(L.typeHere)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
       <div id="fb"></div>
       <div class="two" style="margin-top:12px"><button class="btn2" id="skip">${esc(L.dontKnowW)}</button><button id="go">${esc(L.check)}</button></div>`;
     const $ans = document.getElementById("ans");
     setTimeout(() => $ans.focus(), 100);
-    let done = false;
-    const finish = (res) => {
-      if (done) return; done = true;
-      const ok = res === "ok";
-      if (ok) score++;
-      record(it, ok);
-      haptic(ok ? "success" : res === "close" ? "warning" : "error");
-      document.getElementById("blank").textContent = answer;
-      document.getElementById("blank").style.color = ok ? "var(--ok)" : res === "close" ? "#f08c00" : "var(--bad)";
-      document.getElementById("fb").innerHTML = `<div class="fb ${res}">${esc(ok ? L.correct : res === "close" ? L.close(answer) : L.wrongAns(answer))}</div>`;
+    let state2 = "ask"; // ask -> wait -> done
+    const submit = async (text) => {
+      if (state2 !== "ask") return; state2 = "wait";
       $ans.disabled = true;
+      let r;
+      try { r = await check(g, { id: it.id, answer: text }); } catch { state2 = "ask"; $ans.disabled = false; return showSheet(L.error); }
+      state2 = "done";
+      const ok = r.result === "ok";
+      haptic(ok ? "success" : r.result === "close" ? "warning" : "error");
+      const blank = document.getElementById("blank");
+      blank.textContent = r.answer;
+      blank.style.color = ok ? "var(--ok)" : r.result === "close" ? "#f08c00" : "var(--bad)";
+      document.getElementById("fb").innerHTML = `<div class="fb ${r.result}">${esc(ok ? L.correct : r.result === "close" ? L.close(r.answer) : L.wrongAns(r.answer))}</div>`;
+      if (ok || r.result === "close") speakQuiet(r.answer);
       document.getElementById("skip").classList.add("hidden");
       const go = document.getElementById("go");
       go.textContent = L.nextQ; go.onclick = () => { q++; ask(); };
       go.focus();
     };
-    document.getElementById("go").onclick = () => { if ($ans.value.trim()) finish(checkAns($ans.value, answer)); };
-    $ans.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); done ? (q++, ask()) : $ans.value.trim() && finish(checkAns($ans.value, answer)); } };
-    document.getElementById("skip").onclick = () => finish("wrong");
+    document.getElementById("go").onclick = () => { if ($ans.value.trim()) submit($ans.value); };
+    $ans.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); if (state2 === "done") { q++; ask(); } else if ($ans.value.trim()) submit($ans.value); } };
+    document.getElementById("skip").onclick = () => submit("");
   }
   ask();
 }
 
 // ---------- 🚗 3) Mashina poygasi: eng qiyin so'zlar ----------
-function carGame() {
+function carGame(g) {
   setBack(() => { cancelAnimationFrame(raf); practiceHub(prac.storyId); });
   prac.stop = () => cancelAnimationFrame(raf);
   window.scrollTo(0, 0);
-  const qs = shuffle([...prac.data.items].sort((a, b) => b.hard - a.hard).slice(0, 10));
-  let lives = 3, passed = 0, score = 0, idx = 0, raf = 0;
+  const qs = g.qs;
+  let lives = 3, passed = 0, idx = 0, raf = 0;
   let speed = 110, x = 0, off = 0, last = 0, running = false;
   $app.innerHTML = `<div class="hud"><span id="hearts">❤️❤️❤️</span><span>📦 <b id="boxn">0</b>/${qs.length}</span></div>
     <div class="scene" id="scene"><div class="road" id="road"></div><div class="car" id="car"><svg viewBox="0 0 84 46" aria-hidden="true">
@@ -903,30 +892,29 @@ function carGame() {
     const $ans = document.getElementById("ans");
     setTimeout(() => { $ans.focus(); $scene.scrollIntoView({ block: "start" }); }, 60);
     let done = false;
-    const submit = () => {
+    const submit = async () => {
       if (done || !$ans.value.trim()) return;
-      done = true;
-      const res = checkAns($ans.value, it.tr);
-      const ok = res !== "wrong"; // poygada bitta harf xato kechiriladi, lekin to'g'risi ko'rsatiladi
-      record(it, res === "ok");
-      $ans.disabled = true;
+      done = true; $ans.disabled = true;
+      let r;
+      try { r = await check(g, { id: it.id, answer: $ans.value }); } catch { done = false; $ans.disabled = false; return showSheet(L.error); }
+      const ok = r.result !== "wrong"; // poygada bitta harf xato kechiriladi (lekin ball faqat to'g'ri yozilganiga)
       document.getElementById("go").classList.add("hidden");
       if (ok) {
-        score++; haptic("success");
-        document.getElementById("fb").innerHTML = `<div class="fb ${res}">${esc(res === "ok" ? L.correct : L.close(it.tr))}</div>`;
+        haptic("success");
+        document.getElementById("fb").innerHTML = `<div class="fb ${r.result}">${esc(r.result === "ok" ? L.correct : L.close(r.answer))}</div>`;
         $box.classList.add("burst");
       } else {
         lives--; haptic("error");
         document.getElementById("hearts").textContent = "❤️".repeat(lives) + "🖤".repeat(3 - lives);
-        document.getElementById("fb").innerHTML = `<div class="fb wrong">${esc(L.wrongAns(it.tr))}</div>`;
+        document.getElementById("fb").innerHTML = `<div class="fb wrong">${esc(L.wrongAns(r.answer))}</div>`;
         $car.classList.remove("bump"); void $car.offsetWidth; $car.classList.add("bump");
         $box.classList.add("burst");
       }
       passed++; idx++;
       document.getElementById("boxn").textContent = passed;
       setTimeout(() => {
-        if (lives <= 0) { cancelAnimationFrame(raf); return gameOver(L.carOver, score, qs.length, null, carGame, "car"); }
-        if (idx >= qs.length) { cancelAnimationFrame(raf); return gameOver(L.carWin, score, qs.length, null, carGame, "car"); }
+        if (lives <= 0) { cancelAnimationFrame(raf); return gameOver(g, L.carOver); }
+        if (idx >= qs.length) { cancelAnimationFrame(raf); return gameOver(g, L.carWin); }
         $panel.innerHTML = `<p class="hint" style="margin:0">🚗💨</p>`;
         resetBox(); speed *= 1.07; drive();
       }, ok ? 900 : 1700);
@@ -939,21 +927,17 @@ function carGame() {
 }
 
 // ================= ⭐ BALL VA DARAJA =================
-const POINTS = { match: 1, cloze: 2, car: 3, story: 10 };
-/** Ball qo'shadi; yetarli bo'lsa server darajani ko'taradi — tabrik ko'rsatamiz. */
-async function addPoints(activity, count) {
-  const n = (POINTS[activity] || 0) * count;
-  if (!n) return;
+function showXp(n) {
   const el = document.createElement("div");
   el.className = "xp"; el.textContent = L.plus(n);
   document.body.appendChild(el); setTimeout(() => el.remove(), 1700);
+}
+/** Hikoya oxirigacha o'qildi — ballni server beradi (har hikoyaga bir marta). */
+async function storyDone(storyId) {
   try {
-    const r = await api("POST", "", { action: "progress", activity, count });
-    if (state.me) {
-      state.me.level = { ...(state.me.level || {}), xp: r.xp, need: r.need };
-      if (r.levelUp && state.me.prefs) { state.me.prefs.level = r.levelUp; state.next = null; }
-    }
-    if (r.levelUp) levelUpView(r.levelUp);
+    const r = await api("POST", "", { action: "storyDone", storyId });
+    if (r.xp) showXp(r.xp);
+    if (r.levelUp) { if (state.me?.prefs) state.me.prefs.level = r.levelUp; state.next = null; setTimeout(() => levelUpView(r.levelUp), 1200); }
   } catch {}
 }
 function levelUpView(level) {
@@ -1026,62 +1010,68 @@ async function testView() {
   setBack(back);
   window.scrollTo(0, 0);
   $app.innerHTML = `<h1>${esc(L.testTitle)}</h1><div class="card"><p style="margin-top:0">${esc(L.testIntro)}</p>
+    <p class="hint">⏱ ${esc(L.testTime)}</p>
     <button class="wide" id="start">${esc(L.testStart)}</button></div>`;
   document.getElementById("start").onclick = async () => {
     $app.innerHTML = `<h1>${esc(L.testTitle)}</h1><p class="center hint">⏳ ${esc(L.testMaking)}</p>`;
-    let test;
-    try { test = await api("GET", "action=test"); } catch {
+    // Moslashuvchan test serverda: keyingi savolni (javobsiz) server tanlaydi, javobni ham server tekshiradi
+    let q;
+    try { q = await api("POST", "", { action: "testStart" }); } catch {
       $app.innerHTML = `<h1>${esc(L.testTitle)}</h1><div class="card">${esc(L.testBusy)}</div><button class="wide" id="retry">${esc(L.retry)}</button>`;
       document.getElementById("retry").onclick = testView;
       return;
     }
-    // Moslashuvchan test: har javobdan keyin darajani qayta baholaymiz va unga eng yaqin savolni beramiz
-    const { irt, cat } = test;
-    const pools = LEVELS.map((l) => shuffle(test.questions.filter((q) => q.level === l)));
-    const GRID = Array.from({ length: 61 }, (_, k) => -1 + k * 0.1);
-    const PRIOR = GRID.map((g) => Math.exp(-((g - 1.5) ** 2) / (2 * 1.6 ** 2)));
-    const pOk = (th, li) => irt.c + (1 - irt.c) / (1 + Math.exp(-irt.a * (th - (li - irt.off))));
-    const estimate = () => {
-      const w = GRID.map((g, k) => answers.reduce((x, r) => { const p = pOk(g, LEVELS.indexOf(r.level)); return x * (r.correct ? p : 1 - p); }, PRIOR[k]));
-      const sum = w.reduce((x, y) => x + y, 0);
-      const th = GRID.reduce((x, g, k) => x + g * w[k], 0) / sum;
-      const sd = Math.sqrt(GRID.reduce((x, g, k) => x + (g - th) ** 2 * w[k], 0) / sum);
-      return { th, sd };
-    };
-    const answers = [];
-    const ask = () => {
+    const sid = q.sid, limit = q.timeLimit;
+    let timer = 0;
+    const stopTimer = () => { cancelAnimationFrame(timer); timer = 0; };
+    setBack(() => { stopTimer(); back(); });
+    const show = (q) => {
       window.scrollTo(0, 0);
-      const { th, sd } = estimate();
-      let li = -1;
-      pools.forEach((p, l) => { if (p.length && (li < 0 || Math.abs(l - irt.off - th) < Math.abs(li - irt.off - th))) li = l; });
-      if (li < 0 || answers.length >= cat.max || (answers.length >= cat.min && sd < cat.sd)) return finish();
-      const q = pools[li].pop();
-      const order = shuffle([0, 1, 2, 3]);
-      const n = answers.length;
-      $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.testTitle)}</h1><span class="hint">${n + 1}</span></div>
-        <div class="pbar"><div style="width:${Math.min(100, (n / cat.max) * 100)}%"></div></div>
-        <div class="card"><div style="font-size:19px">${esc(q.question)}</div></div>
-        <div id="opts">${order.map((k) => `<button class="opt" data-k="${k}">${esc(q.options[k])}</button>`).join("")}</div>
+      if (q.done) return finish();
+      $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.testTitle)}</h1><span class="hint">${q.n}</span></div>
+        <div class="pbar"><div style="width:${Math.min(100, ((q.n - 1) / q.max) * 100)}%"></div></div>
+        <div class="card"><div style="font-size:19px">${esc(q.question)}</div>
+          <div class="progress" style="margin-bottom:0"><div id="tbar" style="width:100%;background:var(--hint)"></div></div></div>
+        <div id="opts">${q.options.map((o) => `<button class="opt" data-k="${o.k}">${esc(o.text)}</button>`).join("")}</div>
         <button class="wide btn2" id="idk">${esc(L.dontKnowW)}</button>`;
       let done = false;
-      const pick = (k) => {
-        if (done) return; done = true;
-        const ok = k === q.answer;
-        answers.push({ level: q.level, correct: ok });
-        haptic(ok ? "success" : "error");
+      const end = Date.now() + q.timeLeft;
+      const tick = () => {
+        const left = end - Date.now();
+        const bar = document.getElementById("tbar");
+        if (!bar) return;
+        bar.style.width = `${Math.max(0, (left / limit) * 100)}%`;
+        if (left < 10000) bar.style.background = "var(--bad)";
+        if (left <= 0) return pick(-1);
+        timer = requestAnimationFrame(tick);
+      };
+      const pick = async (k) => {
+        if (done) return; done = true; stopTimer();
+        document.querySelectorAll(".opt, #idk").forEach((b) => (b.disabled = true));
+        let r;
+        try { r = await api("POST", "", { action: "testAnswer", sid, qi: q.qi, choice: k }); }
+        catch { showSheet(L.error); return back(); }
+        haptic(r.correct ? "success" : "error");
         document.querySelectorAll(".opt").forEach((b) => {
           const bk = Number(b.dataset.k);
-          if (bk === q.answer) b.classList.add("ok"); else if (bk === k) b.classList.add("bad");
+          if (bk === r.answer) b.classList.add("ok"); else if (bk === k) b.classList.add("bad");
         });
-        setTimeout(ask, ok ? 500 : 1100);
+        if (r.timeout) showSheet(L.timeUp, 1500);
+        setTimeout(next, r.correct ? 500 : 1100);
       };
       document.getElementById("opts").onclick = (e) => { const b = e.target.closest(".opt"); if (b) pick(Number(b.dataset.k)); };
       document.getElementById("idk").onclick = () => pick(-1);
+      timer = requestAnimationFrame(tick);
+    };
+    const next = async () => {
+      try { show(await api("POST", "", { action: "testNext", sid })); } catch { showSheet(L.error); back(); }
     };
     const finish = async () => {
+      stopTimer();
+      setBack(back);
       $app.innerHTML = `<p class="center hint">⏳</p>`;
       try {
-        const r = await api("POST", "", { action: "testResult", levels: answers.map((x) => x.level), correct: answers.map((x) => x.correct) });
+        const r = await api("POST", "", { action: "testFinish", sid });
         haptic("success");
         state.next = null; state.story = null;
         await refreshMe();
@@ -1096,7 +1086,7 @@ async function testView() {
         document.getElementById("prof").onclick = back;
       } catch { showSheet(L.error); back(); }
     };
-    ask();
+    show(q);
   };
 }
 

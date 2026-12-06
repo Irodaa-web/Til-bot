@@ -16,6 +16,8 @@ export interface Progress {
   level: Level;
   xp: number;
   totals: Record<Activity, number>;
+  /** Ball berilgan hikoyalar (har hikoya uchun bir marta). */
+  stories?: string[];
   updatedAt: Date;
 }
 
@@ -44,9 +46,14 @@ export const nextLevel = (l: Level): Level | null => LEVELS[LEVELS.indexOf(l) + 
  * Natijani qo'shadi. Ball yetsa — keyingi daraja (`levelUp`), ball noldan boshlanadi.
  */
 export async function addProgress(
-  chatId: number, level: Level, activity: Activity, count: number,
-): Promise<{ progress: Progress; levelUp: Level | null }> {
+  chatId: number, level: Level, activity: Activity, count: number, storyId?: string,
+): Promise<{ progress: Progress; levelUp: Level | null } | null> {
   const p = await getProgress(chatId, level);
+  if (activity === "story") {
+    // har hikoya uchun bir marta
+    if (!storyId || p.stories?.includes(storyId)) return null;
+    p.stories = [...(p.stories ?? []), storyId].slice(-500);
+  }
   const n = Math.max(0, Math.min(activity === "story" ? 1 : 20, Math.floor(count))); // bir so'rovda haddan oshmasin
   p.totals[activity] = (p.totals[activity] ?? 0) + n;
   p.xp += n * POINTS[activity];

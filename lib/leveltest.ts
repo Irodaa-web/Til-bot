@@ -160,3 +160,85 @@ export function nextLevelToAsk(theta: number, left: number[]): number {
   }
   return best;
 }
+
+// ---------------- test sessiyasi (serverda) ----------------
+/** Har bir savolga vaqt (ms). Ilova shuni ko'rsatadi, server esa tarmoq kechikishi uchun 5 soniya qo'shib tekshiradi. */
+export const TIME_LIMIT = 60_000;
+
+export interface TestState {
+  questions: TestQuestion[];
+  /** Har darajada hali berilmagan savollar (tartib raqamlari). */
+  left: number[][];
+  responses: { qi: number; level: Level; correct: boolean }[];
+  current: { qi: number; at: number } | null;
+  done: boolean;
+  result?: { level: Level; near: Level | null; sure: number; correct: number; total: number };
+}
+
+export function startTest(questions: TestQuestion[]): TestState {
+  const left = LEVELS.map((l) => questions.map((q, i) => (q.level === l ? i : -1)).filter((i) => i >= 0));
+  for (const arr of left) fisherYates(arr);
+  return { questions, left, responses: [], current: null, done: false };
+}
+
+/** Keyingi savol darajasi; -1 — test tugadi (yetarli aniqlik, 20 ta savol yoki savol qolmadi). */
+function pickLevel(st: TestState): number {
+  const e = estimate(st.responses);
+  const n = st.responses.length;
+  if (n >= CAT.max || (n >= CAT.min && e.sd < CAT.sd)) return -1;
+  return nextLevelToAsk(e.theta, st.left.map((x) => x.length));
+}
+
+/** Teng ehtimolli aralashtirish (sort(random) to'g'ri javobni ko'pincha joyida qoldiradi). */
+function fisherYates<T>(a: T[]): T[] {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+const shuffled = (n: number) => fisherYates(Array.from({ length: n }, (_, i) => i));
+
+/**
+ * Keyingi savol (javobsiz). Javob berilmagan savol bo'lsa — o'shani qaytaradi (qayta so'rab osonrog'ini olib bo'lmaydi).
+ * Test tugagan bo'lsa — { done: true }.
+ */
+export function nextQuestion(st: TestState, now = Date.now()) {
+  if (st.done) return { done: true as const };
+  if (!st.current) {
+    const l = pickLevel(st);
+    if (l < 0) return { done: true as const };
+    st.current = { qi: st.left[l].pop()!, at: now };
+  }
+  const q = st.questions[st.current.qi];
+  const order = shuffled(q.options.length);
+  return {
+    done: false as const, qi: st.current.qi, n: st.responses.length + 1, max: CAT.max,
+    question: q.question, options: order.map((k) => ({ k, text: q.options[k] })),
+    timeLeft: Math.max(0, TIME_LIMIT - (now - st.current.at)),
+  };
+}
+
+/** Javobni tekshiradi. Vaqt o'tgan bo'lsa — xato hisoblanadi. */
+export function answerQuestion(st: TestState, qi: unknown, choice: unknown, now = Date.now()) {
+  if (st.done || !st.current || qi !== st.current.qi) return null;
+  const q = st.questions[st.current.qi];
+  const timeout = now - st.current.at > TIME_LIMIT + 5000;
+  const correct = !timeout && choice === q.answer;
+  st.responses.push({ qi: st.current.qi, level: q.level, correct });
+  st.current = null;
+  return { correct, answer: q.answer, timeout };
+}
+
+/** Testni yakunlaydi (faqat to'xtash sharti bajarilgan bo'lsa). */
+export function finishTest(st: TestState) {
+  if (st.result) return st.result;
+  if (st.current || pickLevel(st) >= 0) return null;
+  const e = estimate(st.responses);
+  st.done = true;
+  st.result = {
+    level: e.level, near: e.near, sure: Math.round(e.probs[LEVELS.indexOf(e.level)] * 100),
+    correct: st.responses.filter((r) => r.correct).length, total: st.responses.length,
+  };
+  return st.result;
+}

@@ -209,15 +209,74 @@ assert.equal(dupSrc.length, 1, "bir xil asosiy so'z ikki xil tarjima bilan chiqm
 
 const pr: any = await (await GET(req("GET", "action=practice"))).json();
 assert.equal(pr.base, "uz"); assert.equal(pr.target, "en");
-assert.ok(pr.items.length >= 4, "o'qilgan hikoyalardan so'zlar yig'ilishi kerak");
+assert.ok(pr.count >= 4, "o'qilgan hikoyalardan so'zlar yig'ilishi kerak");
+assert.equal(pr.items, undefined, "so'zlar ro'yxati (javoblar) ilovaga yuborilmasligi kerak");
 const prS: any = await (await GET(req("GET", "action=practice&story=o3"))).json();
-assert.ok(prS.items.length > 5);
+assert.ok(prS.count > 5 && prS.withSentence >= 2);
+
+// ---- 🎮 o'yinlar serverda tekshiriladi ----
+const { loadSession } = await import("../lib/sessions.js");
+const startG = async (game: string, story = "o3") => (await POST(req("POST", "", { action: "gameStart", game, story }))).json() as Promise<any>;
+const chk = async (body: object) => (await POST(req("POST", "", { action: "gameCheck", ...body }))).json() as Promise<any>;
+const endG = async (sid: string) => (await POST(req("POST", "", { action: "gameEnd", sid }))).json() as Promise<any>;
+assert.equal((await POST(req("POST", "", { action: "gameStart", game: "hack" }))).status, 400);
+assert.equal((await POST(req("POST", "", { action: "practiced", results: [] }))).status, 400, "eski (ishonchsiz) yo'l yopilgan");
+assert.equal((await POST(req("POST", "", { action: "progress", activity: "car", count: 10 }))).status, 400, "ilova ballni o'zi yoza olmaydi");
+
+// juftlash: o'ng ustun id lari tartib raqamini bildirmaydi
+const gm = await startG("match");
+assert.ok(gm.sid && gm.left.length >= 4 && gm.right.length === gm.left.length);
+assert.ok(gm.right.every((r: any) => typeof r.id === "string" && !/^\d+$/.test(r.id)), "o'ng plitka id si yashirin");
+const sm: any = await loadSession(555, "game", gm.sid);
+const ridOf = (i: number) => sm.data.items[i].rid;
+assert.equal((await chk({ sid: gm.sid, left: 0, rid: ridOf(1) })).ok, false);
+for (let i = 0; i < gm.left.length; i++) assert.equal((await chk({ sid: gm.sid, left: i, rid: ridOf(i) })).ok, true);
+assert.equal((await POST(req("POST", "", { action: "gameCheck", sid: gm.sid, left: 0, rid: ridOf(0) }))).status, 400, "topilgan juftlik qayta hisoblanmaydi");
+let ge = await endG(gm.sid);
+assert.equal(ge.total, gm.left.length);
+assert.equal(ge.score, gm.left.length - 2, "xato qilingan ikkala so'z birinchi urinishda topilmagan");
+assert.equal(ge.mistakes, 1);
+assert.equal(ge.xp, ge.score * 1);
+const ge2 = await endG(gm.sid);
+assert.equal(ge2.xp, 0, "bir o'yin uchun ball ikki marta berilmaydi");
+assert.equal((await POST(req("POST", "", { action: "gameEnd", sid: "0".repeat(24) }))).status, 404);
+
+// to'ldirish: javob ilovaga yuborilmaydi, server tekshiradi
+const gc = await startG("cloze");
+assert.ok(gc.qs.length >= 2 && gc.qs.every((q: any) => q.before !== undefined && q.answer === undefined && q.tr === undefined));
+const sc: any = await loadSession(555, "game", gc.sid);
+const c0 = await chk({ sid: gc.sid, id: 0, answer: sc.data.items[0].tr });
+assert.equal(c0.result, "ok");
+const c1 = await chk({ sid: gc.sid, id: 1, answer: "zzzz" });
+assert.equal(c1.result, "wrong"); assert.equal(c1.answer, sc.data.items[1].tr, "xato bo'lsa — to'g'risi ko'rsatiladi");
+assert.equal((await chk({ sid: gc.sid, id: 1, answer: sc.data.items[1].tr })).result, "ok");
+ge = await endG(gc.sid);
+assert.equal(ge.score, 1, "faqat birinchi javob hisoblanadi");
+assert.equal(ge.total, 2);
+assert.equal(ge.xp, 2);
+
+// boshqa foydalanuvchi sessiyasiga kira olmaydi
+const stranger = signInit({ id: 777, first_name: "X" });
+assert.equal((await POST(req("POST", "", { action: "gameCheck", sid: gc.sid, id: 0, answer: "x" }, stranger))).status, 404);
+
 // saqlangan so'z mashqda xato topilsa — takrorlash jadvali boshiga qaytadi
 const sw: any = await (await POST(req("POST", "", { action: "save", storyId: "o3", i: wi }))).json();
 await POST(req("POST", "", { action: "review", id: sw.word.id, known: true }));
-await POST(req("POST", "", { action: "practiced", results: [{ wordId: sw.word.id, ok: false }] }));
+const gr = await startG("car");
+const srr: any = await loadSession(555, "game", gr.sid);
+assert.ok(gr.qs.every((q: any) => q.src && q.tr === undefined));
+srr.data.items[0].wordId = sw.word.id; // shu so'z o'yinda bo'lsin
+await chk({ sid: gr.sid, id: 0, answer: "zzzz" });
+await endG(gr.sid);
 const after: any = await (await GET(req("GET", "action=words"))).json();
 assert.equal(after.all.find((w: any) => w.id === sw.word.id).box, 0);
+
+// hikoya oxirigacha o'qildi — har hikoyaga bir marta
+let sd: any = await (await POST(req("POST", "", { action: "storyDone", storyId: "o3" }))).json();
+assert.equal(sd.xp, 10);
+sd = await (await POST(req("POST", "", { action: "storyDone", storyId: "o3" }))).json();
+assert.equal(sd.xp, 0, "bir hikoya uchun ball bir marta");
+assert.equal((await POST(req("POST", "", { action: "storyDone", storyId: "yoq" }))).status, 404);
 
 // ---- 🔊 server ovozi ----
 const { GET: TTS } = await import("../api/tts.js");
@@ -287,38 +346,59 @@ console.log(`daraja testi (simulyatsiya): aniq ${Math.round((exact / total) * 10
 assert.ok(exact / total >= 0.6, "aniq topish kamida 60%");
 assert.ok(within1 / total >= 0.95, "±1 daraja ichida kamida 95%");
 
-let tst: any = await (await GET(req("GET", "action=test"))).json();
-assert.equal(tst.questions.length, 30, "AI yo'q — inglizcha tayyor to'plam");
-assert.equal(tst.cat.max, 20);
-assert.equal(tst.source, "bank");
-assert.equal((await POST(req("POST", "", { action: "testResult", levels: ["A1", "ZZ"], correct: [true, true] }))).status, 400);
-assert.equal((await POST(req("POST", "", { action: "testResult", levels: ["A1"], correct: [true, true] }))).status, 400);
-const b1 = upTo(2);
-let tr: any = await (await POST(req("POST", "", { action: "testResult", levels: b1.map((q) => q.level), correct: b1.map((q) => q.correct) }))).json();
+// ---- daraja testi: javoblar serverda, B1 darajadagi "o'quvchi" topshiradi ----
+const T = async (body: object) => (await POST(req("POST", "", body))).json() as Promise<any>;
+let q: any = await T({ action: "testStart" });
+assert.equal(q.source, "bank");
+assert.ok(q.sid && q.question && q.options.length === 4 && q.timeLimit === 60000);
+assert.ok(q.options.every((o: any) => Object.keys(o).sort().join() === "k,text"), "to'g'ri javob yuborilmaydi");
+assert.equal((await POST(req("POST", "", { action: "testFinish", sid: q.sid }))).status, 409, "tugamagan testni yakunlab bo'lmaydi");
+const again = await T({ action: "testNext", sid: q.sid });
+assert.equal(again.qi, q.qi, "javob berilmagan savol o'rniga boshqasini olib bo'lmaydi");
+assert.equal((await POST(req("POST", "", { action: "testAnswer", sid: q.sid, qi: q.qi + 100, choice: 0 }))).status, 400);
+let nAsked = 0;
+while (!q.done) {
+  const bq = bank.find((x) => x.question === q.question)!;
+  const choice = ["A1", "A2", "B1"].includes(bq.level) ? 0 : -1;
+  const r = await T({ action: "testAnswer", sid: q.sid, qi: q.qi, choice });
+  assert.equal(r.correct, choice === 0);
+  assert.equal(r.answer, 0);
+  assert.equal((await POST(req("POST", "", { action: "testAnswer", sid: q.sid, qi: q.qi, choice: 0 }))).status, 400, "bir savolga ikki marta javob yo'q");
+  nAsked++;
+  const nq = await T({ action: "testNext", sid: q.sid });
+  q = { ...nq, sid: q.sid };
+}
+assert.ok(nAsked >= 12 && nAsked <= 20, `savollar soni 12–20: ${nAsked}`);
+let tr: any = await T({ action: "testFinish", sid: q.sid });
 assert.equal(tr.level, "B1");
-assert.equal(tr.correct, 9);
 assert.ok(tr.sure > 0 && tr.sure <= 100);
+assert.equal(tr.total, nAsked);
+// vaqt tugasa — javob xato hisoblanadi
+const { startTest, answerQuestion, nextQuestion: nq2, TIME_LIMIT } = await import("../lib/leveltest.js");
+const ts = startTest(bank);
+const tq: any = nq2(ts, 1000);
+assert.equal(answerQuestion(ts, tq.qi, 0, 1000 + TIME_LIMIT + 6000)!.timeout, true);
+assert.equal(ts.responses[0].correct, false, "vaqt o'tgach to'g'ri javob ham hisoblanmaydi");
+// to'g'ri javob har o'rinda teng ehtimol bilan turadi
+const pos = [0, 0, 0, 0];
+for (let k = 0; k < 4000; k++) { const t2 = startTest(bank); const x: any = nq2(t2); pos[x.options.findIndex((o: any) => o.k === bank[x.qi].answer)]++; }
+assert.ok(pos.every((c) => c > 850 && c < 1150), `to'g'ri javob o'rni teng taqsimlanishi kerak: ${pos}`);
 me = await (await GET(req("GET", "action=me"))).json();
 assert.equal(me.prefs.level, "B1", "test natijasi sozlamaga yozilishi kerak");
 assert.equal(me.level.xp, 0);
 assert.equal(me.level.need, 350);
 assert.equal(me.level.next, "B2");
 
-// ---- ball va daraja ko'tarilishi ----
-assert.equal((await POST(req("POST", "", { action: "progress", activity: "hack", count: 5 }))).status, 400);
-let prg: any = await (await POST(req("POST", "", { action: "progress", activity: "car", count: 10 }))).json();
-assert.equal(prg.xp, 30);
-assert.equal(prg.levelUp, null);
-prg = await (await POST(req("POST", "", { action: "progress", activity: "match", count: 999 }))).json();
-assert.equal(prg.xp, 50, "bir so'rovda ko'pi bilan 20 ta");
-prg = await (await POST(req("POST", "", { action: "progress", activity: "story", count: 5 }))).json();
-assert.equal(prg.xp, 60, "hikoya — bir so'rovda bitta");
-for (let k = 0; k < 14 && !prg.levelUp; k++) prg = await (await POST(req("POST", "", { action: "progress", activity: "car", count: 10 }))).json();
+// ---- ball va daraja ko'tarilishi (faqat server hisobidan) ----
+const { addProgress } = await import("../lib/progress.js");
+let prg: any = await addProgress(555, "B1", "car", 10);
+assert.equal(prg.progress.xp, 30);
+prg = await addProgress(555, "B1", "match", 999);
+assert.equal(prg.progress.xp, 50, "bir o'yinda ko'pi bilan 20 ta");
+assert.equal(await addProgress(555, "B1", "story", 1), null, "hikoya id siz — ball yo'q");
+for (let k = 0; k < 14 && !prg.levelUp; k++) prg = await addProgress(555, "B1", "car", 10);
 assert.equal(prg.levelUp, "B2", "350 ball — B2");
-assert.equal(prg.xp, 0);
-assert.equal(prg.need, 500);
-me = await (await GET(req("GET", "action=me"))).json();
-assert.equal(me.prefs.level, "B2");
+assert.equal(prg.progress.xp, 0);
 await POST(req("POST", "", { action: "prefs", base: "uz", target: "en", level: "A2", step: 5 }));
 me = await (await GET(req("GET", "action=me"))).json();
 assert.equal(me.level.xp, 0, "daraja qo'lda o'zgarsa — ball noldan");
