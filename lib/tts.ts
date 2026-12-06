@@ -18,7 +18,7 @@ const FRAME_MS = 20;
 /** VAQTINCHALIK tashxis: oxirgi xom ovozning 50 ms bo'laklari (kuch % / o'tish soni). */
 export let lastRawProfile = "";
 function profile(pcm: Buffer, rate: number): string {
-  const n = Math.floor(pcm.length / 2), fl = Math.round(rate * 0.05);
+  const n = Math.floor(pcm.length / 2), fl = Math.round(rate * 0.02);
   const rows: string[] = [];
   let peak = 1;
   const fr: [number, number][] = [];
@@ -27,15 +27,14 @@ function profile(pcm: Buffer, rate: number): string {
     for (let i = a; i < b; i++) { const v = pcm.readInt16LE(i * 2); e += v * v; if (i > a && (v >= 0) !== (prev >= 0)) z++; prev = v; }
     const rms = Math.sqrt(e / (b - a)); peak = Math.max(peak, rms); fr.push([rms, z / (b - a)]);
   }
-  fr.forEach(([r, z], i) => rows.push(`${(i * 0.05).toFixed(2)}s ${Math.round((r / peak) * 100)}% z${z.toFixed(2)}`));
+  fr.forEach(([r, z], i) => { if ((fr.length - i) * 0.02 <= 1.2) rows.push(`${(i * 0.02).toFixed(2)}s ${Math.round(r)} z${z.toFixed(2)}`); });
   return `rate ${rate}, ${(n / rate).toFixed(2)} s, peak ${Math.round(peak)}\n` + rows.join("\n");
 }
 
 /**
  * Ovoz oxiridagi shovqinni ("ratsiya"/eski televizor shovqini) olib tashlaydi.
- * Gemini ovozi ko'pincha shunday tugaydi: nutq → 0.2+ s to'liq jimlik → oxirida 0.1–0.3 s baland shovqin.
- * Shuning uchun: oxirgi qisqa (≤ 0.4 s) ovozli bo'lak oldida 0.12 s dan uzun jimlik bo'lsa — o'sha bo'lak shovqin,
- * jimlik boshidan 0.1 s keyin kesiladi. So'ng ortiqcha jimlik qisqartiriladi va oxiri asta pasaytiriladi.
+ * Gemini ovozi ko'pincha shunday tugaydi: nutq → 0.2+ s to'liq jimlik → oxirida 0.1–0.3 s baland, uzuq-uzuq shovqin.
+ * Shuning uchun oxirgi 0.4 s ichidagi shunday bo'lak jimlik boshidan 0.1 s keyin kesiladi. So'ng ortiqcha jimlik qisqartiriladi va oxiri asta pasaytiriladi.
  * Gap ichidagi qisqa pauzalar (so'zlar orasida) bunchalik uzun va to'liq jim bo'lmaydi.
  */
 export function trimTail(pcm: Buffer, rate = 24000): { pcm: Buffer; cutMs: number } {
@@ -45,27 +44,37 @@ export function trimTail(pcm: Buffer, rate = 24000): { pcm: Buffer; cutMs: numbe
   const nf = Math.ceil(n / fl);
   const SILENT = 300; // ~1% to'liq balandlikdan
   const silent: boolean[] = [];
+  const rmsF: number[] = [];
   for (let f = 0; f < nf; f++) {
     const a = f * fl, b = Math.min(n, a + fl);
     let e = 0;
     for (let i = a; i < b; i++) { const v = pcm.readInt16LE(i * 2); e += v * v; }
-    silent.push(Math.sqrt(e / (b - a)) < SILENT);
+    const r = Math.sqrt(e / (b - a));
+    rmsF.push(r); silent.push(r < SILENT);
   }
   const ms = (frames: number) => frames * FRAME_MS;
   let endF = nf;
-  // 1) oxirgi shovqin bo'lagi: [nutq] [jimlik ≥ 120 ms] [ovoz ≤ 400 ms] — oxirgi bo'lak tashlanadi
-  let i = nf - 1;
-  while (i >= 0 && silent[i]) i--; // oxiridagi jimlik
-  let tailEnd = i + 1;
-  while (i >= 0 && !silent[i]) i--; // oxirgi ovozli bo'lak
-  const burst = tailEnd - (i + 1);
-  let gapEnd = i + 1;
-  while (i >= 0 && silent[i]) i--; // undan oldingi jimlik
-  const gap = gapEnd - (i + 1);
-  const speechBefore = i >= 0;
-  if (speechBefore && burst > 0 && ms(burst) <= 400 && ms(gap) >= 120) {
-    endF = i + 1 + Math.min(gap, Math.round(100 / FRAME_MS));
-    tailEnd = i + 1;
+  // 1) oxirgi shovqin bo'lagi: [nutq] [jimlik ≥ 120 ms] [≤ 400 ms chirsillash, ichida qisqa jimliklar bo'lishi mumkin].
+  //    Eng oxirgi shunday uzun jimlik topiladi. Oddiy so'z bilan adashmaslik uchun: oxirgi bo'lak nutqdan ancha baland
+  //    bo'lishi yoki jimlik ≥ 250 ms bo'lishi kerak.
+  for (let e = nf; e > 0; ) {
+    // e dan oldingi jimlik qatorini topamiz
+    let j = e - 1;
+    while (j >= 0 && !silent[j]) j--;
+    if (j < 0) break;
+    const runEnd = j + 1;
+    while (j >= 0 && silent[j]) j--;
+    const runStart = j + 1, gap = runEnd - runStart, tail = nf - runEnd;
+    if (ms(tail) > 400 || j < 0) break;
+    if (tail > 0 && ms(gap) >= 120) {
+      const speechMax = Math.max(...rmsF.slice(0, runStart));
+      const tailMax = Math.max(...rmsF.slice(runEnd));
+      if (tailMax >= 1.5 * speechMax || ms(gap) >= 250) {
+        endF = runStart + Math.min(gap, Math.round(100 / FRAME_MS));
+        break;
+      }
+    }
+    e = runStart;
   }
   // 2) oxirida 150 ms dan ortiq jimlik qoldirmaymiz
   if (endF === nf) {
@@ -160,8 +169,8 @@ export async function geminiTts(text: string, lang: Lang): Promise<Buffer | null
 export async function ttsUrl(text: string, lang: Lang): Promise<string | null> {
   const clean = text.trim().slice(0, 300);
   if (!clean || !process.env.BLOB_READ_WRITE_TOKEN) return null;
-  // "tts4/" — eski ovozlar (ko'rsatma o'qilgan yoki oxirida shovqin bor) endi ishlatilmaydi
-  const path = `tts4/${lang}/${createHash("sha1").update(clean).digest("hex")}.wav`;
+  // "tts5/" — eski ovozlar (ko'rsatma o'qilgan yoki oxirida shovqin bor) endi ishlatilmaydi
+  const path = `tts5/${lang}/${createHash("sha1").update(clean).digest("hex")}.wav`;
   try {
     return (await head(path)).url;
   } catch {
