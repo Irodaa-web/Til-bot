@@ -133,6 +133,8 @@
   .qopts .opt.ok, .qopts .opt.bad { color: var(--text); }
   .qopts .opt.bad:disabled { opacity: .75; }
   .sent.hl { background: color-mix(in srgb, var(--ok) 22%, transparent); border-radius: 4px; }
+  .gate { list-style: none; padding: 0; margin: 8px 0 12px; font-size: 15px; line-height: 1.7; }
+  .exsec { font-size: 13px; font-weight: 600; color: var(--hint); text-transform: uppercase; letter-spacing: .03em; }
   .sylist { margin: 6px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.5; }
   .chipw { display: inline-block; background: var(--bg); padding: 4px 10px; border-radius: 8px; font-weight: 600; }
   .fb { margin-top: 12px; padding: 12px; border-radius: 10px; font-weight: 600; }
@@ -179,7 +181,7 @@ const T = {
     syHow: "So'z o'zlashtirilgan hisoblanadi: 2 xil kunda birinchi urinishda to'g'ri topsangiz va kamida bir marta o'zingiz yozsangiz (to'ldirish yoki poyga). Hikoyalar shu so'zlarni o'rgatadi.",
     syNotReady: "Bu til uchun so'zlar ro'yxati hali tayyor emas — hikoyalar darajangizga mos so'zlarni AI tanlaydi.",
     syGrammar: "Shu darajadagi grammatika:",
-    pointsHow: "Ball: tarjima +1 · to'ldirish +2 · poyga +3 · hikoya oxirigacha +10 · savol +3", plus: (n) => `+${n} ball`,
+    pointsHow: "Ball (motivatsiya uchun): tarjima +1 · to'ldirish +2 · poyga +3 · hikoya oxirigacha +10 · savol +3", plus: (n) => `+${n} ball`,
     testBtn: "🧪 Darajani test bilan aniqlash", testTitle: "🧪 Daraja testi",
     testIntro: "12–20 ta savol. Test javoblaringizga moslashadi: to'g'ri topsangiz qiyinlashadi, xato qilsangiz osonlashadi. Bilmasangiz «Bilmayman»ni bosing — taxmin qilmasangiz natija aniqroq chiqadi.",
     testTime: "Har savolga 60 soniya. Javoblarni server tekshiradi — natija haqqoniy.", timeUp: "⏱ Vaqt tugadi",
@@ -209,6 +211,17 @@ const T = {
     writing: "Hikoya yozilmoqda", writingHint: "Odatda 5–15 soniya", stop: "⏹ To'xtatish",
     busy: "😔 AI hozir juda band. Bir daqiqadan so'ng qayta urinib ko'ring.", retry: "🔁 Qayta urinish",
     words: (c, t) => `${c}/${t} so'z almashdi`, slide: "Surib ko'ring →", tap: "So'zga bosing — tarjimasi chiqadi",
+    xpTotal: (x) => `⭐ Shu darajada ${x} ball`, exTitle: (l, n) => `🎓 ${n} ga o'tish: ${l} imtihoni`,
+    exNeed: "Imtihonga kirish shartlari:", exItem: { stories: (h, n) => `Hikoyalar oxirigacha o'qilgan: ${h} / ${n}`, words: (h, n) => `Daraja so'zlari o'zlashtirilgan: ${h} / ${n}`, reading: (h, n, c) => `Tushunish savollari: ${h}% (kerak ${n}%, kamida 10 ta savol; hozir ${c})` },
+    exStart: (l) => `🎓 ${l} imtihonini topshirish`, exRetake: (d) => `Qayta topshirish: ${d}`, exPassed: "✅ Bu darajaning imtihonidan o'tgansiz.",
+    exHow: "Imtihon: so'z boyligi (10), grammatika (10), o'qib tushunish (5). Har bo'limda kamida 70%. 30 daqiqa. Yiqilsangiz — 48 soatdan keyin yangi savollar bilan.",
+    exLast: (ok) => ok ? "Oxirgi imtihon: o'tdingiz ✅" : "Oxirgi imtihon: o'tmadingiz", exIntro: (l) => `${l} darajasi imtihoni`,
+    exRules: ["3 bo'lim: so'z boyligi — 10 savol, grammatika — 10 savol, o'qib tushunish — matn va 5 savol.", "Har bo'limda kamida 70% to'g'ri bo'lsa — keyingi darajaga o'tasiz.", "Vaqt: 30 daqiqa. Har savolga bitta javob, javoblar oxirida ko'rsatiladi.", "Boshlagan zahotingiz urinish hisoblanadi. Yiqilsangiz — 48 soatdan keyin, yangi savollar bilan."],
+    testWait: (d) => `Daraja testini haftada bir marta topshirish mumkin. Keyingi urinish: ${d}. Darajani oshirish uchun — 🎓 daraja imtihoni.`,
+    exGo: "Boshlash", exMaking: "Imtihon tayyorlanmoqda… (30–50 soniya)", exBusy: "AI hozir band — imtihon tuzilmadi. Bir necha daqiqadan keyin urinib ko'ring (urinish hisoblanmadi).",
+    exSec: { vocab: "📘 So'z boyligi", grammar: "📗 Grammatika", reading: "📙 O'qib tushunish" }, exTimeUp: "⏰ Vaqt tugadi",
+    exResPass: (l) => `Imtihondan o'tdingiz! Endi darajangiz: ${l}`, exResFail: "Bu safar o'tmadingiz", exWeak: "Shu bo'limni kuchaytiring:", exPrep: "Tayyorlanish uchun: hikoyalar o'qing, tushunish savollarini yeching va mashq qiling.",
+    lockedLvl: "🔒 Yuqori darajaga faqat imtihon yoki daraja testi orqali o'tiladi.",
     quizBtn: "🧠 Tushunish savollari", quizTitle: "🧠 Matnni tushundingizmi?", quizIntro: (n) => `${n} ta savol. Matn quyida — qarab javob bering. Har savolga bitta javob hisoblanadi.`,
     quizText: "📄 Matn", quizMeaning: (w) => `Bu gapda «${w}» nimani anglatadi?`, quizProof: "Matnda:", quizNext: "Keyingisi ›",
     quizLoading: "Savollar tayyorlanmoqda…", quizNo: "Bu hikoya uchun savol tuzib bo'lmadi.", quizNotRead: "Avval hikoyani oxirigacha o'qing.",
@@ -240,7 +253,7 @@ const T = {
     syHow: "Слово считается освоенным, если вы верно ответили с первой попытки в 2 разных дня и хотя бы раз написали его сами (вставка или гонка). Истории учат именно эти слова.",
     syNotReady: "Список слов для этого языка пока не готов — слова по уровню подбирает ИИ.",
     syGrammar: "Грамматика этого уровня:",
-    pointsHow: "Баллы: перевод +1 · вставь слово +2 · гонка +3 · история до конца +10 · вопрос +3", plus: (n) => `+${n} баллов`,
+    pointsHow: "Баллы (для мотивации): перевод +1 · вставь слово +2 · гонка +3 · история до конца +10 · вопрос +3", plus: (n) => `+${n} баллов`,
     testBtn: "🧪 Определить уровень тестом", testTitle: "🧪 Тест на уровень",
     testIntro: "12–20 вопросов. Тест подстраивается под вас: отвечаете верно — вопросы сложнее, ошибаетесь — проще. Если не знаете — жмите «Не знаю»: без угадывания результат точнее.",
     testTime: "На каждый вопрос 60 секунд. Ответы проверяет сервер — результат честный.", timeUp: "⏱ Время вышло",
@@ -270,6 +283,17 @@ const T = {
     writing: "Пишу историю", writingHint: "Обычно 5–15 секунд", stop: "⏹ Остановить",
     busy: "😔 ИИ сейчас перегружен. Попробуйте через минуту.", retry: "🔁 Повторить",
     words: (c, t) => `заменено ${c}/${t} слов`, slide: "Сдвиньте →", tap: "Нажмите на слово — увидите перевод",
+    xpTotal: (x) => `⭐ ${x} баллов на этом уровне`, exTitle: (l, n) => `🎓 Переход на ${n}: экзамен ${l}`,
+    exNeed: "Условия допуска к экзамену:", exItem: { stories: (h, n) => `Историй прочитано до конца: ${h} / ${n}`, words: (h, n) => `Слов уровня освоено: ${h} / ${n}`, reading: (h, n, c) => `Вопросы на понимание: ${h}% (нужно ${n}%, минимум 10 вопросов; сейчас ${c})` },
+    exStart: (l) => `🎓 Сдать экзамен ${l}`, exRetake: (d) => `Пересдача: ${d}`, exPassed: "✅ Экзамен этого уровня сдан.",
+    exHow: "Экзамен: лексика (10), грамматика (10), чтение (5). В каждом разделе минимум 70%. 30 минут. Если не сдали — через 48 часов с новыми вопросами.",
+    exLast: (ok) => ok ? "Последний экзамен: сдан ✅" : "Последний экзамен: не сдан", exIntro: (l) => `Экзамен уровня ${l}`,
+    exRules: ["3 раздела: лексика — 10 вопросов, грамматика — 10 вопросов, чтение — текст и 5 вопросов.", "Если в каждом разделе минимум 70% — вы переходите на следующий уровень.", "Время: 30 минут. Один ответ на вопрос, результаты — в конце.", "Попытка засчитывается сразу после начала. Если не сдали — через 48 часов, с новыми вопросами."],
+    testWait: (d) => `Тест на уровень можно проходить раз в неделю. Следующая попытка: ${d}. Чтобы повысить уровень — 🎓 экзамен уровня.`,
+    exGo: "Начать", exMaking: "Готовлю экзамен… (30–50 секунд)", exBusy: "ИИ сейчас занят — экзамен не составлен. Попробуйте через несколько минут (попытка не засчитана).",
+    exSec: { vocab: "📘 Лексика", grammar: "📗 Грамматика", reading: "📙 Чтение" }, exTimeUp: "⏰ Время вышло",
+    exResPass: (l) => `Экзамен сдан! Ваш уровень теперь: ${l}`, exResFail: "В этот раз не получилось", exWeak: "Подтяните раздел:", exPrep: "Как готовиться: читайте истории, отвечайте на вопросы к ним и тренируйтесь.",
+    lockedLvl: "🔒 Повысить уровень можно только через экзамен или тест уровня.",
     quizBtn: "🧠 Вопросы на понимание", quizTitle: "🧠 Вы поняли текст?", quizIntro: (n) => `${n} вопроса(ов). Текст ниже — можно смотреть. Засчитывается только первый ответ.`,
     quizText: "📄 Текст", quizMeaning: (w) => `Что значит «${w}» в этом предложении?`, quizProof: "В тексте:", quizNext: "Дальше ›",
     quizLoading: "Готовлю вопросы…", quizNo: "Не удалось составить вопросы к этой истории.", quizNotRead: "Сначала дочитайте историю до конца.",
@@ -301,7 +325,7 @@ const T = {
     syHow: "A word counts as mastered when you get it right on the first try on 2 different days and type it yourself at least once (fill the gap or car race). Stories teach these words.",
     syNotReady: "The word list for this language isn't ready yet — the AI picks level-appropriate words.",
     syGrammar: "Grammar at this level:",
-    pointsHow: "Points: find the word +1 · fill the gap +2 · car race +3 · finished story +10 · question +3", plus: (n) => `+${n} points`,
+    pointsHow: "Points (for motivation): find the word +1 · fill the gap +2 · car race +3 · finished story +10 · question +3", plus: (n) => `+${n} points`,
     testBtn: "🧪 Find my level with a test", testTitle: "🧪 Level test",
     testIntro: "12–20 questions. The test adapts to you: right answers make it harder, mistakes make it easier. If you don't know, tap “I don't know” — no guessing gives a more accurate result.",
     testTime: "60 seconds per question. Answers are checked on the server, so the result is fair.", timeUp: "⏱ Time is up",
@@ -331,6 +355,17 @@ const T = {
     writing: "Writing a story", writingHint: "Usually 5–15 seconds", stop: "⏹ Stop",
     busy: "😔 The AI is very busy right now. Please try again in a minute.", retry: "🔁 Try again",
     words: (c, t) => `${c}/${t} words switched`, slide: "Slide →", tap: "Tap a word to see its translation",
+    xpTotal: (x) => `⭐ ${x} points at this level`, exTitle: (l, n) => `🎓 Move to ${n}: ${l} exam`,
+    exNeed: "To take the exam:", exItem: { stories: (h, n) => `Stories read to the end: ${h} / ${n}`, words: (h, n) => `Level words mastered: ${h} / ${n}`, reading: (h, n, c) => `Comprehension questions: ${h}% (need ${n}%, at least 10 questions; now ${c})` },
+    exStart: (l) => `🎓 Take the ${l} exam`, exRetake: (d) => `Retake: ${d}`, exPassed: "✅ You passed this level's exam.",
+    exHow: "Exam: vocabulary (10), grammar (10), reading (5). At least 70% in each section. 30 minutes. If you fail — retake after 48 hours with new questions.",
+    exLast: (ok) => ok ? "Last exam: passed ✅" : "Last exam: not passed", exIntro: (l) => `${l} level exam`,
+    exRules: ["3 sections: vocabulary — 10 questions, grammar — 10 questions, reading — a text and 5 questions.", "At least 70% in every section moves you to the next level.", "Time: 30 minutes. One answer per question; results at the end.", "The attempt counts as soon as you start. If you fail — retake after 48 hours, with new questions."],
+    testWait: (d) => `The placement test can be taken once a week. Next try: ${d}. To move up — take the 🎓 level exam.`,
+    exGo: "Start", exMaking: "Preparing the exam… (30–50 seconds)", exBusy: "The AI is busy — the exam wasn't created. Try again in a few minutes (no attempt counted).",
+    exSec: { vocab: "📘 Vocabulary", grammar: "📗 Grammar", reading: "📙 Reading" }, exTimeUp: "⏰ Time is up",
+    exResPass: (l) => `You passed! Your level is now ${l}`, exResFail: "Not this time", exWeak: "Work on:", exPrep: "To prepare: read stories, answer the comprehension questions and practise.",
+    lockedLvl: "🔒 You can move up only through the exam or the placement test.",
     quizBtn: "🧠 Comprehension questions", quizTitle: "🧠 Did you understand?", quizIntro: (n) => `${n} questions. The text is below — you can look back. Only your first answer counts.`,
     quizText: "📄 Text", quizMeaning: (w) => `What does «${w}» mean in this sentence?`, quizProof: "In the text:", quizNext: "Next ›",
     quizLoading: "Preparing questions…", quizNo: "Couldn't make questions for this story.", quizNotRead: "Read the story to the end first.",
@@ -1059,11 +1094,24 @@ async function profileTab() {
   const levelCard = `<div class="card">
       <div class="row"><div class="grow"><div class="hint">${esc(L.lvlTitle)}</div><div class="lvl">${esc(p.level)}</div></div>
         <div style="font-size:28px">${FLAGS[p.base]}→${FLAGS[p.target]}</div></div>
-      ${next && lv?.need ? `<div class="progress"><div style="width:${Math.min(100, (lv.xp / lv.need) * 100)}%"></div></div>
-        <div class="hint">${esc(L.toNext(next, lv.xp, lv.need))}</div>` : `<div class="hint">${esc(L.maxLevel)}</div>`}
+      ${next ? "" : `<div class="hint">${esc(L.maxLevel)}</div>`}
+      ${lv ? `<div class="hint">${esc(L.xpTotal(lv.xp))}</div>` : ""}
       ${lv?.reading?.total ? `<div class="hint" style="margin-top:6px">${esc(L.readingStat(lv.reading.right, lv.reading.total))}</div>` : ""}
       <div class="hint" style="margin-top:6px;font-size:13px">${esc(L.pointsHow)}</div>
       <button class="wide btn2" id="test" style="margin-top:12px">${esc(L.testBtn)}</button>
+    </div>`;
+  const ex = me.exam;
+  const dt = (ms) => new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const passedHere = ex?.last?.passed && ex.last.level === p.level;
+  const exCard = !ex?.next ? "" : `<div class="card">
+      <h2 style="margin-top:0">${esc(L.exTitle(p.level, ex.next))}</h2>
+      <div class="hint">${esc(L.exNeed)}</div>
+      <ul class="gate">${ex.items.map((x) => `<li>${x.ok ? "✅" : "⬜"} ${esc(x.id === "reading" ? L.exItem.reading(x.have, x.need, x.n) : L.exItem[x.id](x.have, x.need))}</li>`).join("")}</ul>
+      ${ex.last && ex.last.level === p.level && !passedHere ? `<div class="hint">${esc(L.exLast(false))}: ${Object.entries(ex.last.sections).map(([k, v]) => `${L.exSec[k]} ${v.score}/${v.total}`).join(" · ")}</div>` : ""}
+      ${passedHere ? `<div class="hint">${esc(L.exPassed)}</div>`
+        : ex.retakeAt ? `<button class="wide" disabled>${esc(L.exRetake(dt(ex.retakeAt)))}</button>`
+        : `<button class="wide" id="exam"${ex.ready ? "" : " disabled"}>${esc(L.exStart(p.level))}</button>`}
+      <div class="hint" style="margin-top:8px;font-size:13px">${esc(L.exHow)}</div>
     </div>`;
   const sy = me.syllabus;
   const syCard = !sy ? "" : `<div class="card">
@@ -1078,6 +1126,7 @@ async function profileTab() {
   const opt = (list, cur, label = (x) => x) => list.map((x) => `<option value="${x}"${x == cur ? " selected" : ""}>${esc(label(x))}</option>`).join("");
   $app.innerHTML = `<h1>${esc(L.hello(me.name))}</h1>
     ${levelCard}
+    ${exCard}
     ${syCard}
     <div class="card">
       <div class="row"><div class="streak">🔥 ${me.streak}</div><div class="grow hint">${esc(L.streak)}</div></div>
@@ -1094,11 +1143,16 @@ async function profileTab() {
     <div class="card">
       <label>${esc(L.base)}</label><select id="base">${opt(Object.keys(LANGS), p.base, (x) => LANGS[x])}</select>
       <label>${esc(L.target)}</label><select id="target">${opt(Object.keys(LANGS), p.target, (x) => LANGS[x])}</select>
-      <label>${esc(L.level)}</label><select id="level">${opt(LEVELS, p.level)}</select>
+      <label>${esc(L.level)}</label><select id="level">${LEVELS.map((x) => {
+        const locked = me.unlocked && LEVELS.indexOf(x) > LEVELS.indexOf(me.unlocked);
+        return `<option value="${x}"${x == p.level ? " selected" : ""}${locked ? " disabled" : ""}>${x}${locked ? " 🔒" : ""}</option>`;
+      }).join("")}</select>
       <label>${esc(L.step)}</label><select id="step">${opt(STEPS, p.step)}</select>
       <button class="wide" id="save" style="margin-top:16px">${esc(L.saveSettings)}</button>
     </div>`;
   document.getElementById("test").onclick = () => testView();
+  const $exam = document.getElementById("exam");
+  if ($exam && ex?.ready) $exam.onclick = () => examView();
   document.getElementById("save").onclick = async (e) => {
     const val = (id) => document.getElementById(id).value;
     if (val("base") === val("target")) return showSheet(L.same);
@@ -1110,9 +1164,86 @@ async function profileTab() {
       state.story = null;
       showSheet(L.saved);
       profileTab();
-    } catch { showSheet(L.error); e.target.disabled = false; }
+    } catch (err) { showSheet(err.data?.error === "level_locked" ? L.lockedLvl : L.error); e.target.disabled = false; }
   };
   try { const h = await api("GET", "action=history"); const el = document.getElementById("nStories"); if (el) el.textContent = h.items.length >= 30 ? "30+" : h.items.length; } catch {}
+}
+
+// ================= 🎓 DARAJA IMTIHONI =================
+// Savollar va to'g'ri javoblar serverda; javoblar darhol baholanmaydi, natija oxirida (bo'limlar bo'yicha).
+async function examView() {
+  const back = () => openTab("profile");
+  setBack(back);
+  window.scrollTo(0, 0);
+  const lvl = state.me.prefs.level;
+  $app.innerHTML = `<h1>${esc(L.exIntro(lvl))}</h1><div class="card"><ul class="sylist" style="margin-top:0">${L.exRules.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+    <button class="wide" id="go" style="margin-top:12px">${esc(L.exGo)}</button></div>`;
+  document.getElementById("go").onclick = start;
+  async function start() {
+    $app.innerHTML = `<h1>${esc(L.exIntro(lvl))}</h1><p class="center hint" style="margin-top:15vh">⏳ ${esc(L.exMaking)}</p>`;
+    let z;
+    try { z = await api("POST", "", { action: "examStart" }); }
+    catch (e) { showSheet(e.status === 503 || e.data?.error === "preparing" ? L.exBusy : L.error, 6000); return back(); }
+    run(z);
+  }
+  function run(z) {
+    setBack(null); // imtihon paytida orqaga chiqib ketmaslik uchun (davom ettirish mumkin)
+    let i = z.answered ? z.answered.findIndex((a) => !a) : 0;
+    if (i < 0) i = z.qs.length;
+    let timer;
+    const left = () => Math.max(0, z.deadline - Date.now());
+    const fmt = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`;
+    function ask() {
+      window.scrollTo(0, 0);
+      if (i >= z.qs.length || left() <= 0) return finish();
+      const q = z.qs[i];
+      const nOpt = q.options.length;
+      $app.innerHTML = `<div class="row"><div class="grow exsec">${esc(L.exSec[q.section])}</div><span class="hint">${i + 1}/${z.qs.length} · ⏱ <span id="clock">${fmt(left())}</span></span></div>
+        <div class="progress"><div style="width:${(i / z.qs.length) * 100}%"></div></div>
+        ${q.section === "reading" ? `<div class="card"><div class="story">${z.text.map((s) => esc(s)).join(" ")}</div></div>` : ""}
+        <div class="card"><p style="font-size:18px;margin-top:0"><b>${esc(q.q)}</b></p>
+          <div id="opts" class="qopts">${q.options.map((o, k) => `<button class="opt" data-k="${k}">${"ABCD"[k]}) ${esc(o)}</button>`).join("")}</div></div>`;
+      document.getElementById("opts").onclick = async (e) => {
+        const b = e.target.closest("[data-k]"); if (!b) return;
+        document.querySelectorAll("#opts button").forEach((x) => (x.disabled = true));
+        b.style.outline = "2px solid var(--accent)";
+        try { await api("POST", "", { action: "examAnswer", sid: z.sid, id: q.id, choice: Number(b.dataset.k) }); }
+        catch (err) {
+          if (err.data?.error === "time_up") return finish();
+          if (err.status !== 400) { showSheet(L.error); document.querySelectorAll("#opts button").forEach((x) => (x.disabled = false)); return; }
+        }
+        haptic();
+        i++; setTimeout(ask, 150);
+      };
+    }
+    timer = setInterval(() => {
+      const el = document.getElementById("clock");
+      if (el) el.textContent = fmt(left());
+      if (left() <= 0) { clearInterval(timer); showSheet(L.exTimeUp); finish(); }
+    }, 1000);
+    async function finish() {
+      clearInterval(timer);
+      if (finish.done) return; finish.done = true;
+      $app.innerHTML = `<p class="center hint">⏳</p>`;
+      let r;
+      try { r = await api("POST", "", { action: "examFinish", sid: z.sid }); } catch { showSheet(L.error); return back(); }
+      refreshMe();
+      haptic(r.passed ? "success" : "warning");
+      const rows = Object.entries(r.sections).map(([k, v]) => {
+        const ok = v.total && v.score / v.total >= 0.7;
+        return `<div class="row" style="margin:6px 0"><span class="grow">${ok ? "✅" : "❌"} ${esc(L.exSec[k])}</span><b>${v.score}/${v.total}</b></div>`;
+      }).join("");
+      const weak = Object.entries(r.sections).filter(([, v]) => !(v.total && v.score / v.total >= 0.7)).map(([k]) => L.exSec[k]);
+      if (r.levelUp) { if (state.me?.prefs) state.me.prefs.level = r.levelUp; state.next = null; state.story = null; }
+      $app.innerHTML = `<div class="card endcard" style="margin-top:6vh">${r.passed ? `<div class="confetti">🎉</div>` : ""}
+        <div class="big">${esc(r.passed ? L.exResPass(r.levelUp ?? "") : L.exResFail)}</div>
+        <div style="text-align:left;margin:14px 0">${rows}</div>
+        ${r.passed ? "" : `<p class="hint">${esc(L.exWeak)} ${esc(weak.join(", "))}</p><p class="hint">${esc(L.exRetake(new Date(r.retakeAt).toLocaleString()))}</p><p class="hint">${esc(L.exPrep)}</p>`}
+        <button class="wide" id="ok">${esc(r.passed ? L.ok : L.profile)}</button></div>`;
+      document.getElementById("ok").onclick = back;
+    }
+    ask();
+  }
 }
 
 // ================= 🧪 DARAJA TESTI =================
@@ -1127,7 +1258,11 @@ async function testView() {
     $app.innerHTML = `<h1>${esc(L.testTitle)}</h1><p class="center hint">⏳ ${esc(L.testMaking)}</p>`;
     // Moslashuvchan test serverda: keyingi savolni (javobsiz) server tanlaydi, javobni ham server tekshiradi
     let q;
-    try { q = await api("POST", "", { action: "testStart" }); } catch {
+    try { q = await api("POST", "", { action: "testStart" }); } catch (e) {
+      if (e.data?.error === "test_cooldown") {
+        $app.innerHTML = `<h1>${esc(L.testTitle)}</h1><div class="card">${esc(L.testWait(new Date(e.data.retakeAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })))}</div>`;
+        return;
+      }
       $app.innerHTML = `<h1>${esc(L.testTitle)}</h1><div class="card">${esc(L.testBusy)}</div><button class="wide" id="retry">${esc(L.retry)}</button>`;
       document.getElementById("retry").onclick = testView;
       return;

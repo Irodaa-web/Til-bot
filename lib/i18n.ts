@@ -80,6 +80,7 @@ interface Texts {
   hintFirst: string;
   done(name: string, target: Lang): string;
   toastLevel(level: Level): string;
+  levelLocked: string;
   toastStep(n: number): string;
   toastMore(n: number, target: Lang): string;
   toastAll(target: Lang): string;
@@ -145,6 +146,7 @@ const T: Record<Lang, Texts> = {
     hintFirst: "💡 <i>Tarjima qilmang — shunchaki o'qing. O'qib bo'lgach, 📖 Lug'at tugmasi bilan o'zingizni tekshiring.</i>",
     done: (name, target) => `🏆 <b>Barakalla${name ? ", " + esc(name) : ""}!</b> Butun hikoyani ${langName("uz", target)} o'qidingiz. Yangisini sinab ko'ring!`,
     toastLevel: (l) => `${l} tanlandi ✅`,
+    levelLocked: "🔒 Yuqori darajaga faqat daraja imtihoni yoki daraja testi orqali o'tiladi. Ilovada: 👤 Profil.",
     toastStep: (n) => `Har safar ${n} ta so'z ✅`,
     toastMore: (n) => `+${n} ta so'z`,
     toastAll: (target) => `Hammasi ${langName("uz", target)}! 🏁`,
@@ -209,6 +211,7 @@ const T: Record<Lang, Texts> = {
     hintFirst: "💡 <i>Не переводите — просто читайте. Потом проверьте себя кнопкой 📖 Словарь.</i>",
     done: (name, target) => `🏆 <b>Молодец${name ? ", " + esc(name) : ""}!</b> Вы прочитали всю историю ${NAMES.ru[target].in}. Попробуйте новую!`,
     toastLevel: (l) => `Выбран ${l} ✅`,
+    levelLocked: "🔒 Повысить уровень можно только через экзамен уровня или тест уровня. В приложении: 👤 Профиль.",
     toastStep: (n) => `По ${n} слов за раз ✅`,
     toastMore: (n) => `+${n} слов`,
     toastAll: (target) => `Всё ${NAMES.ru[target].in}! 🏁`,
@@ -271,6 +274,7 @@ const T: Record<Lang, Texts> = {
     hintFirst: "💡 <i>Don't translate — just read. Then check yourself with the 📖 Dictionary button.</i>",
     done: (name, target) => `🏆 <b>Well done${name ? ", " + esc(name) : ""}!</b> You read the whole story ${NAMES.en[target].in}. Try a new one!`,
     toastLevel: (l) => `${l} selected ✅`,
+    levelLocked: "🔒 You can move up only by passing the level exam or the placement test. In the app: 👤 Profile.",
     toastStep: (n) => `${n} words at a time ✅`,
     toastMore: (n) => `+${n} words`,
     toastAll: (target) => `All ${NAMES.en[target].in}! 🏁`,

@@ -1,5 +1,6 @@
 import { generateStory, hasAgent } from "./agent.js";
 import { storyPlan } from "./vocab.js";
+import { allowLevel } from "./progress.js";
 import { addHistory } from "./history.js";
 import { CONTINUE_BTN, FLAG, NATIVE, chooseLangsText, chooseMainText, levelLabel, t } from "./i18n.js";
 import { offlineStory, randomOfflineStory } from "./offline.js";
@@ -278,11 +279,16 @@ async function onCallback(cb: TgCallback) {
   }
 
   // qolgan hamma tugmalar uchun sozlamalar kerak
-  const prefs = (await loadPrefs(chatId)) ?? DEFAULT_PREFS;
+  const storedPrefs = await loadPrefs(chatId);
+  const prefs = storedPrefs ?? DEFAULT_PREFS;
   const tx = t(prefs.base);
   void markActive(chatId).catch((err) => console.error("store: markActive failed", err));
 
   // daraja tanlandi -> so'z sonini so'raymiz
+  if ((kind === "l" || kind === "s") && isLevel(a) && !(await allowLevel(chatId, prefs.target, storedPrefs, a).catch(() => true))) {
+    await tg.answer(cb.id, tx.levelLocked, true);
+    return;
+  }
   if (kind === "l" && isLevel(a)) {
     try {
       await savePrefs(chatId, { ...prefs, level: a });

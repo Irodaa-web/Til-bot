@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "tsx local.ts",
-    "test": "tsx tests/smoke.ts && tsx tests/webapp.ts && tsx tests/quiz-ai.ts",
+    "test": "tsx tests/smoke.ts && tsx tests/webapp.ts && tsx tests/quiz-ai.ts && tsx tests/exam.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

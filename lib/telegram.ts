@@ -32,8 +32,8 @@ export const tg = {
     }),
   clearButtons: (chat_id: number, message_id: number) =>
     call("editMessageReplyMarkup", { chat_id, message_id, reply_markup: { inline_keyboard: [] } }),
-  answer: (callback_query_id: string, text?: string) =>
-    call("answerCallbackQuery", { callback_query_id, text }),
+  answer: (callback_query_id: string, text?: string, alert = false) =>
+    call("answerCallbackQuery", { callback_query_id, text, ...(alert ? { show_alert: true } : {}) }),
   typing: (chat_id: number) => call("sendChatAction", { chat_id, action: "typing" }),
   /** Chat pastidagi doimiy "Menu" tugmasi — Mini App'ni ochadi. */
   setMenuButton: (text: string, url: string) =>

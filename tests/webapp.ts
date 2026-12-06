@@ -390,23 +390,29 @@ assert.ok(pos.every((c) => c > 850 && c < 1150), `to'g'ri javob o'rni teng taqsi
 me = await (await GET(req("GET", "action=me"))).json();
 assert.equal(me.prefs.level, "B1", "test natijasi sozlamaga yozilishi kerak");
 assert.equal(me.level.xp, 0);
-assert.equal(me.level.need, 350);
-assert.equal(me.level.next, "B2");
+assert.equal(me.unlocked, "B1", "test natijasi — shu darajagacha ruxsat");
 
-// ---- ball va daraja ko'tarilishi (faqat server hisobidan) ----
+// ---- ball faqat motivatsiya: daraja ball bilan oshmaydi ----
 const { addProgress } = await import("../lib/progress.js");
 let prg: any = await addProgress(555, "B1", "car", 10);
 assert.equal(prg.progress.xp, 30);
 prg = await addProgress(555, "B1", "match", 999);
 assert.equal(prg.progress.xp, 50, "bir o'yinda ko'pi bilan 20 ta");
 assert.equal(await addProgress(555, "B1", "story", 1), null, "hikoya id siz — ball yo'q");
-for (let k = 0; k < 14 && !prg.levelUp; k++) prg = await addProgress(555, "B1", "car", 10);
-assert.equal(prg.levelUp, "B2", "350 ball — B2");
-assert.equal(prg.progress.xp, 0);
+for (let k = 0; k < 30; k++) prg = await addProgress(555, "B1", "car", 10);
+assert.equal(prg.levelUp, null, "ball qancha bo'lsa ham daraja o'zi oshmaydi");
+assert.equal(prg.progress.level, "B1");
+// sozlamada yuqoriga — yo'q, pastga — ha
+let lr = await POST(req("POST", "", { action: "prefs", base: "uz", target: "en", level: "B2", step: 5 }));
+assert.equal(lr.status, 409, "yuqori darajaga sozlama orqali o'tib bo'lmaydi");
+assert.equal((await lr.json()).error, "level_locked");
 await POST(req("POST", "", { action: "prefs", base: "uz", target: "en", level: "A2", step: 5 }));
 me = await (await GET(req("GET", "action=me"))).json();
-assert.equal(me.level.xp, 0, "daraja qo'lda o'zgarsa — ball noldan");
-assert.equal(me.level.need, 250);
+assert.equal(me.level.xp, 0, "daraja o'zgarsa — shu darajadagi ball noldan");
+assert.equal(me.prefs.level, "A2");
+lr = await POST(req("POST", "", { action: "prefs", base: "uz", target: "en", level: "B1", step: 5 }));
+assert.equal(lr.status, 200, "ruxsat etilgan darajaga qaytish mumkin");
+await POST(req("POST", "", { action: "prefs", base: "uz", target: "en", level: "A2", step: 5 }));
 
 
 // ---- 📚 daraja dasturi: so'zlarni o'zlashtirish ----
@@ -512,5 +518,26 @@ calls.length = 0;
 await handleUpdate({ update_id: 90, message: { message_id: 1, chat: { id: 555 }, from: { id: 555, first_name: "Iroda" }, text: "/level" } } as any);
 const kb = calls.at(-1)?.body?.reply_markup?.inline_keyboard?.flat() ?? [];
 assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.includes("test=1")), "daraja tanlashda test tugmasi bo'lishi kerak");
+
+// chatda ham yuqori darajani tanlab bo'lmaydi (hikoya o'qigan foydalanuvchi)
+{
+  const prefsBefore = (await (await GET(req("GET", "action=me"))).json()).prefs.level;
+  calls.length = 0;
+  await handleUpdate({ update_id: 91, callback_query: { id: "cbx", data: "l:C1", from: { id: 555, first_name: "Iroda" }, message: { message_id: 5, chat: { id: 555 } } } } as any);
+  const ans = calls.find((c) => c.method === "answerCallbackQuery");
+  assert.ok(ans?.body.show_alert && /imtihon/.test(ans.body.text), "chatda ham ogohlantirish");
+  assert.equal((await (await GET(req("GET", "action=me"))).json()).prefs.level, prefsBefore, "daraja o'zgarmadi");
+  await handleUpdate({ update_id: 92, callback_query: { id: "cby", data: "s:C1:5", from: { id: 555, first_name: "Iroda" }, message: { message_id: 5, chat: { id: 555 } } } } as any);
+  assert.equal((await (await GET(req("GET", "action=me"))).json()).prefs.level, prefsBefore, "s: orqali ham o'zgarmaydi");
+}
+
+// o'qishni boshlagan foydalanuvchi daraja testini haftada bir marta topshiradi
+{
+  const r = await POST(req("POST", "", { action: "testStart" }));
+  assert.equal(r.status, 409);
+  const d = await r.json();
+  assert.equal(d.error, "test_cooldown");
+  assert.ok(d.retakeAt > Date.now() + 6 * 24 * 3600_000);
+}
 
 console.log("✅ webapp test o'tdi");

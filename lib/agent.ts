@@ -241,11 +241,12 @@ async function geminiChain(
  */
 export async function callGemini(
   system: string, prompt: string, stop: AbortSignal | undefined, accept: (raw: string) => boolean, schema: object = SCHEMA,
+  maxMs = 45_000,
 ): Promise<string | null> {
   const start = Date.now();
-  const deadline = start + 45_000; // Vercel funksiyasi 60 soniyada tugaydi
+  const deadline = start + maxMs; // Vercel funksiyasi 60 soniyada tugaydi
   // kuchli modelni shuncha kutamiz; keyin tayyor turgan lite javob olinadi
-  const preferStrongUntil = start + 12_000;
+  const preferStrongUntil = start + Math.min(12_000, maxMs / 2);
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: "user", parts: [{ text: prompt }] }],

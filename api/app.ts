@@ -2,7 +2,7 @@ import { waitUntil } from "@vercel/functions";
 import { sendStoryFromApp } from "../lib/bot.js";
 import { offlineStory } from "../lib/offline.js";
 import { activeDates, loadPrefs, loadStory, markActive, savePrefs, tashkentDate } from "../lib/store.js";
-import { DEFAULT_STEP, isLang, isLevel, parseStep, type Prefs, type Story } from "../lib/types.js";
+import { DEFAULT_STEP, isLang, isLevel, LEVELS, parseStep, type Level, type Prefs, type Story } from "../lib/types.js";
 import { streak, verifyInitData } from "../lib/webapp.js";
 import { countWords, deleteWord, dueWords, listWords, reviewWord, saveWord } from "../lib/words.js";
 import { addHistory, listHistory } from "../lib/history.js";
@@ -16,7 +16,8 @@ import { itemsFromStory, itemsFromWords, mergeItems } from "../lib/practice.js";
 import { answerQuestion, finishTest, makeTest, nextQuestion, startTest, TIME_LIMIT, type TestState } from "../lib/leveltest.js";
 import { buildGame, checkChoice, checkTyped, finishGame, gameView, isGame, type GameState } from "../lib/games.js";
 import { createSession, loadSession, saveSession } from "../lib/sessions.js";
-import { addProgress, getProgress, LEVEL_UP, nextLevel, POINTS } from "../lib/progress.js";
+import { addProgress, allowLevel, getProgress, POINTS, saveProgress, setUnlocked, unlockedLevel } from "../lib/progress.js";
+import { answerExam, examStatus, examView, finishExam, makeExam, startExam, EXAM, type ExamState } from "../lib/exam.js";
 
 /**
  * Mini App API. Har so'rovda Telegram bergan initData `X-Init-Data` sarlavhasida keladi.
@@ -41,6 +42,8 @@ import { addProgress, getProgress, LEVEL_UP, nextLevel, POINTS } from "../lib/pr
  *   POST {action:"open", id}   — oldindan tayyorlangan hikoya ochildi (tarixga yoziladi)
  *   POST {action:"new", topic} — yangi hikoyani chatga yuborish (zaxira)
  */
+const TEST_COOLDOWN = 7 * 24 * 3600_000;
+const nextLevelOf = (l: Level): Level | null => LEVELS[LEVELS.indexOf(l) + 1] ?? null;
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "cache-control": "no-store" } });
 
 function auth(request: Request) {
@@ -87,18 +90,22 @@ export async function GET(request: Request): Promise<Response> {
     });
     const progress = prefs ? await getProgress(user.id, prefs.level).catch(() => null) : null;
     const level = progress
-      ? { xp: progress.xp, need: Number.isFinite(LEVEL_UP[progress.level]) ? LEVEL_UP[progress.level] : null, next: nextLevel(progress.level), totals: progress.totals, points: POINTS, reading: progress.reading ?? { right: 0, total: 0 } }
+      ? { xp: progress.xp, totals: progress.totals, points: POINTS, reading: progress.reading ?? { right: 0, total: 0 } }
       : null;
-    let syllabus = null;
+    let syllabus = null, exam = null, unlocked = null;
     if (prefs) {
       const sp = await syllabusProgress(user.id, prefs.target, prefs.level).catch(() => ({ total: 0, mastered: 0, learning: 0, seen: 0 }));
+      if (progress) {
+        exam = examStatus(progress, sp);
+        unlocked = unlockedLevel(progress, prefs.target, prefs.level);
+      }
       const lang = prefs.base === "en" ? "en" : prefs.base;
       syllabus = {
         ...sp, ready: hasWordList(prefs.target, prefs.level),
         grammar: prefs.target === "en" ? GRAMMAR_EN[prefs.level].map((g) => g[lang]) : [],
       };
     }
-    return json({ name: user.first_name ?? "", prefs, streak: streak(dates, today), totalDays: set.size, last14, words, level, syllabus });
+    return json({ name: user.first_name ?? "", prefs, streak: streak(dates, today), totalDays: set.size, last14, words, level, syllabus, exam, unlocked });
   }
 
   if (action === "story") {
@@ -153,6 +160,8 @@ export async function POST(request: Request): Promise<Response> {
       level: isLevel(body.level) ? body.level : old?.level ?? "A2",
       step: body.step !== undefined ? parseStep(body.step) : old?.step ?? DEFAULT_STEP,
     };
+    // yuqori darajaga faqat imtihon yoki daraja testi bilan
+    if (!(await allowLevel(user.id, target, old, prefs.level))) return json({ error: "level_locked" }, 409);
     await savePrefs(user.id, prefs);
     return json({ ok: true, prefs });
   }
@@ -333,15 +342,90 @@ export async function POST(request: Request): Promise<Response> {
     return json({ ...result, xp, levelUp });
   }
 
+  // ---------- 🎓 daraja imtihoni ----------
+  if (body.action === "examStart") {
+    const prefs = await loadPrefs(user.id);
+    if (!prefs) return json({ error: "no_prefs" }, 409);
+    let progress = await getProgress(user.id, prefs.level);
+    // boshlangan imtihon bo'lsa — o'sha davom etadi (qayta boshlab, boshqa savollar olib bo'lmaydi)
+    if (progress.examSid) {
+      const old = await loadSession<ExamState>(user.id, "exam", progress.examSid);
+      if (old && !old.data.done && Date.now() < old.data.deadline) {
+        return json({ sid: old._id, minutes: EXAM.minutes, resumed: true, answered: old.data.answers.map((a) => a !== null), ...examView(old.data) });
+      }
+    }
+    const sp = await syllabusProgress(user.id, prefs.target, prefs.level).catch(() => ({ total: 0, mastered: 0 }));
+    const status = examStatus(progress, sp);
+    if (!status.ready) return json({ error: "not_ready", status }, 409);
+    if (status.retakeAt) return json({ error: "cooldown", status }, 409);
+    if (progress.examLock && Date.now() - new Date(progress.examLock).getTime() < 90_000) return json({ error: "preparing" }, 409);
+    progress.examLock = new Date();
+    await saveProgress(progress);
+    const paper = await makeExam(prefs.level, prefs.base, prefs.target).catch((e) => { console.error("exam: make failed", e); return null; });
+    progress = await getProgress(user.id, prefs.level);
+    progress.examLock = null;
+    if (!paper) { await saveProgress(progress); return json({ error: "busy" }, 503); } // AI band — urinish hisoblanmaydi
+    const st = startExam(paper);
+    const sid = await createSession(user.id, "exam", st);
+    progress.examAt = new Date(st.startedAt); // urinish shu yerda hisoblanadi
+    progress.examSid = sid;
+    await saveProgress(progress);
+    void markActive(user.id).catch(() => {});
+    return json({ sid, minutes: EXAM.minutes, answered: st.answers.map(() => false), ...examView(st) });
+  }
+
+  if (body.action === "examAnswer") {
+    const s = await loadSession<ExamState>(user.id, "exam", body.sid);
+    if (!s || s.data.done) return json({ error: "not_found" }, 404);
+    const r = answerExam(s.data, Number(body.id), Number(body.choice));
+    if (!r) return json({ error: "bad_request" }, 400);
+    if (r === "time_up") return json({ error: "time_up" }, 409);
+    await saveSession(s);
+    return json({ ok: true });
+  }
+
+  if (body.action === "examFinish") {
+    const s = await loadSession<ExamState>(user.id, "exam", body.sid);
+    if (!s) return json({ error: "not_found" }, 404);
+    const st = s.data;
+    if (st.result) return json({ ...st.result, level: st.level, levelUp: null });
+    const result = finishExam(st);
+    st.done = true; st.result = result;
+    await saveSession(s);
+    const prefs = await loadPrefs(user.id);
+    let levelUp = null;
+    if (prefs) {
+      const p = await getProgress(user.id, prefs.level);
+      p.lastExam = { level: st.level, passed: result.passed, at: new Date(), sections: result.sections };
+      if (result.passed) { p.examAt = null; p.examSid = null; } // o'tdi — yangi darajada kutish yo'q
+      await saveProgress(p);
+      const next = result.passed && prefs.level === st.level && prefs.target === st.target ? nextLevelOf(st.level) : null;
+      if (next) {
+        levelUp = next;
+        await savePrefs(user.id, { ...prefs, level: next });
+        await setUnlocked(user.id, prefs.target, next, next);
+      }
+    }
+    return json({ ...result, level: st.level, levelUp, retakeAt: result.passed ? null : st.startedAt + EXAM.cooldownH * 3600_000 });
+  }
+
   // ---------- 🧪 daraja testi (javoblar serverda) ----------
   if (body.action === "testStart") {
     const prefs = await loadPrefs(user.id);
     if (!prefs) return json({ error: "no_prefs" }, 409);
+    // o'qishni boshlagan foydalanuvchi testni haftada bir marta topshiradi (omadga qayta-qayta urinib bo'lmasin)
+    const pr = await getProgress(user.id, prefs.level);
+    const lastTest = pr.testAt ? new Date(pr.testAt).getTime() : 0;
+    if ((pr.stories?.length ?? 0) > 0 && Date.now() - lastTest < TEST_COOLDOWN) {
+      return json({ error: "test_cooldown", retakeAt: lastTest + TEST_COOLDOWN }, 409);
+    }
     const test = await makeTest(prefs.base, prefs.target);
     if (!test) return json({ error: "busy" }, 503);
     const st = startTest(test.questions);
     const q = nextQuestion(st);
     const sid = await createSession(user.id, "test", st);
+    pr.testAt = new Date();
+    await saveProgress(pr);
     return json({ sid, source: test.source, timeLimit: TIME_LIMIT, ...q });
   }
 
@@ -365,7 +449,10 @@ export async function POST(request: Request): Promise<Response> {
     if (!already) {
       await saveSession(s);
       const prefs = await loadPrefs(user.id);
-      if (prefs) await savePrefs(user.id, { ...prefs, level: r.level });
+      if (prefs) {
+        await savePrefs(user.id, { ...prefs, level: r.level });
+        await setUnlocked(user.id, prefs.target, r.level, r.level);
+      }
       void markActive(user.id).catch(() => {});
     }
     return json({ ok: true, ...r });
