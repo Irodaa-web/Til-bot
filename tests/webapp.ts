@@ -300,6 +300,9 @@ const { pcmToWav, tooLong, trimTail } = await import("../lib/tts.js");
   // uzuq-uzuq chirsillash (ichida qisqa jimliklar) ham kesiladi
   const crackle = trimTail(build([[0.5, "sp"], [0.25, "sil"], [0.06, "nz"], [0.04, "sil"], [0.06, "nz"], [0.04, "sil"], [0.08, "nz"]]), rate);
   assert.equal(crackle.pcm.length / 2, Math.round(0.6 * rate), `uzuq shovqin kesilishi kerak (${crackle.cutMs})`);
+  // "tired" (haqiqiy namuna): 120 ms jimlikdan keyin baland shovqin
+  const tired = trimTail(build([[0.6, "sp"], [0.1, "sil"], [0.15, "nz"]]), rate);
+  assert.ok(tired.cutMs >= 100, `qisqa jimlikdan keyingi baland shovqin ham kesiladi (${tired.cutMs})`);
   const sentence = build([[0.5, "sp"], [0.08, "sil"], [0.3, "sp"]]);
   assert.equal(trimTail(sentence, rate).cutMs, 0, "so'zlar orasidagi qisqa pauza — shovqin emas");
   const longLast = build([[0.5, "sp"], [0.3, "sil"], [0.6, "sp"]]);

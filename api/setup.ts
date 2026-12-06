@@ -1,7 +1,7 @@
 import { agentName } from "../lib/agent.js";
 import { allStats, isBad, MIN_N, type ItemStat } from "../lib/itemstats.js";
 import { appLink, tg, webhookSecret } from "../lib/telegram.js";
-import { geminiTts, lastRawProfile, lastTtsInfo, lastTtsModel, ttsUrl } from "../lib/tts.js";
+import { lastTtsInfo, lastTtsModel, ttsUrl } from "../lib/tts.js";
 import { countWords, deleteWord, reviewWord, saveWord } from "../lib/words.js";
 
 /** Haqiqiy bazada sinov: so'z saqlash -> takrorlash -> o'chirish (mavjud bo'lmagan foydalanuvchi -1 uchun). */
@@ -60,12 +60,6 @@ export async function GET(request: Request): Promise<Response> {
     });
 
   if (new URL(request.url).searchParams.get("stats")) return html(await statsPage());
-  // VAQTINCHALIK: ovoz oxiridagi shovqinni o'rganish uchun
-  const dbg = new URL(request.url).searchParams.get("ttsdebug");
-  if (dbg) {
-    const w = await geminiTts(dbg.slice(0, 40), "en");
-    return new Response(`${w ? "ok " + lastTtsModel + " | " + lastTtsInfo : "fail"}\n${lastRawProfile}`, { headers: { "content-type": "text/plain; charset=utf-8" } });
-  }
 
   if (!process.env.TELEGRAM_BOT_TOKEN) {
     return html("❌ <b>TELEGRAM_BOT_TOKEN</b> topilmadi. Vercel → Settings → Environment Variables ga qo'shing va qayta deploy qiling.");
