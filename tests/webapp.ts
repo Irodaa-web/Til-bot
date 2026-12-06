@@ -223,19 +223,23 @@ assert.equal((await POST(req("POST", "", { action: "gameStart", game: "hack" }))
 assert.equal((await POST(req("POST", "", { action: "practiced", results: [] }))).status, 400, "eski (ishonchsiz) yo'l yopilgan");
 assert.equal((await POST(req("POST", "", { action: "progress", activity: "car", count: 10 }))).status, 400, "ilova ballni o'zi yoza olmaydi");
 
-// juftlash: o'ng ustun id lari tartib raqamini bildirmaydi
+// tarjimani topish: 1 ta so'z + 5 ta variant, to'g'ri javob ilovaga yuborilmaydi
 const gm = await startG("match");
-assert.ok(gm.sid && gm.left.length >= 4 && gm.right.length === gm.left.length);
-assert.ok(gm.right.every((r: any) => typeof r.id === "string" && !/^\d+$/.test(r.id)), "o'ng plitka id si yashirin");
+assert.ok(gm.sid && gm.qs.length >= 4 && gm.qs.length <= 10);
+assert.ok(gm.qs.every((q: any) => q.src && q.options.length === 5 && new Set(q.options).size === 5 && q.answer === undefined));
 const sm: any = await loadSession(555, "game", gm.sid);
-const ridOf = (i: number) => sm.data.items[i].rid;
-assert.equal((await chk({ sid: gm.sid, left: 0, rid: ridOf(1) })).ok, false);
-for (let i = 0; i < gm.left.length; i++) assert.equal((await chk({ sid: gm.sid, left: i, rid: ridOf(i) })).ok, true);
-assert.equal((await POST(req("POST", "", { action: "gameCheck", sid: gm.sid, left: 0, rid: ridOf(0) }))).status, 400, "topilgan juftlik qayta hisoblanmaydi");
+assert.ok(sm.data.items.every((x: any) => x.options[x.answer] === x.tr), "to'g'ri variant variantlar ichida");
+const ans = (i: number) => sm.data.items[i].answer;
+assert.equal((await POST(req("POST", "", { action: "gameCheck", sid: gm.sid, id: 1, choice: ans(1) }))).status, 400, "oldingisini yechmasdan keyingisiga o'tib bo'lmaydi");
+const wrong0 = (ans(0) + 1) % 5;
+assert.equal((await chk({ sid: gm.sid, id: 0, choice: wrong0 })).ok, false);
+assert.equal((await chk({ sid: gm.sid, id: 0, choice: wrong0 })).answer, undefined, "xatoda to'g'risi aytilmaydi");
+for (let i = 0; i < gm.qs.length; i++) assert.equal((await chk({ sid: gm.sid, id: i, choice: ans(i) })).ok, true);
+assert.equal((await POST(req("POST", "", { action: "gameCheck", sid: gm.sid, id: 0, choice: ans(0) }))).status, 400, "yechilgan savol qayta hisoblanmaydi");
 let ge = await endG(gm.sid);
-assert.equal(ge.total, gm.left.length);
-assert.equal(ge.score, gm.left.length - 2, "xato qilingan ikkala so'z birinchi urinishda topilmagan");
-assert.equal(ge.mistakes, 1);
+assert.equal(ge.total, gm.qs.length);
+assert.equal(ge.score, gm.qs.length - 1, "birinchi urinishda xato qilingan so'z hisoblanmaydi");
+assert.equal(ge.mistakes, 2);
 assert.equal(ge.xp, ge.score * 1);
 const ge2 = await endG(gm.sid);
 assert.equal(ge2.xp, 0, "bir o'yin uchun ball ikki marta berilmaydi");

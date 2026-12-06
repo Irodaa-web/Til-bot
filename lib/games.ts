@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { checkAnswer, type PracticeItem } from "./practice.js";
 
 /**
@@ -16,8 +15,9 @@ export interface GameItem {
   /** cloze: gapning bo'sh joygacha va keyingi qismi. */
   before?: string;
   after?: string;
-  /** match: o'ng ustundagi plitkaning yashirin id si (tartib raqamini bildirmaydi). */
-  rid?: string;
+  /** match: 5 ta variant (o'rganilayotgan tilda) va to'g'risining o'rni — faqat serverda. */
+  options?: string[];
+  answer?: number;
 }
 
 export interface GameState {
@@ -25,7 +25,7 @@ export interface GameState {
   items: GameItem[];
   /** Har bir so'z bo'yicha birinchi urinish natijasi: true/false; yo'q — hali javob berilmagan. */
   first: (boolean | null)[];
-  /** match: topilgan juftliklar. */
+  /** match: to'g'ri topilgan savollar (keyingisiga shundan keyin o'tiladi). */
   solved: boolean[];
   mistakes: number;
   done: boolean;
@@ -54,9 +54,15 @@ export function splitCloze(sentence: string, word: string): { before: string; an
 export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
   let picked: GameItem[];
   if (game === "match") {
-    // saqlangan so'zlar ustun, ko'pi bilan 15 ta
-    picked = shuffle(items).sort((a, b) => (b.saved ? 1 : 0) - (a.saved ? 1 : 0)).slice(0, 15)
-      .map((x) => ({ tr: x.tr, src: x.src, wordId: x.wordId, rid: "r" + randomBytes(6).toString("hex") }));
+    // chapda 1 ta so'z, o'ngda 5 ta variant; saqlangan so'zlar ustun, 10 ta savol
+    const low = (s: string) => s.toLowerCase().trim();
+    const pool = [...new Map(items.map((x) => [low(x.tr), x])).values()];
+    if (pool.length < 5) return null;
+    picked = shuffle(pool).sort((a, b) => (b.saved ? 1 : 0) - (a.saved ? 1 : 0)).slice(0, 10).map((x) => {
+      const wrong = shuffle(pool.filter((y) => low(y.tr) !== low(x.tr) && low(y.src) !== low(x.src))).slice(0, 4).map((y) => y.tr);
+      const options = shuffle([x.tr, ...wrong]);
+      return { tr: x.tr, src: x.src, wordId: x.wordId, options, answer: options.indexOf(x.tr) };
+    }).filter((x) => x.options.length === 5);
     if (picked.length < 4) return null;
   } else if (game === "cloze") {
     picked = shuffle(items.filter((x) => x.sentence)).flatMap((x) => {
@@ -74,34 +80,20 @@ export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
 
 /** Ilovaga ko'rsatiladigan qism — to'g'ri javobsiz. */
 export function gameView(st: GameState) {
-  if (st.game === "match") {
-    const n = Math.min(5, st.items.length);
-    return {
-      left: st.items.map((x, i) => ({ id: i, text: x.tr })),
-      // o'ng ustun: dastlabki 5 tasi aralashtirilgan, qolganlari kelish tartibida; id — yashirin
-      right: [...shuffle(st.items.slice(0, n)), ...st.items.slice(n)].map((x) => ({ id: x.rid!, text: x.src })),
-      rows: n,
-    };
-  }
+  if (st.game === "match") return { qs: st.items.map((x, i) => ({ id: i, src: x.src, options: x.options })) };
   if (st.game === "cloze") return { qs: st.items.map((x, i) => ({ id: i, before: x.before, after: x.after, src: x.src })) };
   return { qs: st.items.map((x, i) => ({ id: i, src: x.src })) };
 }
 
-/** match: juftlik to'g'rimi. */
-export function checkPair(st: GameState, left: number, rid: string): { ok: boolean } | null {
-  const li = st.items[left];
-  const ri = st.items.findIndex((x) => x.rid === rid);
-  if (!li || ri < 0 || st.solved[left] || st.solved[ri]) return null;
-  const ok = ri === left;
-  if (ok) {
-    st.solved[left] = true;
-    if (st.first[left] === null) st.first[left] = true;
-  } else {
-    st.mistakes++;
-    // ikkala so'z ham "birinchi urinishda topilmadi" deb belgilanadi
-    if (st.first[left] === null) st.first[left] = false;
-    if (st.first[ri] === null) st.first[ri] = false;
-  }
+/** match: tanlangan variant to'g'rimi. Xato bo'lsa to'g'risi aytilmaydi — o'quvchi o'zi topadi. */
+export function checkChoice(st: GameState, id: number, choice: number): { ok: boolean } | null {
+  const it = st.items[id];
+  if (!it || st.solved[id] || !Number.isInteger(choice) || choice < 0 || choice >= (it.options?.length ?? 0)) return null;
+  // oldingi savol yechilmaguncha keyingisiga o'tib bo'lmaydi
+  if (id > 0 && !st.solved[id - 1]) return null;
+  const ok = choice === it.answer;
+  if (st.first[id] === null) st.first[id] = ok;
+  if (ok) st.solved[id] = true; else st.mistakes++;
   return { ok };
 }
 

@@ -11,7 +11,7 @@ import { randomOfflineStory } from "../lib/offline.js";
 import { newId, saveStory } from "../lib/store.js";
 import { itemsFromStory, itemsFromWords, mergeItems } from "../lib/practice.js";
 import { answerQuestion, finishTest, makeTest, nextQuestion, startTest, TIME_LIMIT, type TestState } from "../lib/leveltest.js";
-import { buildGame, checkPair, checkTyped, finishGame, gameView, isGame, type GameState } from "../lib/games.js";
+import { buildGame, checkChoice, checkTyped, finishGame, gameView, isGame, type GameState } from "../lib/games.js";
 import { createSession, loadSession, saveSession } from "../lib/sessions.js";
 import { addProgress, getProgress, LEVEL_UP, nextLevel, POINTS } from "../lib/progress.js";
 
@@ -25,7 +25,7 @@ import { addProgress, getProgress, LEVEL_UP, nextLevel, POINTS } from "../lib/pr
  *
  *   Haqqoniylik: to'g'ri javoblar faqat serverda (sessiyada) turadi, ilovaga yuborilmaydi.
  *   POST {action:"gameStart", game, story?} — o'yin (match/cloze/car): savollar javobsiz
- *   POST {action:"gameCheck", sid, left, rid} | {sid, id, answer} — bitta javobni tekshirish
+ *   POST {action:"gameCheck", sid, id, choice} | {sid, id, answer} — bitta javobni tekshirish
  *   POST {action:"gameEnd", sid} — natija, ball va takrorlash jadvali (server hisobidan)
  *   POST {action:"testStart"} / {action:"testNext", sid} — daraja testi: keyingi savol (javobsiz, vaqt bilan)
  *   POST {action:"testAnswer", sid, qi, choice} — javob; {action:"testFinish", sid} — natija -> daraja
@@ -217,7 +217,7 @@ export async function POST(request: Request): Promise<Response> {
     const s = await loadSession<GameState>(user.id, "game", body.sid);
     if (!s || s.data.done) return json({ error: "not_found" }, 404);
     const r = s.data.game === "match"
-      ? checkPair(s.data, Number(body.left), String(body.rid ?? ""))
+      ? checkChoice(s.data, Number(body.id), Number(body.choice))
       : checkTyped(s.data, Number(body.id), String(body.answer ?? ""));
     if (!r) return json({ error: "bad_request" }, 400);
     await saveSession(s);
