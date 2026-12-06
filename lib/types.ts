@@ -50,10 +50,16 @@ export function parseStep(x: unknown): number {
   return (STEPS as readonly number[]).includes(n) ? n : DEFAULT_STEP;
 }
 
+/** Yosh guruhi — faqat hikoya qahramonlarini o'zgartiradi (til darajasi o'zgarmaydi). */
+export const AGES = ["teen", "young", "adult", "mature"] as const;
+export type Age = (typeof AGES)[number];
+export const isAge = (x: unknown): x is Age => typeof x === "string" && (AGES as readonly string[]).includes(x);
+
 /** Foydalanuvchi sozlamalari. */
 export interface Prefs {
   level: Level;
   step: number;
   base: Lang;
   target: Lang;
+  age?: Age;
 }

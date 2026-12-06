@@ -1,4 +1,5 @@
 import { agentName } from "../lib/agent.js";
+import { allStats, isBad, MIN_N, type ItemStat } from "../lib/itemstats.js";
 import { appLink, tg, webhookSecret } from "../lib/telegram.js";
 import { lastTtsModel, ttsUrl } from "../lib/tts.js";
 import { countWords, deleteWord, reviewWord, saveWord } from "../lib/words.js";
@@ -25,12 +26,40 @@ async function checkMongo(): Promise<string> {
   }
 }
 
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+const r2 = (x: number | null) => (x === null ? "—" : x.toFixed(2));
+
+/** 📊 Savollar statistikasi (shaxsiy ma'lumotsiz): imtihon bo'limlari, test to'plami, tushunish savollari. */
+async function statsPage(): Promise<string> {
+  try {
+    const all = await allStats();
+    const row = (s: ItemStat) => `<tr${s.kind !== "exam" && isBad(s, s.kind === "test" ? 0.15 : 0.2) ? ' style="background:#fdd"' : ""}><td>${esc(s.label)}</td><td>${s.n}</td><td>${pct(s.p)}</td><td>${r2(s.rpb)}</td></tr>`;
+    const table = (title: string, rows: string[], note: string) => `<h3>${title}</h3><p style="font-size:14px;color:#666">${note}</p>
+      ${rows.length ? `<table border="1" cellpadding="4" style="border-collapse:collapse;font-size:14px"><tr><th>Savol</th><th>n</th><th>p</th><th>r<sub>pb</sub></th></tr>${rows.join("")}</table>` : "<p>Hali ma'lumot yo'q.</p>"}`;
+    const exam = all.filter((s) => s.kind === "exam").sort((a, b) => a.label.localeCompare(b.label));
+    const test = all.filter((s) => s.kind === "test").sort((a, b) => a.label.localeCompare(b.label));
+    const quiz = all.filter((s) => s.kind === "quiz");
+    const quizBad = quiz.filter((s) => isBad(s)).sort((a, b) => (a.rpb ?? 0) - (b.rpb ?? 0));
+    return `<h2>📊 Savollar statistikasi</h2>
+      <p style="font-size:14px">p — to'g'ri javob ulushi (qiyinlik). r<sub>pb</sub> — ajrata olish: kuchli o'quvchilar shu savolni yaxshiroq yechadimi (0.2+ yaxshi, manfiy — savol yoki javob kaliti xato). Qizil — ${MIN_N}+ javobdan keyin yomon chiqqan, avtomatik chetlatiladi.</p>
+      ${table("🎓 Imtihon bo'limlari", exam.map(row), "Har imtihon yangi savollar bilan tuziladi, shuning uchun til, daraja va bo'lim bo'yicha jamlangan. n — javoblar soni. Juda past p bo'lim juda qiyinligini ko'rsatadi.")}
+      ${table("🧪 Daraja testi — tayyor to'plam", test.map(row), "AI band bo'lganda ishlatiladigan 30 ta savol.")}
+      ${table("🧠 Tushunish savollari — yomonlari", quizBad.slice(0, 100).map(row), `Jami kuzatilgan savollar: ${quiz.length}, ${MIN_N}+ javob olganlari: ${quiz.filter((s) => s.n >= MIN_N).length}, chetlatilganlar: ${quizBad.length}.`)}`;
+  } catch (e) {
+    console.error("stats failed", e);
+    return "❌ Statistikani o'qib bo'lmadi.";
+  }
+}
+
 // Bir marta oching: https://<loyiha>.vercel.app/api/setup — bot Telegram'ga ulanadi.
 export async function GET(request: Request): Promise<Response> {
   const html = (body: string) =>
     new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;padding:24px;font-size:18px">${body}</body>`, {
       headers: { "content-type": "text/html; charset=utf-8" },
     });
+
+  if (new URL(request.url).searchParams.get("stats")) return html(await statsPage());
 
   if (!process.env.TELEGRAM_BOT_TOKEN) {
     return html("❌ <b>TELEGRAM_BOT_TOKEN</b> topilmadi. Vercel → Settings → Environment Variables ga qo'shing va qayta deploy qiling.");

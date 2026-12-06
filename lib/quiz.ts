@@ -192,20 +192,27 @@ export async function getQuiz(story: Story): Promise<Quiz | null> {
 // ---------------- sessiya (javoblar serverda) ----------------
 export interface QuizState {
   storyId: string;
-  /** Variantlari aralashtirilgan savollar. */
-  questions: QuizQuestion[];
+  source?: Quiz["source"];
+  /** Variantlari aralashtirilgan savollar (`oi` — saqlangan to'plamdagi tartib raqami, statistika uchun). */
+  questions: (QuizQuestion & { oi?: number })[];
   first: (boolean | null)[];
   done: boolean;
   result?: { score: number; total: number };
 }
 
 
-export function startQuiz(quiz: Quiz): QuizState {
-  const questions = quiz.questions.map((q) => {
+/** Statistika kaliti: faqat saqlanadigan (AI) savollar uchun. */
+export const quizKey = (storyId: string, oi: number) => `quiz:${storyId}:${oi}`;
+
+/** `drop` — statistika bo'yicha yomon chiqqan savollar (tartib raqamlari); kamida 2 ta savol qoladi. */
+export function startQuiz(quiz: Quiz, drop: Set<number> = new Set()): QuizState {
+  let picked = quiz.questions.map((q, oi) => ({ q, oi })).filter((x) => !drop.has(x.oi));
+  if (picked.length < 2) picked = quiz.questions.map((q, oi) => ({ q, oi }));
+  const questions = picked.map(({ q, oi }) => {
     const order = fisherYates(q.options.map((_, i) => i));
-    return { ...q, options: order.map((i) => q.options[i]), answer: order.indexOf(q.answer) };
+    return { ...q, oi, options: order.map((i) => q.options[i]), answer: order.indexOf(q.answer) };
   });
-  return { storyId: quiz.storyId, questions, first: questions.map(() => null), done: false };
+  return { storyId: quiz.storyId, source: quiz.source, questions, first: questions.map(() => null), done: false };
 }
 
 export const quizView = (st: QuizState) => st.questions.map((q, i) => ({ id: i, type: q.type, q: q.q, word: q.word, options: q.options }));

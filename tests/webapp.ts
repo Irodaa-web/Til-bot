@@ -540,4 +540,15 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   assert.ok(d.retakeAt > Date.now() + 6 * 24 * 3600_000);
 }
 
+// yosh guruhi sozlamasi: saqlanadi, aytilmasa — o'zgarmaydi, bo'sh — olib tashlanadi
+{
+  const lvl = (await (await GET(req("GET", "action=me"))).json()).prefs.level;
+  await POST(req("POST", "", { action: "prefs", base: "uz", target: "en", level: lvl, step: 5, age: "young" }));
+  assert.equal((await (await GET(req("GET", "action=me"))).json()).prefs.age, "young");
+  await POST(req("POST", "", { action: "prefs", step: 8 }));
+  assert.equal((await (await GET(req("GET", "action=me"))).json()).prefs.age, "young", "boshqa sozlama o'zgarsa — yosh qoladi");
+  await POST(req("POST", "", { action: "prefs", age: "" }));
+  assert.equal((await (await GET(req("GET", "action=me"))).json()).prefs.age, undefined);
+}
+
 console.log("✅ webapp test o'tdi");

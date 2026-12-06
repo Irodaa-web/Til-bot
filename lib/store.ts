@@ -1,6 +1,6 @@
 import { del, head, list, put } from "@vercel/blob";
 import type { Level, Story } from "./types.js";
-import { isLang, isLevel, parseStep, type Prefs } from "./types.js";
+import { isAge, isLang, isLevel, parseStep, type Prefs } from "./types.js";
 
 /**
  * Saqlash: Vercel Blob (agar ulangan bo'lsa), aks holda xotira (faqat sinov uchun).
@@ -49,14 +49,14 @@ const memPrefs = new Map<number, Prefs>();
  * (masalan u/123/A2-5-uzen). Eski "A2-5" ko'rinishi o'zbekcha -> inglizcha deb o'qiladi.
  */
 function prefsName(p: Prefs): string {
-  return `${p.level}-${p.step}-${p.base}${p.target}`;
+  return `${p.level}-${p.step}-${p.base}${p.target}${p.age ? "-" + p.age : ""}`;
 }
 function parsePrefsName(name: string): Prefs | null {
-  const [level, step, pair = "uzen"] = name.split("-");
+  const [level, step, pair = "uzen", age] = name.split("-");
   const base = pair.slice(0, 2);
   const target = pair.slice(2, 4);
   if (!isLevel(level) || !isLang(base) || !isLang(target) || base === target) return null;
-  return { level, step: parseStep(step), base, target };
+  return { level, step: parseStep(step), base, target, ...(isAge(age) ? { age } : {}) };
 }
 
 export async function savePrefs(chatId: number, prefs: Prefs): Promise<void> {

@@ -1,4 +1,5 @@
 import { agentName, callGemini } from "./agent.js";
+import { createHash } from "node:crypto";
 import { LEVELS, type Lang, type Level } from "./types.js";
 
 /**
@@ -51,6 +52,21 @@ const ENGLISH_BANK: [Level, string, string[]][] = [
   ["C1", "The new policy was met with widespread ___ among the staff.", ["resentment", "resemblance", "residence", "resilience"]],
   ["C1", "With her talent and hard work, she is ___ to succeed.", ["bound", "bond", "bounded", "binding"]],
 ];
+
+/** Tayyor to'plamdagi savol kaliti (statistika uchun). AI savollari har safar yangi — ularga kalit yo'q. */
+export const bankKey = (q: { level: Level; question: string }) =>
+  `test:en:${q.level}:${createHash("sha1").update(q.question).digest("hex").slice(0, 12)}`;
+const BANK_KEYS = new Set<string>();
+export const isBankQuestion = (q: { level: Level; question: string }) => {
+  if (!BANK_KEYS.size) for (const [level, question] of ENGLISH_BANK) BANK_KEYS.add(bankKey({ level, question }));
+  return BANK_KEYS.has(bankKey(q));
+};
+
+/** Statistika bo'yicha yomon savollarni chiqaradi — har darajada kamida 4 ta qoladi. */
+export function withoutBad(questions: TestQuestion[], bad: Set<string>): TestQuestion[] {
+  const keep = questions.filter((q) => !bad.has(bankKey(q)));
+  return LEVELS.every((l) => keep.filter((q) => q.level === l).length >= 4) ? keep : questions;
+}
 
 export function bankTest(): TestQuestion[] {
   return ENGLISH_BANK.map(([level, question, options]) => ({ level, question, options, answer: 0 }));

@@ -124,7 +124,7 @@ async function makeStory(
   chatId: number, prefs: Prefs, level: Level, topic?: string, lastId?: string, stop?: AbortSignal,
 ): Promise<Story | null> {
   const plan = await storyPlan(chatId, prefs.target, level).catch(() => ({}));
-  const gen = await generateStory(level, topic, stop, prefs.base, prefs.target, plan);
+  const gen = await generateStory(level, topic, stop, prefs.base, prefs.target, { ...plan, age: prefs.age });
   if (stop?.aborted) return null;
   if (gen) {
     const story: Story = {

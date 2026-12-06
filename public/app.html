@@ -218,6 +218,8 @@ const T = {
     exLast: (ok) => ok ? "Oxirgi imtihon: o'tdingiz ✅" : "Oxirgi imtihon: o'tmadingiz", exIntro: (l) => `${l} darajasi imtihoni`,
     exRules: ["3 bo'lim: so'z boyligi — 10 savol, grammatika — 10 savol, o'qib tushunish — matn va 5 savol.", "Har bo'limda kamida 70% to'g'ri bo'lsa — keyingi darajaga o'tasiz.", "Vaqt: 30 daqiqa. Har savolga bitta javob, javoblar oxirida ko'rsatiladi.", "Boshlagan zahotingiz urinish hisoblanadi. Yiqilsangiz — 48 soatdan keyin, yangi savollar bilan."],
     testWait: (d) => `Daraja testini haftada bir marta topshirish mumkin. Keyingi urinish: ${d}. Darajani oshirish uchun — 🎓 daraja imtihoni.`,
+    age: "Yoshingiz", ages: { none: "Ko'rsatilmagan", teen: "13–17", young: "18–25", adult: "26–45", mature: "46+" },
+    ageHint: "Faqat hikoya qahramonlari o'zgaradi (maktab, talabalik, ish, oila…). Til qiyinligi darajangizga bog'liq.",
     exGo: "Boshlash", exMaking: "Imtihon tayyorlanmoqda… (30–50 soniya)", exBusy: "AI hozir band — imtihon tuzilmadi. Bir necha daqiqadan keyin urinib ko'ring (urinish hisoblanmadi).",
     exSec: { vocab: "📘 So'z boyligi", grammar: "📗 Grammatika", reading: "📙 O'qib tushunish" }, exTimeUp: "⏰ Vaqt tugadi",
     exResPass: (l) => `Imtihondan o'tdingiz! Endi darajangiz: ${l}`, exResFail: "Bu safar o'tmadingiz", exWeak: "Shu bo'limni kuchaytiring:", exPrep: "Tayyorlanish uchun: hikoyalar o'qing, tushunish savollarini yeching va mashq qiling.",
@@ -290,6 +292,8 @@ const T = {
     exLast: (ok) => ok ? "Последний экзамен: сдан ✅" : "Последний экзамен: не сдан", exIntro: (l) => `Экзамен уровня ${l}`,
     exRules: ["3 раздела: лексика — 10 вопросов, грамматика — 10 вопросов, чтение — текст и 5 вопросов.", "Если в каждом разделе минимум 70% — вы переходите на следующий уровень.", "Время: 30 минут. Один ответ на вопрос, результаты — в конце.", "Попытка засчитывается сразу после начала. Если не сдали — через 48 часов, с новыми вопросами."],
     testWait: (d) => `Тест на уровень можно проходить раз в неделю. Следующая попытка: ${d}. Чтобы повысить уровень — 🎓 экзамен уровня.`,
+    age: "Ваш возраст", ages: { none: "Не указан", teen: "13–17", young: "18–25", adult: "26–45", mature: "46+" },
+    ageHint: "Меняются только герои историй (школа, учёба, работа, семья…). Сложность языка зависит от уровня.",
     exGo: "Начать", exMaking: "Готовлю экзамен… (30–50 секунд)", exBusy: "ИИ сейчас занят — экзамен не составлен. Попробуйте через несколько минут (попытка не засчитана).",
     exSec: { vocab: "📘 Лексика", grammar: "📗 Грамматика", reading: "📙 Чтение" }, exTimeUp: "⏰ Время вышло",
     exResPass: (l) => `Экзамен сдан! Ваш уровень теперь: ${l}`, exResFail: "В этот раз не получилось", exWeak: "Подтяните раздел:", exPrep: "Как готовиться: читайте истории, отвечайте на вопросы к ним и тренируйтесь.",
@@ -362,6 +366,8 @@ const T = {
     exLast: (ok) => ok ? "Last exam: passed ✅" : "Last exam: not passed", exIntro: (l) => `${l} level exam`,
     exRules: ["3 sections: vocabulary — 10 questions, grammar — 10 questions, reading — a text and 5 questions.", "At least 70% in every section moves you to the next level.", "Time: 30 minutes. One answer per question; results at the end.", "The attempt counts as soon as you start. If you fail — retake after 48 hours, with new questions."],
     testWait: (d) => `The placement test can be taken once a week. Next try: ${d}. To move up — take the 🎓 level exam.`,
+    age: "Your age", ages: { none: "Not set", teen: "13–17", young: "18–25", adult: "26–45", mature: "46+" },
+    ageHint: "Only the story characters change (school, studies, work, family…). Language difficulty depends on your level.",
     exGo: "Start", exMaking: "Preparing the exam… (30–50 seconds)", exBusy: "The AI is busy — the exam wasn't created. Try again in a few minutes (no attempt counted).",
     exSec: { vocab: "📘 Vocabulary", grammar: "📗 Grammar", reading: "📙 Reading" }, exTimeUp: "⏰ Time is up",
     exResPass: (l) => `You passed! Your level is now ${l}`, exResFail: "Not this time", exWeak: "Work on:", exPrep: "To prepare: read stories, answer the comprehension questions and practise.",
@@ -1148,6 +1154,8 @@ async function profileTab() {
         return `<option value="${x}"${x == p.level ? " selected" : ""}${locked ? " disabled" : ""}>${x}${locked ? " 🔒" : ""}</option>`;
       }).join("")}</select>
       <label>${esc(L.step)}</label><select id="step">${opt(STEPS, p.step)}</select>
+      <label>${esc(L.age)}</label><select id="age">${opt(["", "teen", "young", "adult", "mature"], p.age ?? "", (x) => L.ages[x || "none"])}</select>
+      <div class="hint" style="font-size:13px;margin-top:4px">${esc(L.ageHint)}</div>
       <button class="wide" id="save" style="margin-top:16px">${esc(L.saveSettings)}</button>
     </div>`;
   document.getElementById("test").onclick = () => testView();
@@ -1158,7 +1166,7 @@ async function profileTab() {
     if (val("base") === val("target")) return showSheet(L.same);
     e.target.disabled = true;
     try {
-      await api("POST", "", { action: "prefs", base: val("base"), target: val("target"), level: val("level"), step: Number(val("step")) });
+      await api("POST", "", { action: "prefs", base: val("base"), target: val("target"), level: val("level"), step: Number(val("step")), age: val("age") });
       haptic("success");
       state.next = null; // eski sozlamadagi tayyor hikoya endi mos emas
       state.story = null;

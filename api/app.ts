@@ -2,18 +2,19 @@ import { waitUntil } from "@vercel/functions";
 import { sendStoryFromApp } from "../lib/bot.js";
 import { offlineStory } from "../lib/offline.js";
 import { activeDates, loadPrefs, loadStory, markActive, savePrefs, tashkentDate } from "../lib/store.js";
-import { DEFAULT_STEP, isLang, isLevel, LEVELS, parseStep, type Level, type Prefs, type Story } from "../lib/types.js";
+import { DEFAULT_STEP, isAge, isLang, isLevel, LEVELS, parseStep, type Level, type Prefs, type Story } from "../lib/types.js";
 import { streak, verifyInitData } from "../lib/webapp.js";
 import { countWords, deleteWord, dueWords, listWords, reviewWord, saveWord } from "../lib/words.js";
 import { addHistory, listHistory } from "../lib/history.js";
 import { generateStory } from "../lib/agent.js";
-import { answerQuiz, finishQuiz, getQuiz, quizView, startQuiz, type QuizState } from "../lib/quiz.js";
+import { answerQuiz, finishQuiz, getQuiz, quizKey, quizView, startQuiz, type QuizState } from "../lib/quiz.js";
+import { badKeys, recordItems, withRest } from "../lib/itemstats.js";
 import { markSeen, recordResults, storyPlan, syllabusProgress } from "../lib/vocab.js";
 import { GRAMMAR_EN, hasWordList } from "../lib/syllabus.js";
 import { randomOfflineStory } from "../lib/offline.js";
 import { newId, saveStory } from "../lib/store.js";
 import { itemsFromStory, itemsFromWords, mergeItems } from "../lib/practice.js";
-import { answerQuestion, finishTest, makeTest, nextQuestion, startTest, TIME_LIMIT, type TestState } from "../lib/leveltest.js";
+import { answerQuestion, bankKey, estimate, finishTest, isBankQuestion, makeTest, nextQuestion, startTest, TIME_LIMIT, withoutBad, type TestState } from "../lib/leveltest.js";
 import { buildGame, checkChoice, checkTyped, finishGame, gameView, isGame, type GameState } from "../lib/games.js";
 import { createSession, loadSession, saveSession } from "../lib/sessions.js";
 import { addProgress, allowLevel, getProgress, POINTS, saveProgress, setUnlocked, unlockedLevel } from "../lib/progress.js";
@@ -159,6 +160,7 @@ export async function POST(request: Request): Promise<Response> {
       base, target,
       level: isLevel(body.level) ? body.level : old?.level ?? "A2",
       step: body.step !== undefined ? parseStep(body.step) : old?.step ?? DEFAULT_STEP,
+      ...(body.age === undefined ? (old?.age ? { age: old.age } : {}) : isAge(body.age) ? { age: body.age } : {}),
     };
     // yuqori darajaga faqat imtihon yoki daraja testi bilan
     if (!(await allowLevel(user.id, target, old, prefs.level))) return json({ error: "level_locked" }, 409);
@@ -172,7 +174,7 @@ export async function POST(request: Request): Promise<Response> {
     const topic = typeof body.topic === "string" ? body.topic.trim().slice(0, 200) || undefined : undefined;
     // foydalanuvchi ilovada "To'xtatish"ni bossa, so'rov uziladi — AI ham to'xtaydi
     const plan = await storyPlan(user.id, prefs.target, prefs.level).catch(() => ({}));
-    const gen = await generateStory(prefs.level, topic, request.signal, prefs.base, prefs.target, plan);
+    const gen = await generateStory(prefs.level, topic, request.signal, prefs.base, prefs.target, { ...plan, age: prefs.age });
     if (request.signal.aborted) return json({ error: "aborted" }, 499);
     let story: Story | null = null;
     if (gen) {
@@ -303,7 +305,14 @@ export async function POST(request: Request): Promise<Response> {
     if (!progress.stories?.includes(story.id)) return json({ error: "not_read" }, 409);
     const quiz = await getQuiz(story);
     if (!quiz) return json({ error: "no_quiz" }, 409);
-    const st = startQuiz(quiz);
+    // statistika bo'yicha yomon chiqqan savollar berilmaydi
+    const drop = new Set<number>();
+    if (quiz.source === "ai") {
+      const keys = quiz.questions.map((_, i) => quizKey(story.id, i));
+      const bad = await badKeys(keys, 0.2);
+      keys.forEach((k, i) => bad.has(k) && drop.add(i));
+    }
+    const st = startQuiz(quiz, drop);
     const sid = await createSession(user.id, "quiz", st);
     return json({
       sid, source: quiz.source, sentences: story.sentences ?? [], qs: quizView(st),
@@ -332,6 +341,12 @@ export async function POST(request: Request): Promise<Response> {
     let xp = 0, levelUp = null;
     if (prefs) {
       const r = await addProgress(user.id, prefs.level, "quiz", result.score, st.storyId, result.total);
+      // savollar statistikasi — faqat birinchi urinish va faqat saqlanadigan savollar
+      if (r && st.source === "ai") {
+        const items = st.questions.flatMap((q, i) => st.first[i] === null || q.oi === undefined ? []
+          : [{ key: quizKey(st.storyId, q.oi), kind: "quiz", label: q.q, correct: st.first[i] === true }]);
+        await recordItems(withRest(items)).catch((e) => console.error("itemstats: quiz failed", e));
+      }
       if (r) {
         xp = result.score * POINTS.quiz;
         levelUp = r.levelUp;
@@ -392,6 +407,11 @@ export async function POST(request: Request): Promise<Response> {
     const result = finishExam(st);
     st.done = true; st.result = result;
     await saveSession(s);
+    // bo'limlar statistikasi (savollar har safar yangi — shuning uchun daraja va bo'lim bo'yicha jamlanadi)
+    const exItems = st.questions.map((q, i) => ({
+      key: `exam:${st.target}:${st.level}:${q.section}`, kind: "exam", label: `${st.target} ${st.level} ${q.section}`, correct: st.answers[i] === q.answer,
+    }));
+    await recordItems(withRest(exItems)).catch((e) => console.error("itemstats: exam failed", e));
     const prefs = await loadPrefs(user.id);
     let levelUp = null;
     if (prefs) {
@@ -421,6 +441,10 @@ export async function POST(request: Request): Promise<Response> {
     }
     const test = await makeTest(prefs.base, prefs.target);
     if (!test) return json({ error: "busy" }, 503);
+    if (test.source === "bank") {
+      // tayyor to'plamda statistika bo'yicha yomon chiqqan savollar chetlatiladi
+      test.questions = withoutBad(test.questions, await badKeys(test.questions.map(bankKey), 0.15));
+    }
     const st = startTest(test.questions);
     const q = nextQuestion(st);
     const sid = await createSession(user.id, "test", st);
@@ -448,6 +472,14 @@ export async function POST(request: Request): Promise<Response> {
     if (!r) return json({ error: "not_done" }, 409);
     if (!already) {
       await saveSession(s);
+      // tayyor to'plam savollari statistikasi ("qolgan ball" o'rniga — aniqlangan qobiliyat, 0..1)
+      const theta = estimate(s.data.responses).theta;
+      const rest = Math.min(1, Math.max(0, (theta + 1) / 6));
+      const items = s.data.responses.flatMap((x) => {
+        const q = s.data.questions[x.qi];
+        return q && isBankQuestion(q) ? [{ key: bankKey(q), kind: "test", label: `${q.level}: ${q.question}`, correct: x.correct, rest }] : [];
+      });
+      await recordItems(items).catch((e) => console.error("itemstats: test failed", e));
       const prefs = await loadPrefs(user.id);
       if (prefs) {
         await savePrefs(user.id, { ...prefs, level: r.level });

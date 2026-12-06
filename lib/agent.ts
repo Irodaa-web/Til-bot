@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { Lang, Level, Segment } from "./types.js";
+import type { Age, Lang, Level, Segment } from "./types.js";
 import { normalizeSegments, rankedCount } from "./render.js";
 import { TOPIC_GUIDE } from "./syllabus.js";
 
@@ -146,14 +146,28 @@ export interface StoryPlan {
   focus?: string[];
   /** Shu hikoyada ishlatiladigan grammatika (ingliz tili uchun). */
   grammar?: string;
+  /** Yosh guruhi — faqat qahramonlar va ularning hayoti. */
+  age?: Age;
 }
+
+/** Yosh guruhi — faqat qahramonlar va ularning hayoti; til murakkabligi darajaga bog'liq qoladi. */
+export const AGE_GUIDE: Record<Age, string> = {
+  teen: "The main character is a teenager (14-17): school or college, classmates, parents, hobbies, sport, a first part-time job, phones and social media.",
+  young: "The main character is a young adult (18-25): university or a first job, flatmates, friends, dating, moving to a new city, travelling on a budget.",
+  adult: "The main character is an adult (26-45): colleagues and a manager, a partner and young children, renting or buying a home, career decisions, family budget.",
+  mature: "The main character is an older adult (46+): an experienced professional or recently retired, grown-up children and grandchildren, health, neighbours, community, travel.",
+};
 
 function buildPrompt(level: Level, target: Lang, userTopic?: string, plan: StoryPlan = {}): string {
   const T = LANG_EN[target];
   const brief = userTopic
     ? `Topic requested by the reader (in their words): "${userTopic.slice(0, 200)}". Keep it a simple everyday story; if the topic needs special vocabulary above the level, tell it with simpler words.`
-    : `Scene (described in Uzbek): ${pick(SCENES)}. Main character: ${pick(HEROES)}. Mood: ${pick(MOODS)}. Suitable topics at this level: ${TOPIC_GUIDE[level]}.`;
+    : plan.age
+      ? `Scene (described in Uzbek, adapt it to the character): ${pick(SCENES)}. Mood: ${pick(MOODS)}. Suitable topics at this level: ${TOPIC_GUIDE[level]}.`
+      : `Scene (described in Uzbek): ${pick(SCENES)}. Main character: ${pick(HEROES)}. Mood: ${pick(MOODS)}. Suitable topics at this level: ${TOPIC_GUIDE[level]}.`;
   const lines = [`Reader's ${T} level: ${level}. ${LEVEL_GUIDE[level]}`, brief];
+  // yosh guruhi faqat qahramonni o'zgartiradi; til darajasi yuqoridagi ko'rsatma bo'yicha qoladi
+  if (plan.age) lines.push(`${AGE_GUIDE[plan.age]} This changes only WHO the story is about — keep the language exactly at ${level}.`);
   if (plan.focus?.length) {
     lines.push(`Teaching goal: the ${T} translation must naturally use these ${T} words from the ${level} syllabus (any form, each at least once): ${plan.focus.join(", ")}. Build the story around them; do not force words that do not fit — use at least ${Math.min(plan.focus.length, 4)} of them.`);
   }
