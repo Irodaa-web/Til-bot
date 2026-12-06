@@ -23,6 +23,8 @@ export interface Segment {
   rank: number;
   /** Qaysi gapga tegishli (0 dan). Bo'lsa, gap to'liq inglizchaga o'tganda to'g'ri tarjimasi ko'rsatiladi. */
   s?: number;
+  /** O'rganilayotgan tildagi so'zning lug'at shakli (went -> go) — o'zlashtirishni kuzatish uchun. */
+  lm?: string;
 }
 
 export interface Story {

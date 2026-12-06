@@ -408,6 +408,49 @@ me = await (await GET(req("GET", "action=me"))).json();
 assert.equal(me.level.xp, 0, "daraja qo'lda o'zgarsa — ball noldan");
 assert.equal(me.level.need, 250);
 
+
+// ---- 📚 daraja dasturi: so'zlarni o'zlashtirish ----
+const voc = await import("../lib/vocab.js");
+const syl = await import("../lib/syllabus.js");
+assert.ok(syl.levelWords("en", "A1").length >= 400 && syl.levelWords("en", "B1").length >= 400, "A1–B1 ro'yxatlari");
+assert.equal(syl.levelWords("ru", "A1").length, 0, "rus tili ro'yxati hozircha yo'q");
+const a1 = syl.levelWords("en", "A1");
+assert.equal(new Set([...a1, ...syl.levelWords("en", "A2")]).size, a1.length + syl.levelWords("en", "A2").length, "so'z ikki darajada takrorlanmaydi");
+let vs: any = { chatId: 1, target: "en", lemma: "x", level: null, status: "new", seen: 1, days: [], typed: false, updatedAt: new Date() };
+vs = voc.applyResult(vs, true, false, "2026-01-01");
+vs = voc.applyResult(vs, true, false, "2026-01-02");
+assert.equal(vs.status, "learning", "faqat tanib olish (match) — o'zlashtirilmagan");
+vs = voc.applyResult(vs, true, true, "2026-01-02");
+assert.equal(vs.status, "mastered", "2 kun + o'zi yozgan — o'zlashtirilgan");
+vs = voc.applyResult(vs, false, true, "2026-01-03");
+assert.equal(vs.status, "learning", "xato — qaytadan");
+assert.deepEqual(vs.days, []);
+vs = voc.applyResult(vs, true, true, "2026-01-04"); vs = voc.applyResult(vs, true, true, "2026-01-04");
+assert.equal(vs.status, "learning", "bir kunda ikki marta — yetmaydi");
+
+const w0 = a1[0], w1 = a1[1];
+await voc.markSeen(777, "en", [w0, w1]);
+await voc.recordResults(777, "en", [{ lemma: w0, ok: true, typed: true }], "2026-02-01");
+await voc.recordResults(777, "en", [{ lemma: w0, ok: true, typed: false }, { lemma: w1, ok: true, typed: false }], "2026-02-02");
+const sp = await voc.syllabusProgress(777, "en", "A1");
+assert.equal(sp.mastered, 1); assert.equal(sp.learning, 1); assert.equal(sp.total, a1.length);
+const focus = await voc.pickFocus(777, "en", "A1", 6);
+assert.equal(focus.length, 6);
+assert.ok(!focus.includes(w0), "o'zlashtirilgan so'z qayta o'rgatilmaydi");
+assert.equal(focus[0], w1, "o'rganilayotgan so'z birinchi takrorlanadi");
+assert.ok(focus.every((w) => a1.includes(w)));
+assert.deepEqual(await voc.storyPlan(777, "ru", "A1"), {}, "boshqa tillar uchun reja yo'q");
+const plan = await voc.storyPlan(777, "en", "B1");
+assert.ok(plan.focus?.length && plan.grammar);
+
+
+const its = itemsFromStory({ id: "s", level: "A1", title: "t", base: "uz", target: "en", segments: [
+  { text: "ishlaydi", en: "works", rank: 1, lm: "Work" }, { text: "kitob", en: "a book", rank: 2 }] } as any);
+assert.deepEqual(its.map((x) => x.lemma), ["work", "book"], "lug'at shakli: lm yoki tarjimadan");
+// o'yin natijasi so'z holatiga yoziladi, ilovadagi `me` da dastur ko'rinadi
+me = await (await GET(req("GET", "action=me"))).json();
+assert.ok(me.syllabus && me.syllabus.ready && me.syllabus.total > 0 && me.syllabus.grammar.length > 0, "profilda daraja dasturi");
+
 // ---- chatda test tugmasi ----
 const { t: tx } = await import("../lib/i18n.js");
 calls.length = 0;

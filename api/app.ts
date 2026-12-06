@@ -7,6 +7,8 @@ import { streak, verifyInitData } from "../lib/webapp.js";
 import { countWords, deleteWord, dueWords, listWords, reviewWord, saveWord } from "../lib/words.js";
 import { addHistory, listHistory } from "../lib/history.js";
 import { generateStory } from "../lib/agent.js";
+import { markSeen, recordResults, storyPlan, syllabusProgress } from "../lib/vocab.js";
+import { GRAMMAR_EN, hasWordList } from "../lib/syllabus.js";
 import { randomOfflineStory } from "../lib/offline.js";
 import { newId, saveStory } from "../lib/store.js";
 import { itemsFromStory, itemsFromWords, mergeItems } from "../lib/practice.js";
@@ -86,7 +88,16 @@ export async function GET(request: Request): Promise<Response> {
     const level = progress
       ? { xp: progress.xp, need: Number.isFinite(LEVEL_UP[progress.level]) ? LEVEL_UP[progress.level] : null, next: nextLevel(progress.level), totals: progress.totals, points: POINTS }
       : null;
-    return json({ name: user.first_name ?? "", prefs, streak: streak(dates, today), totalDays: set.size, last14, words, level });
+    let syllabus = null;
+    if (prefs) {
+      const sp = await syllabusProgress(user.id, prefs.target, prefs.level).catch(() => ({ total: 0, mastered: 0, learning: 0, seen: 0 }));
+      const lang = prefs.base === "en" ? "en" : prefs.base;
+      syllabus = {
+        ...sp, ready: hasWordList(prefs.target, prefs.level),
+        grammar: prefs.target === "en" ? GRAMMAR_EN[prefs.level].map((g) => g[lang]) : [],
+      };
+    }
+    return json({ name: user.first_name ?? "", prefs, streak: streak(dates, today), totalDays: set.size, last14, words, level, syllabus });
   }
 
   if (action === "story") {
@@ -150,7 +161,8 @@ export async function POST(request: Request): Promise<Response> {
     if (!prefs) return json({ error: "no_prefs" }, 409);
     const topic = typeof body.topic === "string" ? body.topic.trim().slice(0, 200) || undefined : undefined;
     // foydalanuvchi ilovada "To'xtatish"ni bossa, so'rov uziladi — AI ham to'xtaydi
-    const gen = await generateStory(prefs.level, topic, request.signal, prefs.base, prefs.target);
+    const plan = await storyPlan(user.id, prefs.target, prefs.level).catch(() => ({}));
+    const gen = await generateStory(prefs.level, topic, request.signal, prefs.base, prefs.target, plan);
     if (request.signal.aborted) return json({ error: "aborted" }, 499);
     let story: Story | null = null;
     if (gen) {
@@ -237,6 +249,12 @@ export async function POST(request: Request): Promise<Response> {
       it.wordId && st.first[i] !== null ? reviewWord(user.id, it.wordId, st.first[i] === true).catch(() => null) : null));
     void markActive(user.id).catch(() => {});
     const prefs = await loadPrefs(user.id);
+    // so'zlarni o'zlashtirish: faqat birinchi urinish; o'zi yozgan javob (to'ldirish, poyga) alohida belgilanadi
+    if (prefs) {
+      const res = st.items.flatMap((it, i) => it.lemma && st.first[i] !== null
+        ? [{ lemma: it.lemma, ok: st.first[i] === true, typed: st.game !== "match" }] : []);
+      await recordResults(user.id, prefs.target, res).catch((e) => console.error("vocab: record failed", e));
+    }
     let xp = 0, levelUp = null;
     if (prefs && result.score > 0) {
       const r = await addProgress(user.id, prefs.level, st.game, result.score);
@@ -255,6 +273,10 @@ export async function POST(request: Request): Promise<Response> {
     const story = typeof body.storyId === "string" ? await getStory(body.storyId) : null;
     if (!story) return json({ error: "not_found" }, 404);
     const r = await addProgress(user.id, prefs.level, "story", 1, story.id);
+    if (r) {
+      const lemmas = story.segments.flatMap((s) => (s.rank > 0 && s.lm ? [s.lm] : []));
+      await markSeen(user.id, story.target ?? prefs.target, lemmas).catch((e) => console.error("vocab: seen failed", e));
+    }
     if (!r) return json({ ok: true, xp: 0, levelUp: null });
     if (r.levelUp) await savePrefs(user.id, { ...prefs, level: r.levelUp });
     return json({ ok: true, xp: POINTS.story, levelUp: r.levelUp });

@@ -1,4 +1,5 @@
 import { generateStory, hasAgent } from "./agent.js";
+import { storyPlan } from "./vocab.js";
 import { addHistory } from "./history.js";
 import { CONTINUE_BTN, FLAG, NATIVE, chooseLangsText, chooseMainText, levelLabel, t } from "./i18n.js";
 import { offlineStory, randomOfflineStory } from "./offline.js";
@@ -121,7 +122,8 @@ const hasOffline = (p: Prefs) => p.base === "uz" && p.target === "en";
 async function makeStory(
   chatId: number, prefs: Prefs, level: Level, topic?: string, lastId?: string, stop?: AbortSignal,
 ): Promise<Story | null> {
-  const gen = await generateStory(level, topic, stop, prefs.base, prefs.target);
+  const plan = await storyPlan(chatId, prefs.target, level).catch(() => ({}));
+  const gen = await generateStory(level, topic, stop, prefs.base, prefs.target, plan);
   if (stop?.aborted) return null;
   if (gen) {
     const story: Story = {

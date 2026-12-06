@@ -12,6 +12,7 @@ export interface GameItem {
   tr: string;
   src: string;
   wordId?: string;
+  lemma?: string;
   /** cloze: gapning bo'sh joygacha va keyingi qismi. */
   before?: string;
   after?: string;
@@ -61,18 +62,18 @@ export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
     picked = shuffle(pool).sort((a, b) => (b.saved ? 1 : 0) - (a.saved ? 1 : 0)).slice(0, 10).map((x) => {
       const wrong = shuffle(pool.filter((y) => low(y.tr) !== low(x.tr) && low(y.src) !== low(x.src))).slice(0, 4).map((y) => y.tr);
       const options = shuffle([x.tr, ...wrong]);
-      return { tr: x.tr, src: x.src, wordId: x.wordId, options, answer: options.indexOf(x.tr) };
+      return { tr: x.tr, src: x.src, wordId: x.wordId, lemma: x.lemma, options, answer: options.indexOf(x.tr) };
     }).filter((x) => x.options.length === 5);
     if (picked.length < 4) return null;
   } else if (game === "cloze") {
     picked = shuffle(items.filter((x) => x.sentence)).flatMap((x) => {
       const c = splitCloze(x.sentence!, x.tr);
-      return c ? [{ tr: c.answer, src: x.src, wordId: x.wordId, before: c.before, after: c.after }] : [];
+      return c ? [{ tr: c.answer, src: x.src, wordId: x.wordId, lemma: x.lemma, before: c.before, after: c.after }] : [];
     }).slice(0, 8);
     if (picked.length < 2) return null;
   } else {
     // poyga: eng qiyin 10 ta so'z
-    picked = shuffle([...items].sort((a, b) => b.hard - a.hard).slice(0, 10)).map((x) => ({ tr: x.tr, src: x.src, wordId: x.wordId }));
+    picked = shuffle([...items].sort((a, b) => b.hard - a.hard).slice(0, 10)).map((x) => ({ tr: x.tr, src: x.src, wordId: x.wordId, lemma: x.lemma }));
     if (picked.length < 4) return null;
   }
   return { game, items: picked, first: picked.map(() => null), solved: picked.map(() => false), mistakes: 0, done: false };

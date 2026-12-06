@@ -130,6 +130,7 @@
   @keyframes shake { 0%,100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
   .cloze { font-size: 21px; line-height: 1.6; }
   .blank { display: inline-block; min-width: 70px; border-bottom: 3px solid var(--accent); text-align: center; color: var(--accent); font-weight: 700; }
+  .sylist { margin: 6px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.5; }
   .chipw { display: inline-block; background: var(--bg); padding: 4px 10px; border-radius: 8px; font-weight: 600; }
   .fb { margin-top: 12px; padding: 12px; border-radius: 10px; font-weight: 600; }
   .fb.ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
@@ -171,6 +172,10 @@ const T = {
   uz: {
     tabs: { story: "Hikoya", words: "So'zlar", practice: "Mashq", profile: "Profil" },
     profile: "👤 Profil", lvlTitle: "Darajangiz", toNext: (n, x, need) => `${n} darajagacha: ${x} / ${need} ball`, maxLevel: "Eng yuqori daraja 🎓",
+    syTitle: (l) => `📚 ${l} daraja dasturi`, syWords: (m, t, l) => `O'zlashtirilgan so'zlar: ${m} / ${t} · o'rganilmoqda: ${l}`,
+    syHow: "So'z o'zlashtirilgan hisoblanadi: 2 xil kunda birinchi urinishda to'g'ri topsangiz va kamida bir marta o'zingiz yozsangiz (to'ldirish yoki poyga). Hikoyalar shu so'zlarni o'rgatadi.",
+    syNotReady: "Bu til uchun so'zlar ro'yxati hali tayyor emas — hikoyalar darajangizga mos so'zlarni AI tanlaydi.",
+    syGrammar: "Shu darajadagi grammatika:",
     pointsHow: "Ball: tarjima +1 · to'ldirish +2 · poyga +3 · hikoya oxirigacha +10", plus: (n) => `+${n} ball`,
     testBtn: "🧪 Darajani test bilan aniqlash", testTitle: "🧪 Daraja testi",
     testIntro: "12–20 ta savol. Test javoblaringizga moslashadi: to'g'ri topsangiz qiyinlashadi, xato qilsangiz osonlashadi. Bilmasangiz «Bilmayman»ni bosing — taxmin qilmasangiz natija aniqroq chiqadi.",
@@ -193,6 +198,10 @@ const T = {
     hello: (n) => `Salom${n ? ", " + n : ""}! 👋`, pickTopic: "Bugun nima haqida o'qiymiz?",
     topics: [["🛒", "Bozor", "bozorda xarid"], ["✈️", "Sayohat", "sayohat"], ["🏠", "Oila", "oila bilan bir kun"], ["⚽", "Sport", "sport"],
       ["🍲", "Ovqat", "ovqat pishirish"], ["💼", "Ish", "ishdagi kun"], ["🏫", "O'qish", "maktab yoki universitet"], ["🐱", "Hayvonlar", "uy hayvonlari"]],
+    topicsB1: [["🤝", "Ish suhbati", "ishga kirish suhbati"], ["🏢", "Ijara", "kvartira ijaraga olish"], ["🩺", "Sog'liq", "shifokor qabulida"], ["🧳", "Safar muammosi", "safarda kutilmagan muammo"],
+      ["📱", "Texnologiya", "texnologiya va kundalik hayot"], ["💳", "Pul va bank", "pul, bank va xarajatlar"], ["💬", "Munosabatlar", "do'stlik va munosabatlar"], ["🏙️", "Shahar hayoti", "shahardagi yangiliklar"]],
+    topicsB2: [["📈", "Biznes", "biznes va karyera"], ["🔬", "Ilm-fan", "ilmiy kashfiyot"], ["🧠", "Psixologiya", "inson psixologiyasi"], ["🌍", "Ekologiya", "iqlim va atrof-muhit"],
+      ["📰", "Media", "ommaviy axborot va jamiyat"], ["💹", "Iqtisod", "iqtisodiyot va narxlar"], ["🎭", "Madaniyat", "san'at va madaniyat"], ["⚖️", "Huquq va axloq", "huquq va axloqiy tanlov"]],
     random: "Tasodifiy", ownTopic: "yoki o'z mavzungizni yozing...", go: "✍️", recent: "Oxirgi hikoyalar", seeAll: "Hammasi ›",
     writing: "Hikoya yozilmoqda", writingHint: "Odatda 5–15 soniya", stop: "⏹ To'xtatish",
     busy: "😔 AI hozir juda band. Bir daqiqadan so'ng qayta urinib ko'ring.", retry: "🔁 Qayta urinish",
@@ -219,6 +228,10 @@ const T = {
   ru: {
     tabs: { story: "История", words: "Слова", practice: "Тренировка", profile: "Профиль" },
     profile: "👤 Профиль", lvlTitle: "Ваш уровень", toNext: (n, x, need) => `До уровня ${n}: ${x} / ${need} баллов`, maxLevel: "Высший уровень 🎓",
+    syTitle: (l) => `📚 Программа уровня ${l}`, syWords: (m, t, l) => `Освоено слов: ${m} / ${t} · в процессе: ${l}`,
+    syHow: "Слово считается освоенным, если вы верно ответили с первой попытки в 2 разных дня и хотя бы раз написали его сами (вставка или гонка). Истории учат именно эти слова.",
+    syNotReady: "Список слов для этого языка пока не готов — слова по уровню подбирает ИИ.",
+    syGrammar: "Грамматика этого уровня:",
     pointsHow: "Баллы: перевод +1 · вставь слово +2 · гонка +3 · история до конца +10", plus: (n) => `+${n} баллов`,
     testBtn: "🧪 Определить уровень тестом", testTitle: "🧪 Тест на уровень",
     testIntro: "12–20 вопросов. Тест подстраивается под вас: отвечаете верно — вопросы сложнее, ошибаетесь — проще. Если не знаете — жмите «Не знаю»: без угадывания результат точнее.",
@@ -241,6 +254,10 @@ const T = {
     hello: (n) => `Привет${n ? ", " + n : ""}! 👋`, pickTopic: "О чём почитаем сегодня?",
     topics: [["🛒", "Рынок", "покупки на рынке"], ["✈️", "Путешествие", "путешествие"], ["🏠", "Семья", "день с семьёй"], ["⚽", "Спорт", "спорт"],
       ["🍲", "Еда", "готовим еду"], ["💼", "Работа", "день на работе"], ["🏫", "Учёба", "школа или университет"], ["🐱", "Животные", "домашние животные"]],
+    topicsB1: [["🤝", "Собеседование", "собеседование на работу"], ["🏢", "Аренда", "аренда квартиры"], ["🩺", "Здоровье", "на приёме у врача"], ["🧳", "Проблема в поездке", "неожиданная проблема в поездке"],
+      ["📱", "Технологии", "технологии в повседневной жизни"], ["💳", "Деньги и банк", "деньги, банк и расходы"], ["💬", "Отношения", "дружба и отношения"], ["🏙️", "Жизнь города", "новости города"]],
+    topicsB2: [["📈", "Бизнес", "бизнес и карьера"], ["🔬", "Наука", "научное открытие"], ["🧠", "Психология", "психология человека"], ["🌍", "Экология", "климат и окружающая среда"],
+      ["📰", "Медиа", "СМИ и общество"], ["💹", "Экономика", "экономика и цены"], ["🎭", "Культура", "искусство и культура"], ["⚖️", "Право и этика", "право и этический выбор"]],
     random: "Случайная", ownTopic: "или напишите свою тему...", go: "✍️", recent: "Последние истории", seeAll: "Все ›",
     writing: "Пишу историю", writingHint: "Обычно 5–15 секунд", stop: "⏹ Остановить",
     busy: "😔 ИИ сейчас перегружен. Попробуйте через минуту.", retry: "🔁 Повторить",
@@ -267,6 +284,10 @@ const T = {
   en: {
     tabs: { story: "Story", words: "Words", practice: "Practice", profile: "Profile" },
     profile: "👤 Profile", lvlTitle: "Your level", toNext: (n, x, need) => `To ${n}: ${x} / ${need} points`, maxLevel: "Top level 🎓",
+    syTitle: (l) => `📚 ${l} syllabus`, syWords: (m, t, l) => `Words mastered: ${m} / ${t} · learning: ${l}`,
+    syHow: "A word counts as mastered when you get it right on the first try on 2 different days and type it yourself at least once (fill the gap or car race). Stories teach these words.",
+    syNotReady: "The word list for this language isn't ready yet — the AI picks level-appropriate words.",
+    syGrammar: "Grammar at this level:",
     pointsHow: "Points: find the word +1 · fill the gap +2 · car race +3 · finished story +10", plus: (n) => `+${n} points`,
     testBtn: "🧪 Find my level with a test", testTitle: "🧪 Level test",
     testIntro: "12–20 questions. The test adapts to you: right answers make it harder, mistakes make it easier. If you don't know, tap “I don't know” — no guessing gives a more accurate result.",
@@ -289,6 +310,10 @@ const T = {
     hello: (n) => `Hi${n ? ", " + n : ""}! 👋`, pickTopic: "What shall we read about today?",
     topics: [["🛒", "Market", "shopping at the market"], ["✈️", "Travel", "a trip"], ["🏠", "Family", "a day with family"], ["⚽", "Sport", "sport"],
       ["🍲", "Food", "cooking"], ["💼", "Work", "a day at work"], ["🏫", "Study", "school or university"], ["🐱", "Animals", "pets"]],
+    topicsB1: [["🤝", "Job interview", "a job interview"], ["🏢", "Renting", "renting a flat"], ["🩺", "Health", "a visit to the doctor"], ["🧳", "Travel trouble", "an unexpected problem on a trip"],
+      ["📱", "Technology", "technology in daily life"], ["💳", "Money", "money, banks and spending"], ["💬", "Relationships", "friendship and relationships"], ["🏙️", "City life", "news from the city"]],
+    topicsB2: [["📈", "Business", "business and careers"], ["🔬", "Science", "a scientific discovery"], ["🧠", "Psychology", "human psychology"], ["🌍", "Environment", "climate and the environment"],
+      ["📰", "Media", "media and society"], ["💹", "Economy", "the economy and prices"], ["🎭", "Culture", "art and culture"], ["⚖️", "Law & ethics", "law and ethical choices"]],
     random: "Random", ownTopic: "or type your own topic...", go: "✍️", recent: "Recent stories", seeAll: "All ›",
     writing: "Writing a story", writingHint: "Usually 5–15 seconds", stop: "⏹ Stop",
     busy: "😔 The AI is very busy right now. Please try again in a minute.", retry: "🔁 Try again",
@@ -443,14 +468,18 @@ function storyTab() {
 }
 
 /** Mavzu tanlash ekrani. */
+/** Mavzular darajaga qarab: A1–A2 kundalik, B1 hayotiy vaziyatlar, B2+ jamiyat va kasb. */
+const topicsFor = (lvl) => (lvl === "B1" ? L.topicsB1 : lvl === "B2" || lvl === "C1" ? L.topicsB2 : L.topics);
+
 async function pickerView() {
   const me = state.me;
+  const TOPICS = topicsFor(me.prefs?.level);
   $app.innerHTML = `
     <div class="row"><h1 class="grow">${esc(L.hello(me.name))}</h1><span class="hint">🔥 ${me.streak}</span></div>
     <div class="card">
       <h2>${esc(L.pickTopic)}</h2>
       <div class="chips" id="chips">
-        ${L.topics.map(([e, name, t], i) => `<button class="chip" data-i="${i}"><span class="e">${e}</span>${esc(name)}</button>`).join("")}
+        ${TOPICS.map(([e, name, t], i) => `<button class="chip" data-i="${i}"><span class="e">${e}</span>${esc(name)}</button>`).join("")}
         <button class="chip rand" data-i="-1"><span class="e">🎲</span>${esc(L.random)}</button>
       </div>
       <div class="row" style="margin-top:12px"><input type="text" id="topic" class="grow" placeholder="${esc(L.ownTopic)}" maxlength="200" enterkeyhint="go" />
@@ -462,7 +491,7 @@ async function pickerView() {
     const b = e.target.closest("[data-i]"); if (!b) return;
     const i = Number(b.dataset.i);
     haptic();
-    newStory(i < 0 ? null : L.topics[i][2]);
+    newStory(i < 0 ? null : TOPICS[i][2]);
   };
   const $topic = document.getElementById("topic");
   const goTopic = () => { const t = $topic.value.trim(); if (t) { $topic.blur(); newStory(t); } };
@@ -955,9 +984,20 @@ async function profileTab() {
       <div class="hint" style="margin-top:6px;font-size:13px">${esc(L.pointsHow)}</div>
       <button class="wide btn2" id="test" style="margin-top:12px">${esc(L.testBtn)}</button>
     </div>`;
+  const sy = me.syllabus;
+  const syCard = !sy ? "" : `<div class="card">
+      <h2 style="margin-top:0">${esc(L.syTitle(p.level))}</h2>
+      ${sy.ready ? `<div class="progress"><div style="width:${sy.total ? Math.min(100, (sy.mastered / sy.total) * 100) : 0}%"></div></div>
+        <div class="hint">${esc(L.syWords(sy.mastered, sy.total, sy.learning))}</div>
+        <div class="hint" style="margin-top:6px;font-size:13px">${esc(L.syHow)}</div>`
+      : `<div class="hint">${esc(L.syNotReady)}</div>`}
+      ${sy.grammar?.length ? `<div class="hint" style="margin-top:10px">${esc(L.syGrammar)}</div>
+        <ul class="sylist">${sy.grammar.map((g) => `<li>${esc(g)}</li>`).join("")}</ul>` : ""}
+    </div>`;
   const opt = (list, cur, label = (x) => x) => list.map((x) => `<option value="${x}"${x == cur ? " selected" : ""}>${esc(label(x))}</option>`).join("");
   $app.innerHTML = `<h1>${esc(L.hello(me.name))}</h1>
     ${levelCard}
+    ${syCard}
     <div class="card">
       <div class="row"><div class="streak">🔥 ${me.streak}</div><div class="grow hint">${esc(L.streak)}</div></div>
       ${me.streak ? "" : `<div class="hint">${esc(L.noStreak)}</div>`}

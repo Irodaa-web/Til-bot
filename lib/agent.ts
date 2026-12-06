@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Lang, Level, Segment } from "./types.js";
 import { normalizeSegments, rankedCount } from "./render.js";
+import { TOPIC_GUIDE } from "./syllabus.js";
 
 /**
  * Hikoyachi agent.
@@ -68,6 +69,7 @@ The reader knows ${B} and is learning ${T}. ${T} words gradually replace the ${B
 
 Output rules:
 - 5-6 sentences, first person or about one character, ordinary daily life, warm and slightly interesting. Correct, natural ${script}.
+- The reader is a teenager or an adult. Characters and situations come from real adult life (work, study, family, money, friends, travel). Never childish: no fairy tales, no talking animals, no cartoon tone. Keep the LANGUAGE at the reader's level, not the content.
 - Spelling matters: double-check every ${B} word and every ${T} word (for example Uzbek "uchyapmiz", not "ucyapmiz"; words separated by spaces).
 - The ${T} translation must say exactly the same as the ${B} sentence: the same facts, the same tense, nothing added, removed or changed.
 - "sentences": one item per ${B} sentence, in order.
@@ -75,6 +77,7 @@ Output rules:
   - "words": EVERY word of the ${B} sentence, in the original order, nothing skipped.
     - "src": the ${B} word exactly as written in the sentence (no punctuation inside).
     - "tr": its ${T} meaning, usually 1 word (max 3). ${targetForm}
+    - "lemma": the dictionary form of that ${T} word, lowercase (went -> go, children -> child, bigger -> big; a phrasal verb stays whole: woke up -> wake up). "" if "tr" is "".
     - "tier": 1 = very easy to guess (concrete nouns, numbers, colors, pronouns, "and"), 2 = normal, 3 = hard (grammar words, idioms, auxiliary verbs).
     - "punct": punctuation that comes right after this word in the ${B} text ("", ",", ".", "!", "?"). The last word of a sentence must carry the sentence's final punctuation.
 - "title": 2-4 ${B} words starting with one fitting emoji.`;
@@ -97,10 +100,11 @@ const SCHEMA = {
               properties: {
                 src: { type: "string" },
                 tr: { type: "string" },
+                lemma: { type: "string" },
                 tier: { type: "integer" },
                 punct: { type: "string" },
               },
-              required: ["src", "tr", "tier", "punct"],
+              required: ["src", "tr", "lemma", "tier", "punct"],
               additionalProperties: false,
             },
           },
@@ -116,7 +120,7 @@ const SCHEMA = {
 
 interface AgentOutput {
   title: string;
-  sentences: { tr: string; words: { src: string; tr: string; tier: number; punct: string }[] }[];
+  sentences: { tr: string; words: { src: string; tr: string; lemma?: string; tier: number; punct: string }[] }[];
 }
 
 export interface GeneratedStory {
@@ -137,11 +141,25 @@ export const hasAgent = () => agentName() !== null;
 /** Oxirgi javob bergan model (tekshiruv uchun). */
 export let lastModel = "";
 
-function buildPrompt(level: Level, target: Lang, userTopic?: string): string {
+export interface StoryPlan {
+  /** Dasturdan shu hikoyada o'rgatiladigan so'zlar (o'rganilayotgan tilda, lug'at shaklida). */
+  focus?: string[];
+  /** Shu hikoyada ishlatiladigan grammatika (ingliz tili uchun). */
+  grammar?: string;
+}
+
+function buildPrompt(level: Level, target: Lang, userTopic?: string, plan: StoryPlan = {}): string {
+  const T = LANG_EN[target];
   const brief = userTopic
-    ? `Topic requested by the reader (in their words): "${userTopic.slice(0, 200)}". Keep it a simple everyday story.`
-    : `Scene (described in Uzbek): ${pick(SCENES)}. Main character: ${pick(HEROES)}. Mood: ${pick(MOODS)}.`;
-  return `Reader's ${LANG_EN[target]} level: ${level}. ${LEVEL_GUIDE[level]}\n${brief}\nWrite the story now.`;
+    ? `Topic requested by the reader (in their words): "${userTopic.slice(0, 200)}". Keep it a simple everyday story; if the topic needs special vocabulary above the level, tell it with simpler words.`
+    : `Scene (described in Uzbek): ${pick(SCENES)}. Main character: ${pick(HEROES)}. Mood: ${pick(MOODS)}. Suitable topics at this level: ${TOPIC_GUIDE[level]}.`;
+  const lines = [`Reader's ${T} level: ${level}. ${LEVEL_GUIDE[level]}`, brief];
+  if (plan.focus?.length) {
+    lines.push(`Teaching goal: the ${T} translation must naturally use these ${T} words from the ${level} syllabus (any form, each at least once): ${plan.focus.join(", ")}. Build the story around them; do not force words that do not fit — use at least ${Math.min(plan.focus.length, 4)} of them.`);
+  }
+  if (plan.grammar) lines.push(`Grammar to practise in the ${T} translation: ${plan.grammar} (use it in 2-3 sentences, naturally).`);
+  lines.push("Write the story now.");
+  return lines.join("\n");
 }
 
 // ---------------- Google Gemini (bepul) ----------------
@@ -345,7 +363,8 @@ export function toStory(raw: string): GeneratedStory | null {
       if (wi > 0) segs.push({ text: " ", en: "", rank: 0, s: si });
       const tier = [1, 2, 3].includes(w.tier) ? w.tier : 2;
       const rank = en ? tier * 1000 + (Math.imul(++i, 2654435761) >>> 0) % 997 + 1 : 0;
-      segs.push({ text: uz, en, rank, s: si });
+      const lm = en ? String(w.lemma ?? "").trim().toLowerCase().slice(0, 40) : "";
+      segs.push(lm ? { text: uz, en, rank, s: si, lm } : { text: uz, en, rank, s: si });
       const punct = String(w.punct ?? "").trim();
       if (punct) segs.push({ text: punct, en: "", rank: 0, s: si });
     });
@@ -358,12 +377,12 @@ export function toStory(raw: string): GeneratedStory | null {
 
 /** Agent: yangi hikoya yaratadi. Xato bo'lsa null qaytaradi (bot tayyor hikoyaga o'tadi). */
 export async function generateStory(
-  level: Level, userTopic?: string, stop?: AbortSignal, base: Lang = "uz", target: Lang = "en",
+  level: Level, userTopic?: string, stop?: AbortSignal, base: Lang = "uz", target: Lang = "en", plan: StoryPlan = {},
 ): Promise<GeneratedStory | null> {
   const name = agentName();
   if (!name) return null;
   const system = systemPrompt(base, target);
-  const prompt = buildPrompt(level, target, userTopic);
+  const prompt = buildPrompt(level, target, userTopic, plan);
   try {
     const accept = (text: string) => {
       const problem = qualityProblem(text, base);

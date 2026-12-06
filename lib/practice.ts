@@ -17,6 +17,8 @@ export interface PracticeItem {
   /** Saqlangan so'z bo'lsa — uning id si (natija takrorlash jadvaliga yoziladi). */
   wordId?: string;
   saved?: boolean;
+  /** Lug'at shakli (so'zni o'zlashtirish hisobi uchun). */
+  lemma?: string;
 }
 
 const norm = (s: string) => s.toLowerCase().normalize("NFC").replace(/[ʻ’`‘]/g, "'").trim();
@@ -44,6 +46,9 @@ const STOP = new Set([
   "va", "bilan", "uchun", "ham", "edi", "ekan", "bo'ldi", "bo'lib", "u", "men", "sen", "biz", "siz", "ular", "uni", "unga", "menga", "bu", "shu", "juda", "emas",
 ]);
 
+/** Tarjimadan lug'at shakli: kichik harf, artikl/"to"siz. */
+export const lemmaOf = (tr: string) => norm(tr).replace(/^(the|a|an|to) /, "").slice(0, 40);
+
 function usable(tr: string, src: string): boolean {
   const t = norm(tr).replace(/^(the|a|an|to) /, "");
   return t.length >= 2 && /\p{L}/u.test(t) && t !== norm(src) && !STOP.has(t) && !STOP.has(norm(src));
@@ -59,7 +64,7 @@ export function itemsFromStory(story: Story): PracticeItem[] {
     if (!usable(tr, seg.text)) continue;
     const sent = seg.s !== undefined ? story.sentences?.[seg.s] : undefined;
     out.push({
-      key: norm(tr), tr, src: seg.text, hard: seg.rank / total,
+      key: norm(tr), tr, src: seg.text, hard: seg.rank / total, lemma: seg.lm ? norm(seg.lm) : lemmaOf(tr),
       sentence: sent && containsWord(sent, tr) ? sent : undefined,
     });
   }
@@ -70,7 +75,7 @@ export function itemsFromWords(words: Word[]): PracticeItem[] {
   return words
     .filter((w) => usable(w.tr, w.src))
     .map((w) => ({
-      key: norm(w.tr), tr: w.tr, src: w.src, hard: 0.7, wordId: w.id, saved: true,
+      key: norm(w.tr), tr: w.tr, src: w.src, hard: 0.7, wordId: w.id, saved: true, lemma: lemmaOf(w.tr),
       sentence: w.exampleTr && containsWord(w.exampleTr, w.tr) ? w.exampleTr : undefined,
     }));
 }
@@ -87,7 +92,7 @@ export function mergeItems(lists: PracticeItem[][], limit = 80): PracticeItem[] 
       srcSeen.set(s, it.key);
       const old = map.get(it.key);
       if (!old) map.set(it.key, it);
-      else if (it.saved && !old.saved) map.set(it.key, { ...it, sentence: it.sentence ?? old.sentence });
+      else if (it.saved && !old.saved) map.set(it.key, { ...it, sentence: it.sentence ?? old.sentence, lemma: old.lemma ?? it.lemma });
       else if (!old.sentence && it.sentence) old.sentence = it.sentence;
     }
   }
