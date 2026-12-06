@@ -130,6 +130,9 @@
   @keyframes shake { 0%,100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
   .cloze { font-size: 21px; line-height: 1.6; }
   .blank { display: inline-block; min-width: 70px; border-bottom: 3px solid var(--accent); text-align: center; color: var(--accent); font-weight: 700; }
+  .qopts .opt.ok, .qopts .opt.bad { color: var(--text); }
+  .qopts .opt.bad:disabled { opacity: .75; }
+  .sent.hl { background: color-mix(in srgb, var(--ok) 22%, transparent); border-radius: 4px; }
   .sylist { margin: 6px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.5; }
   .chipw { display: inline-block; background: var(--bg); padding: 4px 10px; border-radius: 8px; font-weight: 600; }
   .fb { margin-top: 12px; padding: 12px; border-radius: 10px; font-weight: 600; }
@@ -176,7 +179,7 @@ const T = {
     syHow: "So'z o'zlashtirilgan hisoblanadi: 2 xil kunda birinchi urinishda to'g'ri topsangiz va kamida bir marta o'zingiz yozsangiz (to'ldirish yoki poyga). Hikoyalar shu so'zlarni o'rgatadi.",
     syNotReady: "Bu til uchun so'zlar ro'yxati hali tayyor emas — hikoyalar darajangizga mos so'zlarni AI tanlaydi.",
     syGrammar: "Shu darajadagi grammatika:",
-    pointsHow: "Ball: tarjima +1 · to'ldirish +2 · poyga +3 · hikoya oxirigacha +10", plus: (n) => `+${n} ball`,
+    pointsHow: "Ball: tarjima +1 · to'ldirish +2 · poyga +3 · hikoya oxirigacha +10 · savol +3", plus: (n) => `+${n} ball`,
     testBtn: "🧪 Darajani test bilan aniqlash", testTitle: "🧪 Daraja testi",
     testIntro: "12–20 ta savol. Test javoblaringizga moslashadi: to'g'ri topsangiz qiyinlashadi, xato qilsangiz osonlashadi. Bilmasangiz «Bilmayman»ni bosing — taxmin qilmasangiz natija aniqroq chiqadi.",
     testTime: "Har savolga 60 soniya. Javoblarni server tekshiradi — natija haqqoniy.", timeUp: "⏱ Vaqt tugadi",
@@ -206,6 +209,11 @@ const T = {
     writing: "Hikoya yozilmoqda", writingHint: "Odatda 5–15 soniya", stop: "⏹ To'xtatish",
     busy: "😔 AI hozir juda band. Bir daqiqadan so'ng qayta urinib ko'ring.", retry: "🔁 Qayta urinish",
     words: (c, t) => `${c}/${t} so'z almashdi`, slide: "Surib ko'ring →", tap: "So'zga bosing — tarjimasi chiqadi",
+    quizBtn: "🧠 Tushunish savollari", quizTitle: "🧠 Matnni tushundingizmi?", quizIntro: (n) => `${n} ta savol. Matn quyida — qarab javob bering. Har savolga bitta javob hisoblanadi.`,
+    quizText: "📄 Matn", quizMeaning: (w) => `Bu gapda «${w}» nimani anglatadi?`, quizProof: "Matnda:", quizNext: "Keyingisi ›",
+    quizLoading: "Savollar tayyorlanmoqda…", quizNo: "Bu hikoya uchun savol tuzib bo'lmadi.", quizNotRead: "Avval hikoyani oxirigacha o'qing.",
+    quizAgain: "Qayta yechildi — ball faqat birinchi marta beriladi.", quizRes: (s, t) => `${t} tadan ${s} ta to'g'ri`,
+    readingStat: (r, t) => `O'qib tushunish: ${t ? Math.round((r / t) * 100) : 0}% (${r}/${t})`,
     doneTitle: "🏆 Barakalla!", doneText: "Hikoyani to'liq o'qidingiz.", practice: "🎮 Mashq qilish",
     moreTopic: "➡️ Shu mavzuda yana", nextStory: "➡️ Keyingi hikoya", otherTopic: "🎲 Boshqa mavzu",
     original: "Asl gap", saveWord: "⭐ Saqlash", savedWord: "✅ Saqlandi", already: "⭐ Allaqachon saqlangan",
@@ -232,7 +240,7 @@ const T = {
     syHow: "Слово считается освоенным, если вы верно ответили с первой попытки в 2 разных дня и хотя бы раз написали его сами (вставка или гонка). Истории учат именно эти слова.",
     syNotReady: "Список слов для этого языка пока не готов — слова по уровню подбирает ИИ.",
     syGrammar: "Грамматика этого уровня:",
-    pointsHow: "Баллы: перевод +1 · вставь слово +2 · гонка +3 · история до конца +10", plus: (n) => `+${n} баллов`,
+    pointsHow: "Баллы: перевод +1 · вставь слово +2 · гонка +3 · история до конца +10 · вопрос +3", plus: (n) => `+${n} баллов`,
     testBtn: "🧪 Определить уровень тестом", testTitle: "🧪 Тест на уровень",
     testIntro: "12–20 вопросов. Тест подстраивается под вас: отвечаете верно — вопросы сложнее, ошибаетесь — проще. Если не знаете — жмите «Не знаю»: без угадывания результат точнее.",
     testTime: "На каждый вопрос 60 секунд. Ответы проверяет сервер — результат честный.", timeUp: "⏱ Время вышло",
@@ -262,6 +270,11 @@ const T = {
     writing: "Пишу историю", writingHint: "Обычно 5–15 секунд", stop: "⏹ Остановить",
     busy: "😔 ИИ сейчас перегружен. Попробуйте через минуту.", retry: "🔁 Повторить",
     words: (c, t) => `заменено ${c}/${t} слов`, slide: "Сдвиньте →", tap: "Нажмите на слово — увидите перевод",
+    quizBtn: "🧠 Вопросы на понимание", quizTitle: "🧠 Вы поняли текст?", quizIntro: (n) => `${n} вопроса(ов). Текст ниже — можно смотреть. Засчитывается только первый ответ.`,
+    quizText: "📄 Текст", quizMeaning: (w) => `Что значит «${w}» в этом предложении?`, quizProof: "В тексте:", quizNext: "Дальше ›",
+    quizLoading: "Готовлю вопросы…", quizNo: "Не удалось составить вопросы к этой истории.", quizNotRead: "Сначала дочитайте историю до конца.",
+    quizAgain: "Повторная попытка — баллы даются только за первую.", quizRes: (s, t) => `${s} из ${t} верно`,
+    readingStat: (r, t) => `Понимание текста: ${t ? Math.round((r / t) * 100) : 0}% (${r}/${t})`,
     doneTitle: "🏆 Молодец!", doneText: "Вы прочитали всю историю.", practice: "🎮 Потренироваться",
     moreTopic: "➡️ Ещё на эту тему", nextStory: "➡️ Следующая история", otherTopic: "🎲 Другая тема",
     original: "Оригинал", saveWord: "⭐ Сохранить", savedWord: "✅ Сохранено", already: "⭐ Уже сохранено",
@@ -288,7 +301,7 @@ const T = {
     syHow: "A word counts as mastered when you get it right on the first try on 2 different days and type it yourself at least once (fill the gap or car race). Stories teach these words.",
     syNotReady: "The word list for this language isn't ready yet — the AI picks level-appropriate words.",
     syGrammar: "Grammar at this level:",
-    pointsHow: "Points: find the word +1 · fill the gap +2 · car race +3 · finished story +10", plus: (n) => `+${n} points`,
+    pointsHow: "Points: find the word +1 · fill the gap +2 · car race +3 · finished story +10 · question +3", plus: (n) => `+${n} points`,
     testBtn: "🧪 Find my level with a test", testTitle: "🧪 Level test",
     testIntro: "12–20 questions. The test adapts to you: right answers make it harder, mistakes make it easier. If you don't know, tap “I don't know” — no guessing gives a more accurate result.",
     testTime: "60 seconds per question. Answers are checked on the server, so the result is fair.", timeUp: "⏱ Time is up",
@@ -318,6 +331,11 @@ const T = {
     writing: "Writing a story", writingHint: "Usually 5–15 seconds", stop: "⏹ Stop",
     busy: "😔 The AI is very busy right now. Please try again in a minute.", retry: "🔁 Try again",
     words: (c, t) => `${c}/${t} words switched`, slide: "Slide →", tap: "Tap a word to see its translation",
+    quizBtn: "🧠 Comprehension questions", quizTitle: "🧠 Did you understand?", quizIntro: (n) => `${n} questions. The text is below — you can look back. Only your first answer counts.`,
+    quizText: "📄 Text", quizMeaning: (w) => `What does «${w}» mean in this sentence?`, quizProof: "In the text:", quizNext: "Next ›",
+    quizLoading: "Preparing questions…", quizNo: "Couldn't make questions for this story.", quizNotRead: "Read the story to the end first.",
+    quizAgain: "Second try — points only count the first time.", quizRes: (s, t) => `${s} of ${t} correct`,
+    readingStat: (r, t) => `Reading comprehension: ${t ? Math.round((r / t) * 100) : 0}% (${r}/${t})`,
     doneTitle: "🏆 Well done!", doneText: "You read the whole story.", practice: "🎮 Practise",
     moreTopic: "➡️ More on this topic", nextStory: "➡️ Next story", otherTopic: "🎲 Another topic",
     original: "Original", saveWord: "⭐ Save", savedWord: "✅ Saved", already: "⭐ Already saved",
@@ -619,7 +637,8 @@ function readerView() {
     </div>
     <div id="end" class="card endcard hidden">
       <div class="big">${esc(L.doneTitle)}</div><div class="hint">${esc(L.doneText)}</div>
-      <button class="wide" id="practice">${esc(L.practice)}</button>
+      <button class="wide" id="quiz">${esc(L.quizBtn)}</button>
+      <button class="wide btn2" id="practice">${esc(L.practice)}</button>
       <button class="wide btn2" id="more">${esc(state.topic ? L.moreTopic : L.nextStory)}</button>
       <button class="wide btn2" id="other">${esc(L.otherTopic)}</button>
     </div>
@@ -660,7 +679,7 @@ function readerView() {
     v = Math.max(0, Math.min(total, v));
     if (v === cut) return;
     prev = cut; cut = v; state.cut = v; $range.value = v;
-    if (v >= total) { if (!state.done.has(story.id)) { state.done.add(story.id); storyDone(story.id); } haptic("success"); setTimeout(() => document.getElementById("end").scrollIntoView({ behavior: "smooth", block: "center" }), 150); }
+    if (v >= total) { if (!state.done.has(story.id)) { state.done.add(story.id); state.doneP = storyDone(story.id); } haptic("success"); setTimeout(() => document.getElementById("end")?.scrollIntoView({ behavior: "smooth", block: "center" }), 150); }
     else haptic();
     render();
   }
@@ -668,6 +687,7 @@ function readerView() {
   document.getElementById("plus").onclick = () => setCut(cut + step);
   document.getElementById("minus").onclick = () => setCut(cut - step);
   document.getElementById("practice").onclick = () => { state.tab = "practice"; renderTabs(); practiceHub(story.id); };
+  document.getElementById("quiz").onclick = () => quizView(story);
   document.getElementById("more").onclick = () => newStory(state.topic);
   document.getElementById("other").onclick = () => { state.story = null; pickerView(); setBack(null); };
   $text.onclick = (e) => {
@@ -959,6 +979,66 @@ async function storyDone(storyId) {
     if (r.levelUp) { if (state.me?.prefs) state.me.prefs.level = r.levelUp; state.next = null; setTimeout(() => levelUpView(r.levelUp), 1200); }
   } catch {}
 }
+// ================= 🧠 TUSHUNISH SAVOLLARI =================
+// Savollar o'rganilayotgan tildagi to'liq matn bo'yicha. Javobni server tekshiradi, javobdan keyin dalil-gap ko'rsatiladi.
+async function quizView(story) {
+  const back = () => { state.story = story; readerView(); };
+  setBack(back);
+  window.scrollTo(0, 0);
+  $app.innerHTML = `<p class="center hint" style="margin-top:20vh">⏳ ${esc(L.quizLoading)}</p>`;
+  await state.doneP?.catch(() => {});
+  let z;
+  try { z = await api("POST", "", { action: "quizStart", storyId: story.id }); }
+  catch (e) { showSheet(e.data?.error === "not_read" ? L.quizNotRead : e.status === 409 ? L.quizNo : L.error); return back(); }
+  let i = 0;
+  const textCard = `<details class="card"${z.qs[0]?.word ? "" : " open"}><summary><b>${esc(L.quizText)}</b></summary>
+    <div class="story" style="margin-top:8px">${z.sentences.map((s, k) => `<span class="sent" data-q="${k}">${esc(s)}</span>`).join(" ")}</div></details>`;
+  function ask() {
+    window.scrollTo(0, 0);
+    if (i >= z.qs.length) return quizEnd();
+    const q = z.qs[i];
+    $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.quizTitle)}</h1><span class="hint">${i + 1}/${z.qs.length}</span></div>
+      ${i === 0 ? `<p class="hint">${esc(L.quizIntro(z.qs.length))}${z.counted ? "" : " " + esc(L.quizAgain)}</p>` : ""}
+      <div class="card">
+        ${q.word ? `<p><b>${esc(L.quizMeaning(q.word))}</b></p><p class="story">${esc(q.q)}</p>` : `<p style="font-size:18px"><b>${esc(q.q)}</b></p>`}
+        <div id="opts" class="qopts">${q.options.map((o, k) => `<button class="opt" data-k="${k}">${"ABC"[k]}) ${esc(o)}</button>`).join("")}</div>
+        <div id="proof"></div>
+      </div>${textCard}`;
+    const $opts = document.getElementById("opts");
+    $opts.onclick = async (e) => {
+      const b = e.target.closest("[data-k]"); if (!b) return;
+      $opts.querySelectorAll("button").forEach((x) => (x.disabled = true));
+      let r;
+      try { r = await api("POST", "", { action: "quizAnswer", sid: z.sid, id: q.id, choice: Number(b.dataset.k) }); }
+      catch { showSheet(L.error); $opts.querySelectorAll("button").forEach((x) => (x.disabled = false)); return; }
+      haptic(r.ok ? "success" : "error");
+      if (!r.ok) b.classList.add("bad");
+      $opts.querySelector(`[data-k="${r.answer}"]`).classList.add("ok");
+      document.getElementById("proof").innerHTML = `${q.word ? "" : `<p class="hint" style="margin-top:10px">${esc(L.quizProof)} <i>${esc(z.sentences[r.evidence] ?? "")}</i></p>`}
+        <button class="wide" id="nextQ">${esc(L.quizNext)}</button>`;
+      document.querySelector(`[data-q="${r.evidence}"]`)?.classList.add("hl");
+      document.getElementById("nextQ").onclick = () => { i++; ask(); };
+    };
+  }
+  async function quizEnd() {
+    $app.innerHTML = `<p class="center hint">⏳</p>`;
+    let r;
+    try { r = await api("POST", "", { action: "quizEnd", sid: z.sid }); } catch { showSheet(L.error); return back(); }
+    refreshMe();
+    if (r.xp) showXp(r.xp);
+    if (r.levelUp) { if (state.me?.prefs) state.me.prefs.level = r.levelUp; state.next = null; return levelUpView(r.levelUp); }
+    const pct = r.total ? r.score / r.total : 0;
+    haptic(pct >= 0.7 ? "success" : "warning");
+    $app.innerHTML = `<div class="card endcard" style="margin-top:10vh"><div class="big">${esc(verdict(pct))}</div>
+      <p style="font-size:20px">${esc(L.quizRes(r.score, r.total))}</p>
+      <button class="wide" id="practice">${esc(L.practice)}</button>
+      <button class="wide btn2" id="more">${esc(L.nextStory)}</button></div>`;
+    document.getElementById("practice").onclick = () => { state.tab = "practice"; renderTabs(); practiceHub(story.id); };
+    document.getElementById("more").onclick = () => newStory(state.topic);
+  }
+  ask();
+}
+
 function levelUpView(level) {
   haptic("success");
   setBack(null);
@@ -981,6 +1061,7 @@ async function profileTab() {
         <div style="font-size:28px">${FLAGS[p.base]}→${FLAGS[p.target]}</div></div>
       ${next && lv?.need ? `<div class="progress"><div style="width:${Math.min(100, (lv.xp / lv.need) * 100)}%"></div></div>
         <div class="hint">${esc(L.toNext(next, lv.xp, lv.need))}</div>` : `<div class="hint">${esc(L.maxLevel)}</div>`}
+      ${lv?.reading?.total ? `<div class="hint" style="margin-top:6px">${esc(L.readingStat(lv.reading.right, lv.reading.total))}</div>` : ""}
       <div class="hint" style="margin-top:6px;font-size:13px">${esc(L.pointsHow)}</div>
       <button class="wide btn2" id="test" style="margin-top:12px">${esc(L.testBtn)}</button>
     </div>`;

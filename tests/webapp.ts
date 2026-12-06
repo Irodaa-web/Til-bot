@@ -451,6 +451,61 @@ assert.deepEqual(its.map((x) => x.lemma), ["work", "book"], "lug'at shakli: lm y
 me = await (await GET(req("GET", "action=me"))).json();
 assert.ok(me.syllabus && me.syllabus.ready && me.syllabus.total > 0 && me.syllabus.grammar.length > 0, "profilda daraja dasturi");
 
+
+// ---- 🧠 tushunish savollari ----
+{
+  const qz = await import("../lib/quiz.js");
+  const good = JSON.stringify({ questions: [
+    { type: "detail", q: "Where did Ali go?", options: ["To the bank", "To the market", "Home"], answer: 1, evidence: 0 },
+    { type: "detail", q: "Dup?", options: ["a", "A", "b"], answer: 0, evidence: 0 },
+    { type: "detail", q: "Bad evidence", options: ["a", "b", "c"], answer: 0, evidence: 9 },
+    { type: "detail", q: "Bad answer", options: ["a", "b", "c"], answer: 3, evidence: 0 },
+  ] });
+  const pq = qz.parseQuiz(good, 3)!;
+  assert.equal(pq.length, 1, "takror variant, noto'g'ri dalil yoki javob — tashlanadi");
+
+  const { offlineStory } = await import("../lib/offline.js");
+  const os = offlineStory(5)!;
+  const wq = qz.wordsQuiz(os, 3);
+  assert.ok(wq.length >= 2, "AI siz ham savollar bor");
+  for (const q of wq) {
+    const seg = os.segments.find((x) => x.en === q.word && x.text === q.options[q.answer]);
+    assert.ok(seg, "zaxira savol javobi hikoyaning o'z ma'lumotidan");
+    assert.equal(new Set(q.options).size, 3);
+  }
+  const st = qz.startQuiz({ storyId: "x", source: "ai", questions: pq });
+  assert.equal(st.questions[0].options[st.questions[0].answer], "To the market", "aralashtirilganda ham javob to'g'ri");
+
+  // API: hikoya o'qilmaguncha savol yo'q
+  await POST(req("POST", "", { action: "prefs", base: "uz", target: "en", level: os.level, step: 5 }));
+  let r = await POST(req("POST", "", { action: "quizStart", storyId: os.id }));
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).error, "not_read");
+  await POST(req("POST", "", { action: "storyDone", storyId: os.id }));
+  r = await POST(req("POST", "", { action: "quizStart", storyId: os.id }));
+  assert.equal(r.status, 200);
+  const z = await r.json();
+  assert.ok(z.qs.length >= 2 && z.counted && z.sentences.length >= 3);
+  assert.ok(!JSON.stringify(z.qs).includes("answer") && !JSON.stringify(z.qs).includes("evidence"), "javob ilovaga yuborilmaydi");
+  let right = 0;
+  for (const q of z.qs) {
+    const a = await (await POST(req("POST", "", { action: "quizAnswer", sid: z.sid, id: q.id, choice: 0 }))).json();
+    if (a.ok) right++;
+    assert.ok(Number.isInteger(a.answer) && Number.isInteger(a.evidence));
+    const again = await POST(req("POST", "", { action: "quizAnswer", sid: z.sid, id: q.id, choice: a.answer }));
+    assert.equal(again.status, 400, "ikkinchi javob qabul qilinmaydi");
+  }
+  const end = await (await POST(req("POST", "", { action: "quizEnd", sid: z.sid }))).json();
+  assert.equal(end.score, right); assert.equal(end.xp, right * 3);
+  assert.equal((await (await POST(req("POST", "", { action: "quizEnd", sid: z.sid }))).json()).xp, 0, "qayta tugatish — ball yo'q");
+  const z2 = await (await POST(req("POST", "", { action: "quizStart", storyId: os.id }))).json();
+  assert.equal(z2.counted, false);
+  for (const q of z2.qs) await POST(req("POST", "", { action: "quizAnswer", sid: z2.sid, id: q.id, choice: 0 }));
+  assert.equal((await (await POST(req("POST", "", { action: "quizEnd", sid: z2.sid }))).json()).xp, 0, "bir hikoya — bir marta ball");
+  const meQ = await (await GET(req("GET", "action=me"))).json();
+  assert.deepEqual(meQ.level.reading, { right, total: z.qs.length }, "o'qib tushunish statistikasi");
+}
+
 // ---- chatda test tugmasi ----
 const { t: tx } = await import("../lib/i18n.js");
 calls.length = 0;

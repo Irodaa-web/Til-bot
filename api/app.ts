@@ -7,6 +7,7 @@ import { streak, verifyInitData } from "../lib/webapp.js";
 import { countWords, deleteWord, dueWords, listWords, reviewWord, saveWord } from "../lib/words.js";
 import { addHistory, listHistory } from "../lib/history.js";
 import { generateStory } from "../lib/agent.js";
+import { answerQuiz, finishQuiz, getQuiz, quizView, startQuiz, type QuizState } from "../lib/quiz.js";
 import { markSeen, recordResults, storyPlan, syllabusProgress } from "../lib/vocab.js";
 import { GRAMMAR_EN, hasWordList } from "../lib/syllabus.js";
 import { randomOfflineStory } from "../lib/offline.js";
@@ -86,7 +87,7 @@ export async function GET(request: Request): Promise<Response> {
     });
     const progress = prefs ? await getProgress(user.id, prefs.level).catch(() => null) : null;
     const level = progress
-      ? { xp: progress.xp, need: Number.isFinite(LEVEL_UP[progress.level]) ? LEVEL_UP[progress.level] : null, next: nextLevel(progress.level), totals: progress.totals, points: POINTS }
+      ? { xp: progress.xp, need: Number.isFinite(LEVEL_UP[progress.level]) ? LEVEL_UP[progress.level] : null, next: nextLevel(progress.level), totals: progress.totals, points: POINTS, reading: progress.reading ?? { right: 0, total: 0 } }
       : null;
     let syllabus = null;
     if (prefs) {
@@ -280,6 +281,56 @@ export async function POST(request: Request): Promise<Response> {
     if (!r) return json({ ok: true, xp: 0, levelUp: null });
     if (r.levelUp) await savePrefs(user.id, { ...prefs, level: r.levelUp });
     return json({ ok: true, xp: POINTS.story, levelUp: r.levelUp });
+  }
+
+  // ---------- 🧠 tushunish savollari (hikoya oxirigacha o'qilgandan keyin) ----------
+  if (body.action === "quizStart") {
+    const prefs = await loadPrefs(user.id);
+    if (!prefs) return json({ error: "no_prefs" }, 409);
+    const story = typeof body.storyId === "string" ? await getStory(body.storyId) : null;
+    if (!story) return json({ error: "not_found" }, 404);
+    const progress = await getProgress(user.id, prefs.level);
+    // avval hikoyani oxirigacha o'qish kerak
+    if (!progress.stories?.includes(story.id)) return json({ error: "not_read" }, 409);
+    const quiz = await getQuiz(story);
+    if (!quiz) return json({ error: "no_quiz" }, 409);
+    const st = startQuiz(quiz);
+    const sid = await createSession(user.id, "quiz", st);
+    return json({
+      sid, source: quiz.source, sentences: story.sentences ?? [], qs: quizView(st),
+      counted: !progress.quizzes?.includes(story.id), // qayta yechilsa ball berilmaydi
+    });
+  }
+
+  if (body.action === "quizAnswer") {
+    const s = await loadSession<QuizState>(user.id, "quiz", body.sid);
+    if (!s) return json({ error: "not_found" }, 404);
+    const r = answerQuiz(s.data, Number(body.id), Number(body.choice));
+    if (!r) return json({ error: "bad_request" }, 400);
+    await saveSession(s);
+    return json(r);
+  }
+
+  if (body.action === "quizEnd") {
+    const s = await loadSession<QuizState>(user.id, "quiz", body.sid);
+    if (!s) return json({ error: "not_found" }, 404);
+    const st = s.data;
+    if (st.result) return json({ ...st.result, xp: 0, levelUp: null });
+    const result = finishQuiz(st);
+    st.done = true; st.result = result;
+    await saveSession(s);
+    const prefs = await loadPrefs(user.id);
+    let xp = 0, levelUp = null;
+    if (prefs) {
+      const r = await addProgress(user.id, prefs.level, "quiz", result.score, st.storyId, result.total);
+      if (r) {
+        xp = result.score * POINTS.quiz;
+        levelUp = r.levelUp;
+        if (levelUp) await savePrefs(user.id, { ...prefs, level: levelUp });
+      }
+    }
+    void markActive(user.id).catch(() => {});
+    return json({ ...result, xp, levelUp });
   }
 
   // ---------- 🧪 daraja testi (javoblar serverda) ----------
