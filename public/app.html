@@ -225,9 +225,13 @@
   .note { font-size: 13px; color: var(--hint); line-height: 1.5; }
   /* ===== mashina o'yini: yuqoridan ko'rinish ===== */
   .race { --lawn1: #6f9a55; --lawn2: #7ba761; --asph: #3b3e44; --asph2: #33363b; --curb: #e6dccb; --paint: #f4ecd8;
-    position: relative; height: clamp(320px, 52vh, 420px); margin: 0 -6px; border-radius: 26px; overflow: hidden; isolation: isolate;
+    position: relative; flex: 1; min-height: 0; border-radius: 26px; overflow: hidden; isolation: isolate;
     border: 1px solid var(--stroke2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), var(--sh2); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
   :root[data-theme="dark"] .race { --lawn1: #2f4a2a; --lawn2: #355230; --asph: #24262b; --asph2: #1f2125; --curb: #9c9282; --paint: #d9cfb8; }
+  .racewrap { position: fixed; left: 0; right: 0; top: 0; height: 100vh; z-index: 15; display: flex; flex-direction: column; gap: 10px;
+    padding: 12px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); will-change: transform; }
+  html.ingame, html.ingame body { overflow: hidden; overscroll-behavior: none; }
+  html.ingame .tabs, html.ingame .sheet { display: none; }
   .race .lawn { position: absolute; inset: 0; background: repeating-linear-gradient(180deg, var(--lawn1) 0 46px, var(--lawn2) 46px 92px); background-position-y: var(--off, 0px); }
   .race .lawn::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 70% at 50% 0%, transparent 55%, rgba(0,0,0,.22)); }
   .race .road { position: absolute; top: 0; bottom: 0; left: 21%; right: 21%; background: linear-gradient(90deg, var(--asph2), var(--asph) 18%, var(--asph) 82%, var(--asph2));
@@ -240,7 +244,7 @@
     box-shadow: 7px 10px 12px rgba(0,0,0,.28), inset -4px -6px 10px rgba(0,0,0,.18); }
   .race .tree.hedge { border-radius: 40%; background: radial-gradient(circle at 40% 30%, #86b363, #4b7a39 60%, #35602b); }
   :root[data-theme="dark"] .race .tree { filter: brightness(.7) saturate(.85); }
-  .race .crate { position: absolute; left: 0; top: 0; width: 50px; height: 50px; margin-left: -25px; will-change: transform; filter: drop-shadow(5px 8px 6px rgba(0,0,0,.35)); }
+  .race .crate { position: absolute; left: 0; top: 0; width: calc(50px * var(--k, 1)); height: calc(50px * var(--k, 1)); margin-left: calc(-25px * var(--k, 1)); will-change: transform; filter: drop-shadow(5px 8px 6px rgba(0,0,0,.35)); }
   .race .crate svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .race .crate .lid { transform-box: fill-box; transform-origin: 70% 20%; transition: transform .38s cubic-bezier(.3,.7,.3,1), opacity .38s; }
   .race .crate.open .lid { transform: translate(18px, -26px) rotate(28deg) scale(1.08); opacity: 0; }
@@ -248,7 +252,7 @@
   .race .crate svg { transition: transform .3s; } .race .crate.gone svg { transform: scale(.6); }
   .race .chip { position: absolute; left: 50%; top: 50%; width: 6px; height: 3px; border-radius: 1px; background: #c9935a; animation: chip .55s ease-out forwards; }
   @keyframes chip { from { transform: translate(-50%,-50%) rotate(0); opacity: 1; } to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--r)); opacity: 0; } }
-  .race .car { position: absolute; bottom: 16px; left: 0; width: 46px; height: 92px; margin-left: -23px; z-index: 3; transition: left .55s cubic-bezier(.45,0,.25,1); will-change: left; }
+  .race .car { position: absolute; bottom: calc(16px * var(--k, 1)); left: 0; width: calc(46px * var(--k, 1)); height: calc(92px * var(--k, 1)); margin-left: calc(-23px * var(--k, 1)); z-index: 3; transition: left .55s cubic-bezier(.45,0,.25,1); will-change: left; }
   .race .car svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 9px 7px rgba(0,0,0,.42)) drop-shadow(0 2px 2px rgba(0,0,0,.25)); }
   .race .car .body { transform-origin: 50% 60%; }
   .race.run .car .body { animation: idle .18s linear infinite alternate; }
@@ -257,12 +261,12 @@
   @keyframes steerL { 40% { transform: rotate(-9deg); } 100% { transform: none; } } @keyframes steerR { 40% { transform: rotate(9deg); } 100% { transform: none; } }
   .race .car.bump .body { animation: carBump .5s; }
   @keyframes carBump { 0%,100% { transform: none; } 20% { transform: translateY(5px) rotate(-5deg); } 45% { transform: translateY(2px) rotate(4deg); } 70% { transform: rotate(-2deg); } }
-  .race .beam { position: absolute; bottom: 74px; left: 50%; width: 76px; height: 140px; margin-left: -38px; pointer-events: none; opacity: 0;
+  .race .beam { position: absolute; bottom: 80%; left: 50%; width: 76px; height: 140px; margin-left: -38px; pointer-events: none; opacity: 0;
     background: radial-gradient(34% 62% at 32% 100%, rgba(255,240,190,.4), transparent), radial-gradient(34% 62% at 68% 100%, rgba(255,240,190,.4), transparent);
     -webkit-mask: linear-gradient(to top, transparent, #000 18%, #000 55%, transparent); mask: linear-gradient(to top, transparent, #000 18%, #000 55%, transparent); }
   :root[data-theme="dark"] .race .beam { opacity: 1; }
   /* qutidan qalqib chiqadigan so'z kartochkasi */
-  .race .wcard { position: absolute; left: 50%; bottom: 182px; z-index: 5; min-width: 200px; max-width: 80%; padding: 12px 20px 14px; text-align: center; border-radius: 20px;
+  .race .wcard { position: absolute; left: 50%; bottom: calc(182px * var(--k, 1)); z-index: 8; min-width: 200px; max-width: 80%; padding: 12px 20px 14px; text-align: center; border-radius: 20px;
     background: color-mix(in srgb, var(--bg) 94%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5);
     border: 1px solid var(--stroke2); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 2px 6px rgba(0,0,0,.12), 0 22px 40px -14px rgba(0,0,0,.5);
     transform: translateX(-50%); opacity: 0; pointer-events: none; }
@@ -293,11 +297,16 @@
   .race .startov p { margin: 0 0 14px; font-size: 14px; color: var(--hint); }
   .race .flash { position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0; background: radial-gradient(60% 50% at 50% 70%, color-mix(in srgb, var(--bad) 45%, transparent), transparent); }
   .race .flash.on { animation: flash .5s; } @keyframes flash { 30% { opacity: 1; } }
-  .rpanel { display: flex; gap: 8px; margin-top: 14px; align-items: center; }
+  .rpanel { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
   .rpanel input.answer { margin: 0; font-size: 18px; padding: 13px 15px; }
   .rpanel button { width: 52px; height: 52px; padding: 0; flex-shrink: 0; border-radius: 16px; }
   .rpanel button .ic { width: 22px; height: 22px; }
-  .rnote { text-align: center; font-size: 13px; color: var(--hint); margin-top: 10px; min-height: 20px; }
+  /* past ekran (klaviatura ochiq, kichik telefon): kartochka ixcham */
+  .race.compact .wcard { padding: 8px 16px 10px; min-width: 170px; border-radius: 16px; }
+  .race.compact .wcard .caps { display: none; }
+  .race.compact .wcard .ww { font-size: 20px; margin-top: 0; }
+  .race.compact .wcard .wa { margin-top: 5px; padding-top: 5px; font-size: 15px; }
+  .race.compact .rhud { top: 8px; left: 8px; right: 8px; } .race.compact .pill { padding: 4px 10px; font-size: 13px; }
   h1 > .ic:first-child { display: none; }
   .hidden { display: none !important; }
   .days { display: flex; gap: 5px; margin-top: 12px; }
@@ -1179,13 +1188,27 @@ const CRATE = `<svg viewBox="0 0 50 50" aria-hidden="true">
 function carGame(g) {
   const qs = g.qs;
   const LANES = ["35.5%", "64.5%"];
-  let lives = 3, idx = 0, raf = 0, speed = 150, off = 0, last = 0, running = false, asking = false, busy = false, lane = 1, crateY = -80;
-  const stop = () => { cancelAnimationFrame(raf); running = false; };
+  let lives = 3, idx = 0, raf = 0, speed = 150, off = 0, last = 0, running = false, asking = false, busy = false, lane = 1, crateY = -80, dist = 0, k = 1;
+  const vv = window.visualViewport;
+  // Klaviatura ochilganda telefon sahifani yuqoriga suradi — o'yinni ko'rinib turgan maydonga mahkamlaymiz:
+  // oyna siljimaydi, faqat kichrayadi, javob maydoni esa doim klaviatura ustida turadi.
+  const fit = () => {
+    if (!$rw?.isConnected) return;
+    const h = vv ? vv.height : window.innerHeight, top = vv ? vv.offsetTop : 0;
+    $rw.style.height = `${h}px`; $rw.style.transform = `translateY(${top}px)`;
+  };
+  const keepTop = () => { if (window.scrollY) window.scrollTo(0, 0); fit(); };
+  const stop = () => {
+    cancelAnimationFrame(raf); running = false;
+    vv?.removeEventListener("resize", fit); vv?.removeEventListener("scroll", fit); window.removeEventListener("scroll", keepTop);
+    document.documentElement.classList.remove("ingame");
+    try { tg.enableVerticalSwipes?.(); } catch {}
+  };
   setBack(() => { stop(); practiceHub(prac.storyId); });
   prac.stop = stop;
   window.scrollTo(0, 0);
   const heart = ic("heart");
-  $app.innerHTML = `<div class="race" id="scene">
+  $app.innerHTML = `<div class="racewrap" id="rw"><div class="race" id="scene">
       <div class="lawn"></div><div class="road"></div><div id="trees"></div>
       <div class="crate" id="box" style="left:${LANES[1]};transform:translateY(-90px)">${CRATE}</div>
       <div class="car" id="car" style="left:${LANES[1]}"><div class="beam"></div>${MUSTANG}</div>
@@ -1195,11 +1218,14 @@ function carGame(g) {
       <div class="startov" id="startov"><div class="card"><h2>${esc(L.gCar.replace(/^\S+\s/, ""))}</h2><p>${esc(L.gCarD)}</p><button class="wide" id="start">${esc(L.carStart)}</button></div></div>
     </div>
     <div class="rpanel"><input class="answer" type="text" id="ans" placeholder="${esc(L.carType)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
-      <button id="go" aria-label="${esc(L.check)}">${ic("send")}</button></div>
-    <div class="rnote" id="rnote"></div>`;
+      <button id="go" aria-label="${esc(L.check)}">${ic("send")}</button></div></div>`;
   const $scene = document.getElementById("scene"), $box = document.getElementById("box"), $car = document.getElementById("car");
-  const $card = document.getElementById("wcard"), $ans = document.getElementById("ans"), $note = document.getElementById("rnote");
+  const $card = document.getElementById("wcard"), $ans = document.getElementById("ans"), $rw = document.getElementById("rw");
   const $trees = document.getElementById("trees");
+  document.documentElement.classList.add("ingame");
+  try { tg.disableVerticalSwipes?.(); } catch {} // o'yin paytida pastga surish ilovani yopib qo'ymasin
+  vv?.addEventListener("resize", fit); vv?.addEventListener("scroll", fit); window.addEventListener("scroll", keepTop);
+  fit();
 
   // yo'l chetidagi daraxtlar va butalar (ikki tomonda, cheksiz aylanadi)
   const trees = [];
@@ -1223,20 +1249,24 @@ function carGame(g) {
   }
   function frame(t) {
     const dt = last ? Math.min(0.05, (t - last) / 1000) : 0; last = t;
+    const H = $scene.clientHeight;
+    const nk = Math.round(Math.max(0.66, Math.min(1, H / 330)) * 100) / 100; // past ekranda mashina va quti kichrayadi
+    if (nk !== k) { k = nk; $scene.style.setProperty("--k", k); $scene.classList.toggle("compact", H < 300); }
+    const stopY = H - 170 * k; // quti mashina tumshug'iga yetadigan joy
     if (running) {
-      const H = $scene.clientHeight, d = speed * dt;
-      off += d; crateY += d;
+      const d = speed * dt * Math.max(1, H / 400); // baland ekranda ham qutigacha vaqt bir xil
+      off += d; dist -= d;
       for (const tr of trees) if (tr.y > H + 10) { tr.y -= H + 110 + Math.random() * 60; placeX(tr); } else tr.y += d;
-      const stopY = H - 16 - 92 - 12 - 50; // quti mashina tumshug'iga yetdi
-      if (crateY >= stopY) { crateY = stopY; running = false; $scene.classList.remove("run"); reach(); }
+      if (dist <= 0) { dist = 0; running = false; $scene.classList.remove("run"); reach(); }
     }
+    crateY = stopY - dist;
     render();
     raf = requestAnimationFrame(frame);
   }
   function drive() { running = true; last = 0; $scene.classList.add("run"); }
   function spawn() {
     const nl = Math.random() < 0.5 ? 0 : 1;
-    crateY = -70;
+    dist = $scene.clientHeight - 170 * k + 70;
     $box.className = "crate"; $box.innerHTML = CRATE; $box.style.left = LANES[nl];
     if (nl !== lane) { // mashina qutining yo'lagiga silliq buriladi
       $car.classList.remove("steer-l", "steer-r", "bump"); void $car.offsetWidth;
@@ -1261,7 +1291,7 @@ function carGame(g) {
     $card.className = "wcard";
     $card.innerHTML = `<div class="caps">${ic("package")}${esc(L.carType)}</div><div class="ww">${esc(it.src)}</div><div class="wa" id="wa"></div>`;
     void $card.offsetWidth; $card.classList.add("show");
-    $ans.value = ""; $note.textContent = "";
+    $ans.value = "";
     if (document.activeElement !== $ans) $ans.focus({ preventScroll: true });
   }
   async function submit() {
@@ -1274,7 +1304,6 @@ function carGame(g) {
     const ok = r.result !== "wrong"; // poygada bitta harf xato kechiriladi (lekin ball faqat to'g'ri yozilganiga)
     $card.classList.add(r.result === "ok" ? "ok" : ok ? "close" : "bad");
     document.getElementById("wa").innerHTML = `${ic(ok ? "check" : "x")}<span>${esc(r.answer || "")}</span>`;
-    $note.textContent = r.result === "ok" ? L.correct : ok ? L.close(r.answer) : L.wrongAns(r.answer);
     if (ok) haptic("success");
     else {
       lives--; haptic("error");
@@ -1300,7 +1329,7 @@ function carGame(g) {
     $ans.focus({ preventScroll: true });
     spawn(); drive();
   };
-  render();
+  dist = 99999; // boshlanishda quti ko'rinmaydi
   raf = requestAnimationFrame(frame);
 }
 
