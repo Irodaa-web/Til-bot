@@ -15,7 +15,8 @@ import { randomOfflineStory } from "../lib/offline.js";
 import { newId, saveStory } from "../lib/store.js";
 import { itemsFromStory, itemsFromWords, mergeItems } from "../lib/practice.js";
 import { answerQuestion, bankKey, estimate, finishTest, isBankQuestion, makeTest, nextQuestion, startTest, TIME_LIMIT, withoutBad, type TestState } from "../lib/leveltest.js";
-import { buildGame, checkChoice, checkTyped, finishGame, gameView, isGame, type GameState } from "../lib/games.js";
+import { baseCandidates, buildGame, checkChoice, checkTyped, finishGame, gameView, isGame, usesBaseForm, type GameState } from "../lib/games.js";
+import { baseForms, pairKey } from "../lib/baseforms.js";
 import { createSession, loadSession, saveSession } from "../lib/sessions.js";
 import { addProgress, allowLevel, getProgress, POINTS, saveProgress, setUnlocked, unlockedLevel } from "../lib/progress.js";
 import { answerExam, examStatus, examView, finishExam, makeExam, startExam, EXAM, type ExamState } from "../lib/exam.js";
@@ -231,7 +232,13 @@ export async function POST(request: Request): Promise<Response> {
     if (!prefs) return json({ error: "no_prefs" }, 409);
     if (!isGame(body.game)) return json({ error: "bad_request" }, 400);
     const story = typeof body.story === "string" ? body.story : null;
-    const st = buildGame(body.game, mergeItems(await practiceLists(user.id, prefs, story)));
+    let items = mergeItems(await practiceLists(user.id, prefs, story));
+    if (usesBaseForm(body.game)) { // so'zlar qo'shimchasiz, lug'at shaklida (turadi → turmoq / wake up)
+      items = baseCandidates(body.game, items);
+      const bf = await baseForms(prefs.base, prefs.target, items).catch(() => new Map());
+      items = items.map((x) => { const b = bf.get(pairKey(prefs.base, prefs.target, x)); return b ? { ...x, src: b.src, tr: b.tr } : x; });
+    }
+    const st = buildGame(body.game, items);
     if (!st) return json({ error: "too_few" }, 409);
     const sid = await createSession(user.id, "game", st);
     return json({ sid, game: st.game, target: prefs.target, ...gameView(st) });

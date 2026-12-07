@@ -107,7 +107,7 @@ export function normalizeAnswer(s: string): string {
     .replace(/[.,!?;:«»"()]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
-    .replace(/^(the|a|an) /, "");
+    .replace(/^(the|a|an|to) /, ""); // "to wake up" = "wake up"
 }
 
 export function levenshtein(a: string, b: string): number {

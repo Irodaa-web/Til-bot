@@ -577,4 +577,32 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   assert.equal((await (await GET(req("GET", "action=me"))).json()).prefs.age, undefined);
 }
 
+// ---- 📖 tarjimani top va poyga: so'zlar lug'at shaklida (turadi → turmoq / wake up) ----
+{
+  const bfm = await import("../lib/baseforms.js");
+  assert.deepEqual(bfm.parseBase('{"items":[{"src":"turmoq","tr":"wake up"}]}', 1), [{ src: "turmoq", tr: "wake up" }]);
+  assert.equal(bfm.parseBase('{"items":[{"src":"turmoq","tr":""}]}', 1), null, "bo'sh javob qabul qilinmaydi");
+  assert.equal(bfm.parseBase('{"items":[]}', 1), null, "soni mos kelmasa — rad");
+  let asked = 0;
+  bfm.setAskAi(async (_b, _t, pairs) => { asked += pairs.length; return pairs.map((p) => ({ src: `L:${p.src}`, tr: `base ${p.tr}` })); });
+  const gmB = await startG("car");
+  const sB: any = await loadSession(555, "game", gmB.sid);
+  assert.ok(gmB.qs.every((q: any) => q.src.startsWith("L:")), "poygada so'z lug'at shaklida");
+  assert.ok(sB.data.items.every((x: any) => x.tr.startsWith("base ")), "javob ham lug'at shaklida");
+  assert.equal((await chk({ sid: gmB.sid, id: 0, answer: sB.data.items[0].tr })).result, "ok");
+  const firstAsk = asked;
+  const gmM = await startG("match");
+  const sM: any = await loadSession(555, "game", gmM.sid);
+  assert.ok(gmM.qs.every((q: any) => q.src.startsWith("L:") && q.options.every((o: string) => o.startsWith("base "))), "tarjimani topda ham");
+  assert.ok(sM.data.items.every((x: any) => x.options[x.answer] === x.tr));
+  assert.ok(asked - firstAsk < 30, "keshdagi so'zlar AI'dan qayta so'ralmaydi");
+  const gcB = await startG("cloze");
+  const scB: any = await loadSession(555, "game", gcB.sid);
+  assert.ok(scB.data.items.every((x: any) => !x.tr.startsWith("base ")), "to'ldirishda gapdagi shakl qoladi");
+  // AI javob bermasa — asl shakl (ikkala tomon bir xil zamonda)
+  bfm.setAskAi(async () => null);
+  const { checkAnswer } = await import("../lib/practice.js");
+  assert.equal(checkAnswer("to wake up", "wake up"), "ok", "'to' bilan yozilsa ham to'g'ri");
+}
+
 console.log("✅ webapp test o'tdi");

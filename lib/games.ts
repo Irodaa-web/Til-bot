@@ -51,6 +51,19 @@ export function splitCloze(sentence: string, word: string): { before: string; an
   return { before: sentence.slice(0, start), answer: m[2], after: sentence.slice(start + m[2].length) };
 }
 
+const savedFirst = (a: PracticeItem, b: PracticeItem) => (b.saved ? 1 : 0) - (a.saved ? 1 : 0);
+
+/**
+ * Tarjimani top va poyga so'zlarni lug'at shaklida beradi (turadi → turmoq / wake up).
+ * Shu o'yinlar uchun lug'at shakliga keltiriladigan nomzodlar — AI so'rovi kichik bo'lsin.
+ */
+export const usesBaseForm = (game: Game) => game !== "cloze";
+export function baseCandidates(game: Game, items: PracticeItem[]): PracticeItem[] {
+  if (game === "match") return shuffle(items).sort(savedFirst).slice(0, 30);
+  if (game === "car") return [...items].sort((a, b) => b.hard - a.hard).slice(0, 16);
+  return items;
+}
+
 /** O'yin uchun so'zlarni tanlaydi. Kam bo'lsa — null. */
 export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
   let picked: GameItem[];
@@ -59,7 +72,7 @@ export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
     const low = (s: string) => s.toLowerCase().trim();
     const pool = [...new Map(items.map((x) => [low(x.tr), x])).values()];
     if (pool.length < 5) return null;
-    picked = shuffle(pool).sort((a, b) => (b.saved ? 1 : 0) - (a.saved ? 1 : 0)).slice(0, 10).map((x) => {
+    picked = shuffle(pool).sort(savedFirst).slice(0, 10).map((x) => {
       const wrong = shuffle(pool.filter((y) => low(y.tr) !== low(x.tr) && low(y.src) !== low(x.src))).slice(0, 4).map((y) => y.tr);
       const options = shuffle([x.tr, ...wrong]);
       return { tr: x.tr, src: x.src, wordId: x.wordId, lemma: x.lemma, options, answer: options.indexOf(x.tr) };
@@ -73,7 +86,10 @@ export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
     if (picked.length < 2) return null;
   } else {
     // poyga: eng qiyin 10 ta so'z
-    picked = shuffle([...items].sort((a, b) => b.hard - a.hard).slice(0, 10)).map((x) => ({ tr: x.tr, src: x.src, wordId: x.wordId, lemma: x.lemma }));
+    // lug'at shaklida ikki so'z bir xil bo'lib qolishi mumkin (went, goes → go) — takrorlanmasin
+    const low = (s: string) => s.toLowerCase().trim();
+    const pool = [...new Map([...items].sort((a, b) => b.hard - a.hard).map((x) => [low(x.tr), x])).values()];
+    picked = shuffle(pool.slice(0, 10)).map((x) => ({ tr: x.tr, src: x.src, wordId: x.wordId, lemma: x.lemma }));
     if (picked.length < 4) return null;
   }
   return { game, items: picked, first: picked.map(() => null), solved: picked.map(() => false), mistakes: 0, done: false };
