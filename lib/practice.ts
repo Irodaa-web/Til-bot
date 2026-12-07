@@ -19,6 +19,8 @@ export interface PracticeItem {
   saved?: boolean;
   /** Lug'at shakli (so'zni o'zlashtirish hisobi uchun). */
   lemma?: string;
+  /** Juftlikning lug'at shakli (uyg'ondim — woke up → uyg'onmoq — wake up), hikoya yaratilganda AI bergan bo'lsa. */
+  base?: { src: string; tr: string };
 }
 
 const norm = (s: string) => s.toLowerCase().normalize("NFC").replace(/[ʻ’`‘]/g, "'").trim();
@@ -63,9 +65,10 @@ export function itemsFromStory(story: Story): PracticeItem[] {
     const tr = cleanTr(seg.en, base);
     if (!usable(tr, seg.text)) continue;
     const sent = seg.s !== undefined ? story.sentences?.[seg.s] : undefined;
+    const bf = seg.sl && seg.lm ? { src: seg.sl, tr: seg.lm } : undefined;
     out.push({
       key: norm(tr), tr, src: seg.text, hard: seg.rank / total, lemma: seg.lm ? norm(seg.lm) : lemmaOf(tr),
-      sentence: sent && containsWord(sent, tr) ? sent : undefined,
+      sentence: sent && containsWord(sent, tr) ? sent : undefined, ...(bf ? { base: bf } : {}),
     });
   }
   return out;
@@ -92,8 +95,12 @@ export function mergeItems(lists: PracticeItem[][], limit = 80): PracticeItem[] 
       srcSeen.set(s, it.key);
       const old = map.get(it.key);
       if (!old) map.set(it.key, it);
-      else if (it.saved && !old.saved) map.set(it.key, { ...it, sentence: it.sentence ?? old.sentence, lemma: old.lemma ?? it.lemma });
-      else if (!old.sentence && it.sentence) old.sentence = it.sentence;
+      else if (it.saved && !old.saved) map.set(it.key, { ...it, sentence: it.sentence ?? old.sentence, lemma: old.lemma ?? it.lemma, base: it.base ?? (norm(it.src) === norm(old.src) ? old.base : undefined) });
+      else {
+        if (!old.sentence && it.sentence) old.sentence = it.sentence;
+        // saqlangan so'zning lug'at shakli — shu so'z turgan hikoyadan
+        if (!old.base && it.base && norm(old.src) === norm(it.src)) old.base = it.base;
+      }
     }
   }
   return [...map.values()].slice(0, limit);

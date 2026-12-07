@@ -25,6 +25,8 @@ export interface Segment {
   s?: number;
   /** O'rganilayotgan tildagi so'zning lug'at shakli (went -> go) — o'zlashtirishni kuzatish uchun. */
   lm?: string;
+  /** Asosiy tildagi so'zning lug'at shakli (uyg'ondim -> uyg'onmoq); `lm` bilan bir-birining tarjimasi. */
+  sl?: string;
 }
 
 export interface Story {

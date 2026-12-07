@@ -51,6 +51,13 @@ const LEVEL_GUIDE: Record<Level, string> = {
 
 const LANG_EN: Record<Lang, string> = { uz: "Uzbek", ru: "Russian", en: "English" };
 
+/** Lug'at shakli qoidasi (so'z qo'shimchasiz: tarjimani top va poyga o'yinlari uchun). */
+const LEMMA_RULE: Record<Lang, string> = {
+  uz: "verbs as the -moq infinitive (uyg'ondim -> uyg'onmoq, o'qiyapti -> o'qimoq, ko'rmadi -> ko'rmoq); nouns singular without case, possessive or plural endings (maktabga -> maktab, sumkamni -> sumka, kitoblarimiz -> kitob)",
+  ru: "verbs as the infinitive (проснулся -> проснуться), nouns in the nominative singular (в школу -> школа), adjectives in the masculine nominative (красивую -> красивый)",
+  en: "verbs in the base form without \"to\" (went -> go, woke up -> wake up, was reading -> read), nouns singular without articles or possessive words (the children -> child, my bag -> bag), adjectives positive (bigger -> big)",
+};
+
 function systemPrompt(base: Lang, target: Lang): string {
   const B = LANG_EN[base];
   const T = LANG_EN[target];
@@ -77,7 +84,8 @@ Output rules:
   - "words": EVERY word of the ${B} sentence, in the original order, nothing skipped.
     - "src": the ${B} word exactly as written in the sentence (no punctuation inside).
     - "tr": its ${T} meaning, usually 1 word (max 3). ${targetForm}
-    - "lemma": the dictionary form of that ${T} word, lowercase (went -> go, children -> child, bigger -> big; a phrasal verb stays whole: woke up -> wake up). "" if "tr" is "".
+    - "lemma": the dictionary form of that ${T} word, lowercase: ${LEMMA_RULE[target]}. A phrasal verb or fixed expression stays whole. "" if "tr" is "".
+    - "srcLemma": the dictionary form of the ${B} word "src", lowercase: ${LEMMA_RULE[base]}. "lemma" and "srcLemma" must be exact translations of each other${base === "uz" && target === "en" ? " (sumkamni / my bag -> sumka / bag; uyg'ondim / woke up -> uyg'onmoq / wake up)" : ""}. "" if "tr" is "".
     - "tier": 1 = very easy to guess (concrete nouns, numbers, colors, pronouns, "and"), 2 = normal, 3 = hard (grammar words, idioms, auxiliary verbs).
     - "punct": punctuation that comes right after this word in the ${B} text ("", ",", ".", "!", "?"). The last word of a sentence must carry the sentence's final punctuation.
 - "title": 2-4 ${B} words starting with one fitting emoji.`;
@@ -101,10 +109,11 @@ const SCHEMA = {
                 src: { type: "string" },
                 tr: { type: "string" },
                 lemma: { type: "string" },
+                srcLemma: { type: "string" },
                 tier: { type: "integer" },
                 punct: { type: "string" },
               },
-              required: ["src", "tr", "lemma", "tier", "punct"],
+              required: ["src", "tr", "lemma", "srcLemma", "tier", "punct"],
               additionalProperties: false,
             },
           },
@@ -120,7 +129,7 @@ const SCHEMA = {
 
 interface AgentOutput {
   title: string;
-  sentences: { tr: string; words: { src: string; tr: string; lemma?: string; tier: number; punct: string }[] }[];
+  sentences: { tr: string; words: { src: string; tr: string; lemma?: string; srcLemma?: string; tier: number; punct: string }[] }[];
 }
 
 export interface GeneratedStory {
@@ -379,7 +388,8 @@ export function toStory(raw: string): GeneratedStory | null {
       const tier = [1, 2, 3].includes(w.tier) ? w.tier : 2;
       const rank = en ? tier * 1000 + (Math.imul(++i, 2654435761) >>> 0) % 997 + 1 : 0;
       const lm = en ? String(w.lemma ?? "").trim().toLowerCase().slice(0, 40) : "";
-      segs.push(lm ? { text: uz, en, rank, s: si, lm } : { text: uz, en, rank, s: si });
+      const sl = lm ? String(w.srcLemma ?? "").trim().toLowerCase().slice(0, 40) : "";
+      segs.push(lm ? (sl ? { text: uz, en, rank, s: si, lm, sl } : { text: uz, en, rank, s: si, lm }) : { text: uz, en, rank, s: si });
       const punct = String(w.punct ?? "").trim();
       if (punct) segs.push({ text: punct, en: "", rank: 0, s: si });
     });

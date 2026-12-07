@@ -15,12 +15,13 @@ export function normalizeSegments(raw: Segment[]): Segment[] {
       rank: Number.isFinite(s.rank) ? Math.max(0, Math.floor(s.rank)) : 0,
       ...(Number.isInteger(s.s) ? { s: s.s } : {}),
       ...(typeof s.lm === "string" && s.lm ? { lm: s.lm } : {}),
+      ...(typeof s.sl === "string" && s.sl && s.lm ? { sl: s.sl } : {}),
     }));
   const ranked = segs
     .map((s, i) => ({ s, i }))
     .filter(({ s }) => s.en.length > 0 && s.rank > 0)
     .sort((a, b) => a.s.rank - b.s.rank || a.i - b.i);
-  for (const s of segs) if (!s.en || s.rank <= 0) { s.en = ""; s.rank = 0; delete (s as Segment).lm; }
+  for (const s of segs) if (!s.en || s.rank <= 0) { s.en = ""; s.rank = 0; delete (s as Segment).lm; delete (s as Segment).sl; }
   ranked.forEach(({ s }, k) => (s.rank = k + 1));
   return segs;
 }

@@ -26,7 +26,7 @@ export interface GameState {
   items: GameItem[];
   /** Har bir so'z bo'yicha birinchi urinish natijasi: true/false; yo'q — hali javob berilmagan. */
   first: (boolean | null)[];
-  /** match: to'g'ri topilgan savollar (keyingisiga shundan keyin o'tiladi). */
+  /** match: to'g'ri topilgan savollar (xato topilganlari oxirida qayta so'raladi). */
   solved: boolean[];
   mistakes: number;
   done: boolean;
@@ -55,13 +55,25 @@ const savedFirst = (a: PracticeItem, b: PracticeItem) => (b.saved ? 1 : 0) - (a.
 
 /**
  * Tarjimani top va poyga so'zlarni lug'at shaklida beradi (turadi → turmoq / wake up).
- * Shu o'yinlar uchun lug'at shakliga keltiriladigan nomzodlar — AI so'rovi kichik bo'lsin.
+ * `min` — o'yin tuzish uchun kamida shuncha turli so'z, `want` — undan ko'pi kerak emas (AI so'ralmaydi).
+ * `pickForAi` — lug'at shakli noma'lum so'zlardan AI'ga yuboriladiganlari (so'rov kichik bo'lsin).
  */
 export const usesBaseForm = (game: Game) => game !== "cloze";
-export function baseCandidates(game: Game, items: PracticeItem[]): PracticeItem[] {
-  if (game === "match") return shuffle(items).sort(savedFirst).slice(0, 30);
-  if (game === "car") return [...items].sort((a, b) => b.hard - a.hard).slice(0, 16);
-  return items;
+export function baseOptions(game: Game) {
+  return game === "match"
+    ? { min: 5, want: 12, pickForAi: (rest: PracticeItem[]) => shuffle(rest).sort(savedFirst).slice(0, 30) }
+    : { min: 4, want: 12, pickForAi: (rest: PracticeItem[]) => [...rest].sort((a, b) => b.hard - a.hard).slice(0, 16) };
+}
+
+/** Bir xil tarjima yoki bir xil so'z ikki marta chiqmasin (went, goes → go; turmoq → stand / get up). */
+function uniquePairs(items: PracticeItem[]): PracticeItem[] {
+  const low = (s: string) => s.toLowerCase().trim();
+  const tr = new Set<string>(), src = new Set<string>();
+  return items.filter((x) => {
+    if (tr.has(low(x.tr)) || src.has(low(x.src))) return false;
+    tr.add(low(x.tr)); src.add(low(x.src));
+    return true;
+  });
 }
 
 /** O'yin uchun so'zlarni tanlaydi. Kam bo'lsa — null. */
@@ -70,7 +82,7 @@ export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
   if (game === "match") {
     // chapda 1 ta so'z, o'ngda 5 ta variant; saqlangan so'zlar ustun, 10 ta savol
     const low = (s: string) => s.toLowerCase().trim();
-    const pool = [...new Map(items.map((x) => [low(x.tr), x])).values()];
+    const pool = uniquePairs(shuffle(items).sort(savedFirst));
     if (pool.length < 5) return null;
     picked = shuffle(pool).sort(savedFirst).slice(0, 10).map((x) => {
       const wrong = shuffle(pool.filter((y) => low(y.tr) !== low(x.tr) && low(y.src) !== low(x.src))).slice(0, 4).map((y) => y.tr);
@@ -87,8 +99,7 @@ export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
   } else {
     // poyga: eng qiyin 10 ta so'z
     // lug'at shaklida ikki so'z bir xil bo'lib qolishi mumkin (went, goes → go) — takrorlanmasin
-    const low = (s: string) => s.toLowerCase().trim();
-    const pool = [...new Map([...items].sort((a, b) => b.hard - a.hard).map((x) => [low(x.tr), x])).values()];
+    const pool = uniquePairs([...items].sort((a, b) => b.hard - a.hard));
     picked = shuffle(pool.slice(0, 10)).map((x) => ({ tr: x.tr, src: x.src, wordId: x.wordId, lemma: x.lemma }));
     if (picked.length < 4) return null;
   }
@@ -102,16 +113,17 @@ export function gameView(st: GameState) {
   return { qs: st.items.map((x, i) => ({ id: i, src: x.src })) };
 }
 
-/** match: tanlangan variant to'g'rimi. Xato bo'lsa to'g'risi aytilmaydi — o'quvchi o'zi topadi. */
-export function checkChoice(st: GameState, id: number, choice: number): { ok: boolean } | null {
+/**
+ * match: tanlangan variant to'g'rimi. Har savolga bir urinish: xato bo'lsa ham o'quvchi keyingisiga o'tadi,
+ * to'g'ri javob ko'rsatiladi, xato topilgan so'z esa oxirida qayta so'raladi — hammasi to'g'ri topilgach o'yin tugaydi.
+ */
+export function checkChoice(st: GameState, id: number, choice: number): { ok: boolean; answer: number; left: number } | null {
   const it = st.items[id];
   if (!it || st.solved[id] || !Number.isInteger(choice) || choice < 0 || choice >= (it.options?.length ?? 0)) return null;
-  // oldingi savol yechilmaguncha keyingisiga o'tib bo'lmaydi
-  if (id > 0 && !st.solved[id - 1]) return null;
   const ok = choice === it.answer;
   if (st.first[id] === null) st.first[id] = ok;
   if (ok) st.solved[id] = true; else st.mistakes++;
-  return { ok };
+  return { ok, answer: it.answer!, left: st.solved.filter((x) => !x).length };
 }
 
 /** cloze / poyga: yozilgan javobni tekshiradi. Har savolga faqat bitta javob hisoblanadi. */

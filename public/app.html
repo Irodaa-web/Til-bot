@@ -189,6 +189,8 @@
   .opt.ok { background: color-mix(in srgb, var(--ok) 16%, var(--bg)); border-color: var(--ok); }
   .opt.bad { background: color-mix(in srgb, var(--bad) 14%, var(--bg)); border-color: var(--bad); }
   .opt.bad:disabled { opacity: .6; }
+  .mopts .opt.ok:disabled { opacity: 1; }
+  .mretry { margin: 6px 0 0; color: var(--accent); font-weight: 600; }
   .lvl { font-size: 76px; line-height: 1; font-weight: 800; letter-spacing: -.04em; color: var(--accent); }
   .segs { display: flex; gap: 8px; margin: 18px 0 6px; }
   .segs div { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
@@ -360,6 +362,7 @@ const T = {
     typeHere: "Shu yerga yozing...", dontKnowW: "Bilmayman", carType: "Tarjimasini yozing", carStart: "▶️ Boshlash",
     carWin: "🏁 Marra! Hamma qutidan o'tdingiz!", carOver: "💥 Mashina to'xtadi", playAgain: "🔁 Yana o'ynash", otherGame: "🎮 Boshqa mashq",
     mistakes: (n) => `Xatolar: ${n}`,
+    retryRound: (n) => `🔁 Xatolar ustida ishlaymiz — yana ${n} ta so'z`,
     hello: (n) => `Salom${n ? ", " + n : ""}! 👋`, pickTopic: "Bugun nima haqida o'qiymiz?",
     topics: [["🛒", "Bozor", "bozorda xarid"], ["✈️", "Sayohat", "sayohat"], ["🏠", "Oila", "oila bilan bir kun"], ["⚽", "Sport", "sport"],
       ["🍲", "Ovqat", "ovqat pishirish"], ["💼", "Ish", "ishdagi kun"], ["🏫", "O'qish", "maktab yoki universitet"], ["🐱", "Hayvonlar", "uy hayvonlari"]],
@@ -434,6 +437,7 @@ const T = {
     typeHere: "Напишите здесь...", dontKnowW: "Не знаю", carType: "Напишите перевод", carStart: "▶️ Старт",
     carWin: "🏁 Финиш! Все коробки пройдены!", carOver: "💥 Машина остановилась", playAgain: "🔁 Ещё раз", otherGame: "🎮 Другое упражнение",
     mistakes: (n) => `Ошибок: ${n}`,
+    retryRound: (n) => `🔁 Работа над ошибками — ещё ${n}`,
     hello: (n) => `Привет${n ? ", " + n : ""}! 👋`, pickTopic: "О чём почитаем сегодня?",
     topics: [["🛒", "Рынок", "покупки на рынке"], ["✈️", "Путешествие", "путешествие"], ["🏠", "Семья", "день с семьёй"], ["⚽", "Спорт", "спорт"],
       ["🍲", "Еда", "готовим еду"], ["💼", "Работа", "день на работе"], ["🏫", "Учёба", "школа или университет"], ["🐱", "Животные", "домашние животные"]],
@@ -508,6 +512,7 @@ const T = {
     typeHere: "Type here...", dontKnowW: "I don't know", carType: "Type the translation", carStart: "▶️ Start",
     carWin: "🏁 Finish! You passed every box!", carOver: "💥 The car stopped", playAgain: "🔁 Play again", otherGame: "🎮 Another exercise",
     mistakes: (n) => `Mistakes: ${n}`,
+    retryRound: (n) => `🔁 Let's fix the mistakes — ${n} left`,
     hello: (n) => `Hi${n ? ", " + n : ""}! 👋`, pickTopic: "What shall we read about today?",
     topics: [["🛒", "Market", "shopping at the market"], ["✈️", "Travel", "a trip"], ["🏠", "Family", "a day with family"], ["⚽", "Sport", "sport"],
       ["🍲", "Food", "cooking"], ["💼", "Work", "a day at work"], ["🏫", "Study", "school or university"], ["🐱", "Animals", "pets"]],
@@ -1061,19 +1066,30 @@ const verdict = (pct) => pct >= 0.85 ? L.great : pct >= 0.5 ? L.good : L.again;
 function speakQuiet(text) { if (voiceFor(prac.target)) speak(text, prac.target); }
 
 // ---------- 🔗 1) Tarjimani topish: chapda 1 ta so'z, o'ngda 5 ta variant ----------
-// To'g'ri topilmaguncha keyingisiga o'tilmaydi; xato bosilgan variant o'chadi. Javobni server tekshiradi.
+// Har savolga bitta urinish: xato bo'lsa — xato deyiladi, to'g'risi ko'rsatiladi va keyingi savolga o'tiladi.
+// Xato topilgan so'zlar oxirida (variantlar aralashtirilib) qayta so'raladi — hammasi to'g'ri topilgach o'yin tugaydi.
 function matchGame(g) {
   setBack(() => practiceHub(prac.storyId));
-  const qs = g.qs;
-  let q = 0;
+  const qs = g.qs, total = qs.length;
+  const queue = qs.map((_, i) => i);
+  const missed = new Set(); // hozirgi aylanada xato topilganlar
+  let solved = 0, retry = false;
+  const mix = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   function ask() {
     window.scrollTo(0, 0);
-    if (q >= qs.length) return gameOver(g);
-    const it = qs[q];
-    $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.gMatch)}</h1><span class="hint">${q + 1}/${qs.length}</span></div>
-      <div class="pbar"><div style="width:${(q / qs.length) * 100}%"></div></div>
+    if (!queue.length) {
+      if (!missed.size) return gameOver(g);
+      // birinchi aylana tugadi — xatolar qayta so'raladi
+      queue.push(...missed); missed.clear(); retry = true;
+    }
+    const it = qs[queue[0]];
+    // takrorda variantlar boshqa tartibda — javobni joyidan eslab qolib bo'lmasin (server asl tartib raqamini tekshiradi)
+    const order = retry ? mix(it.options.map((_, k) => k)) : it.options.map((_, k) => k);
+    $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.gMatch)}</h1><span class="hint">${solved}/${total}</span></div>
+      <div class="pbar"><div style="width:${(solved / total) * 100}%"></div></div>
+      ${retry ? `<p class="hint mretry">${esc(L.retryRound(queue.length))}</p>` : ""}
       <div class="mq"><div class="mword">${esc(it.src)}</div>
-        <div class="mopts" id="opts">${it.options.map((o, k) => `<button class="opt" data-k="${k}">${esc(o)}</button>`).join("")}</div></div>`;
+        <div class="mopts" id="opts">${order.map((k) => `<button class="opt" data-k="${k}">${esc(it.options[k])}</button>`).join("")}</div></div>`;
     let busy = false;
     document.getElementById("opts").onclick = async (e) => {
       const b = e.target.closest(".opt");
@@ -1081,14 +1097,19 @@ function matchGame(g) {
       busy = true;
       let r;
       try { r = await check(g, { id: it.id, choice: Number(b.dataset.k) }); } catch { busy = false; return showSheet(L.error); }
+      const all = document.querySelectorAll("#opts .opt");
+      all.forEach((x) => (x.disabled = true));
+      queue.shift();
       if (r.ok) {
         b.classList.add("ok"); haptic("success"); speakQuiet(b.textContent);
-        document.querySelectorAll("#opts .opt").forEach((x) => (x.disabled = true));
-        setTimeout(() => { q++; ask(); }, 650);
+        solved++;
+        setTimeout(ask, 650);
       } else {
         haptic("error");
-        b.classList.add("bad", "shake"); b.disabled = true;
-        busy = false;
+        b.classList.add("bad", "shake");
+        all.forEach((x) => { if (Number(x.dataset.k) === r.answer) x.classList.add("ok"); });
+        missed.add(it.id);
+        setTimeout(ask, 1600);
       }
     };
   }

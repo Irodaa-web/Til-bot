@@ -230,12 +230,21 @@ assert.ok(gm.qs.every((q: any) => q.src && q.options.length === 5 && new Set(q.o
 const sm: any = await loadSession(555, "game", gm.sid);
 assert.ok(sm.data.items.every((x: any) => x.options[x.answer] === x.tr), "to'g'ri variant variantlar ichida");
 const ans = (i: number) => sm.data.items[i].answer;
-assert.equal((await POST(req("POST", "", { action: "gameCheck", sid: gm.sid, id: 1, choice: ans(1) }))).status, 400, "oldingisini yechmasdan keyingisiga o'tib bo'lmaydi");
+// xato javob: xato deyiladi, to'g'risi ko'rsatiladi va keyingi savolga o'tiladi (to'xtab qolmaydi)
 const wrong0 = (ans(0) + 1) % 5;
-assert.equal((await chk({ sid: gm.sid, id: 0, choice: wrong0 })).ok, false);
-assert.equal((await chk({ sid: gm.sid, id: 0, choice: wrong0 })).answer, undefined, "xatoda to'g'risi aytilmaydi");
-for (let i = 0; i < gm.qs.length; i++) assert.equal((await chk({ sid: gm.sid, id: i, choice: ans(i) })).ok, true);
+const wr0 = await chk({ sid: gm.sid, id: 0, choice: wrong0 });
+assert.equal(wr0.ok, false);
+assert.equal(wr0.answer, ans(0), "xatoda to'g'ri variant ko'rsatiladi");
+assert.equal(wr0.left, gm.qs.length);
+const r1 = await chk({ sid: gm.sid, id: 1, choice: ans(1) });
+assert.equal(r1.ok, true, "xatodan keyin keyingi savolga o'tiladi");
+for (let i = 2; i < gm.qs.length; i++) assert.equal((await chk({ sid: gm.sid, id: i, choice: ans(i) })).ok, true);
+// oxirida xato topilgan so'z qayta so'raladi: yana xato — yana qaytadi, to'g'ri topilgach tugaydi
+assert.equal((await chk({ sid: gm.sid, id: 0, choice: wrong0 })).left, 1, "xato so'z hali yechilmagan");
+const fin = await chk({ sid: gm.sid, id: 0, choice: ans(0) });
+assert.ok(fin.ok && fin.left === 0, "hammasi to'g'ri topildi");
 assert.equal((await POST(req("POST", "", { action: "gameCheck", sid: gm.sid, id: 0, choice: ans(0) }))).status, 400, "yechilgan savol qayta hisoblanmaydi");
+assert.equal((await POST(req("POST", "", { action: "gameCheck", sid: gm.sid, id: 1, choice: ans(1) }))).status, 400);
 let ge = await endG(gm.sid);
 assert.equal(ge.total, gm.qs.length);
 assert.equal(ge.score, gm.qs.length - 1, "birinchi urinishda xato qilingan so'z hisoblanmaydi");
@@ -580,29 +589,75 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
 // ---- 📖 tarjimani top va poyga: so'zlar lug'at shaklida (turadi → turmoq / wake up) ----
 {
   const bfm = await import("../lib/baseforms.js");
+  const { UZ_EN_BASE } = await import("../lib/baseforms-uz-en.js");
+  const { offlineStory, OFFLINE_COUNT } = await import("../lib/offline.js");
+  const { itemsFromStory, checkAnswer } = await import("../lib/practice.js");
   assert.deepEqual(bfm.parseBase('{"items":[{"src":"turmoq","tr":"wake up"}]}', 1), [{ src: "turmoq", tr: "wake up" }]);
   assert.equal(bfm.parseBase('{"items":[{"src":"turmoq","tr":""}]}', 1), null, "bo'sh javob qabul qilinmaydi");
   assert.equal(bfm.parseBase('{"items":[]}', 1), null, "soni mos kelmasa — rad");
+  assert.deepEqual(UZ_EN_BASE.get("uyg'ondim|woke up"), { src: "uyg'onmoq", tr: "wake up" });
+  assert.deepEqual(UZ_EN_BASE.get("sumkamni|my bag"), { src: "sumka", tr: "bag" });
+  assert.deepEqual(UZ_EN_BASE.get("choy|tea"), { src: "choy", tr: "tea" });
+  // har bir tayyor hikoyada o'yin uchun yetarli so'z lug'at shaklida bor
+  for (let i = 0; i < OFFLINE_COUNT; i++) {
+    const its = itemsFromStory(offlineStory(i)!);
+    const n = new Set(its.flatMap((x) => { const b = UZ_EN_BASE.get(`${x.src.toLowerCase()}|${x.tr.toLowerCase()}`); return b ? [b.tr] : []; })).size;
+    assert.ok(n >= 6, `o${i}: lug'at shaklidagi so'zlar kam (${n})`);
+  }
+  const baseVals = new Set([...UZ_EN_BASE.values()].map((v) => `${v.src}|${v.tr}`));
   let asked = 0;
   bfm.setAskAi(async (_b, _t, pairs) => { asked += pairs.length; return pairs.map((p) => ({ src: `L:${p.src}`, tr: `base ${p.tr}` })); });
-  const gmB = await startG("car");
-  const sB: any = await loadSession(555, "game", gmB.sid);
-  assert.ok(gmB.qs.every((q: any) => q.src.startsWith("L:")), "poygada so'z lug'at shaklida");
-  assert.ok(sB.data.items.every((x: any) => x.tr.startsWith("base ")), "javob ham lug'at shaklida");
-  assert.equal((await chk({ sid: gmB.sid, id: 0, answer: sB.data.items[0].tr })).result, "ok");
-  const firstAsk = asked;
-  const gmM = await startG("match");
-  const sM: any = await loadSession(555, "game", gmM.sid);
-  assert.ok(gmM.qs.every((q: any) => q.src.startsWith("L:") && q.options.every((o: string) => o.startsWith("base "))), "tarjimani topda ham");
-  assert.ok(sM.data.items.every((x: any) => x.options[x.answer] === x.tr));
-  assert.ok(asked - firstAsk < 30, "keshdagi so'zlar AI'dan qayta so'ralmaydi");
-  const gcB = await startG("cloze");
+  // tayyor hikoya: jadvaldan, AI so'ralmaydi; jadvalda yo'q so'zlar (sotib|buying) o'yinga olinmaydi
+  for (const game of ["car", "match"]) {
+    const g2 = await startG(game, "o1");
+    const s2: any = await loadSession(555, "game", g2.sid);
+    assert.ok(s2.data.items.every((x: any) => baseVals.has(`${x.src}|${x.tr}`)), `${game}: hamma so'z lug'at shaklida`);
+    assert.ok(g2.qs.every((q: any) => !/(dim|di|ga|da|dan|ni|lar)$/.test(q.src) || baseVals.has(`${q.src}|${s2.data.items[q.id].tr}`)));
+    assert.equal(new Set(s2.data.items.map((x: any) => x.src)).size, s2.data.items.length, "bir so'z ikki marta chiqmaydi");
+    if (game === "match") assert.ok(s2.data.items.every((x: any) => x.options[x.answer] === x.tr && x.options.every((o: string) => [...baseVals].some((v) => v.endsWith(`|${o}`)))), "variantlar ham lug'at shaklida");
+  }
+  assert.equal(asked, 0, "tayyor hikoyalar uchun AI so'ralmaydi");
+  const gC = await startG("car", "o1");
+  const sC: any = await loadSession(555, "game", gC.sid);
+  assert.equal((await chk({ sid: gC.sid, id: 0, answer: `to ${sC.data.items[0].tr}` })).result, "ok", "'to' bilan yozilsa ham to'g'ri");
+  const gcB = await startG("cloze", "o1");
   const scB: any = await loadSession(555, "game", gcB.sid);
-  assert.ok(scB.data.items.every((x: any) => !x.tr.startsWith("base ")), "to'ldirishda gapdagi shakl qoladi");
-  // AI javob bermasa — asl shakl (ikkala tomon bir xil zamonda)
+  const o1Pairs = new Set(itemsFromStory(offlineStory(1)!).map((x) => x.src));
+  assert.ok(scB.data.items.every((x: any) => o1Pairs.has(x.src)), "to'ldirishda gapdagi shakl qoladi");
+
+  // AI yaratgan hikoya: lug'at shakli hikoya bilan birga keladi (srcLemma + lemma)
+  const mk = (src: string, tr: string, lemma: string, srcLemma: string) => ({ src, tr, lemma, srcLemma, tier: 2, punct: "" });
+  const { toStory } = await import("../lib/agent.js");
+  const words = [mk("Men", "I", "i", "men"), mk("erta", "early", "early", "erta"), mk("turdim", "got up", "get up", "turmoq"), mk("va", "and", "and", "va"),
+    mk("sumkamni", "my bag", "bag", "sumka"), mk("oldim", "took", "take", "olmoq")];
+  const st = toStory(JSON.stringify({ title: "🌅 Ertalab", sentences: [0, 1, 2].map(() => ({ tr: "I got up early and took my bag.", words })) }))!;
+  const seg = st.segments.find((x) => x.text === "turdim")!;
+  assert.equal(seg.lm, "get up"); assert.equal(seg.sl, "turmoq");
+  const its = itemsFromStory({ ...st, id: "x", level: "A1", base: "uz", target: "en" } as any);
+  assert.deepEqual(its.find((x) => x.src === "sumkamni")!.base, { src: "sumka", tr: "bag" });
+
+  // jadvalda ham, hikoyada ham yo'q so'zlar: kesh → AI (bir marta so'raladi, keyin keshdan)
+  const P = (src: string, tr: string, hard = 0.5) => ({ key: tr, src, tr, hard });
+  const raw = [P("turadi", "wakes up"), P("yozdi", "wrote"), P("ko'rdik", "we saw"), P("kitoblarimni", "my books"), P("yugurdi", "ran"), P("bordi", "went")];
+  const opts = { min: 4, want: 12, pickForAi: (r: any[]) => r };
+  const out1 = await bfm.toBaseForm("uz", "en", raw, opts);
+  assert.equal(asked, raw.length);
+  assert.ok(out1.every((x) => x.src.startsWith("L:") && x.tr.startsWith("base ")));
+  const out2 = await bfm.toBaseForm("uz", "en", raw, opts);
+  assert.equal(asked, raw.length, "keshdagi so'zlar AI'dan qayta so'ralmaydi");
+  assert.deepEqual(out2.map((x) => x.tr), out1.map((x) => x.tr));
+  // AI javob bermasa: 10 daqiqa so'ralmaydi; topilgani yetarli bo'lsa — faqat ular, yetmasa — asl shakl ham
+  let calls = 0;
+  bfm.setAskAi(async () => { calls++; return null; });
+  const mixed = [...raw.slice(0, 2), P("uyg'ondim", "woke up"), P("ichdim", "drank"), P("sumkamni", "my bag"), P("maktabga", "school"), P("sotib", "buying"), P("zz1", "qq1")];
+  const out3 = await bfm.toBaseForm("uz", "en", mixed, opts);
+  assert.equal(calls, 1);
+  assert.deepEqual(out3.map((x) => x.src).sort(), ["L:turadi", "L:yozdi", "ichmoq", "maktab", "sumka", "uyg'onmoq"].sort(), "lug'at shakli noma'lum so'zlar olinmaydi");
+  const out4 = await bfm.toBaseForm("uz", "en", [P("zz2", "qq2"), P("zz3", "qq3"), P("uyg'ondim", "woke up")], opts);
+  assert.equal(calls, 1, "AI ishlamay turganda qayta so'ralmaydi (o'yin kutib qolmaydi)");
+  assert.equal(out4.length, 3, "so'z yetmasa — asl shakldagilari ham qo'shiladi");
   bfm.setAskAi(async () => null);
-  const { checkAnswer } = await import("../lib/practice.js");
-  assert.equal(checkAnswer("to wake up", "wake up"), "ok", "'to' bilan yozilsa ham to'g'ri");
+  assert.equal(checkAnswer("to wake up", "wake up"), "ok");
 }
 
 console.log("✅ webapp test o'tdi");
