@@ -207,7 +207,8 @@
   @keyframes shake { 0%,100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
   @keyframes spin { to { transform: rotate(360deg); } }
   .cloze { font-size: 21px; line-height: 1.6; }
-  .blank { display: inline-block; min-width: 70px; border-bottom: 3px solid var(--accent); text-align: center; color: var(--accent); font-weight: 700; }
+  .blank { display: inline-block; min-width: 70px; padding: 0 4px; border-bottom: 3px solid var(--accent); text-align: center; color: var(--accent); font-weight: 700; letter-spacing: .14em; }
+  .blank.shown { letter-spacing: normal; }
   .qopts .opt.ok, .qopts .opt.bad { color: var(--ink); }
   .qopts .opt.bad:disabled { opacity: .8; }
   .sent.hl { background: color-mix(in srgb, var(--ok) 20%, transparent); border-radius: 4px; }
@@ -357,7 +358,7 @@ const T = {
     practiceStory: (n) => `Shu hikoyadan ${n} ta so'z`, needMore: "Mashq uchun avval 1–2 ta hikoya o'qing yoki so'z saqlang 🙂",
     gMatch: "🔗 Tarjimani top", gMatchD: "So'zning to'g'ri tarjimasini 5 ta variantdan toping", gCloze: "✍️ Gapni to'ldirish", gClozeD: "Tushib qolgan so'zni o'zingiz yozing",
     gCar: "🚗 Mashina poygasi", gCarD: "Qutidagi so'zni tarjima qiling — mashina yo'lda davom etadi", allWords2: "Barcha so'zlar",
-    clozeHint: "Bo'sh joyga to'g'ri so'zni yozing", meaning: "Ma'nosi:", check: "Tekshirish", nextQ: "Keyingi ›",
+    clozeHint: "Bo'sh joyga so'zni yozing — birinchi harfi va harflar soni berilgan", meaning: "Ma'nosi:", check: "Tekshirish", nextQ: "Keyingi ›",
     correct: "✅ To'g'ri!", close: (w) => `🟠 Deyarli! To'g'ri yozilishi: ${w}`, wrongAns: (w) => `❌ To'g'ri javob: ${w}`,
     typeHere: "Shu yerga yozing...", dontKnowW: "Bilmayman", carType: "Tarjimasini yozing", carStart: "▶️ Boshlash",
     carWin: "🏁 Marra! Hamma qutidan o'tdingiz!", carOver: "💥 Mashina to'xtadi", playAgain: "🔁 Yana o'ynash", otherGame: "🎮 Boshqa mashq",
@@ -432,7 +433,7 @@ const T = {
     practiceStory: (n) => `${n} слов из этой истории`, needMore: "Для упражнений сначала прочитайте 1–2 истории или сохраните слова 🙂",
     gMatch: "🔗 Найди перевод", gMatchD: "Найдите правильный перевод среди 5 вариантов", gCloze: "✍️ Вставь слово", gClozeD: "Напишите пропущенное слово сами",
     gCar: "🚗 Гонка", gCarD: "Переведите слово из коробки — машина поедет дальше", allWords2: "Все слова",
-    clozeHint: "Впишите нужное слово", meaning: "Значение:", check: "Проверить", nextQ: "Дальше ›",
+    clozeHint: "Впишите слово — дана первая буква и число букв", meaning: "Значение:", check: "Проверить", nextQ: "Дальше ›",
     correct: "✅ Верно!", close: (w) => `🟠 Почти! Правильно: ${w}`, wrongAns: (w) => `❌ Правильный ответ: ${w}`,
     typeHere: "Напишите здесь...", dontKnowW: "Не знаю", carType: "Напишите перевод", carStart: "▶️ Старт",
     carWin: "🏁 Финиш! Все коробки пройдены!", carOver: "💥 Машина остановилась", playAgain: "🔁 Ещё раз", otherGame: "🎮 Другое упражнение",
@@ -507,7 +508,7 @@ const T = {
     practiceStory: (n) => `${n} words from this story`, needMore: "Read 1–2 stories or save some words first 🙂",
     gMatch: "🔗 Find the word", gMatchD: "Find the right translation among 5 options", gCloze: "✍️ Fill the gap", gClozeD: "Type the missing word yourself",
     gCar: "🚗 Car race", gCarD: "Translate the word in the box — the car drives on", allWords2: "All words",
-    clozeHint: "Type the right word in the gap", meaning: "Meaning:", check: "Check", nextQ: "Next ›",
+    clozeHint: "Type the word — the first letter and length are given", meaning: "Meaning:", check: "Check", nextQ: "Next ›",
     correct: "✅ Correct!", close: (w) => `🟠 Almost! Correct spelling: ${w}`, wrongAns: (w) => `❌ Correct answer: ${w}`,
     typeHere: "Type here...", dontKnowW: "I don't know", carType: "Type the translation", carStart: "▶️ Start",
     carWin: "🏁 Finish! You passed every box!", carOver: "💥 The car stopped", playAgain: "🔁 Play again", otherGame: "🎮 Another exercise",
@@ -1128,7 +1129,7 @@ function clozeGame(g) {
     $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.gCloze)}</h1><span class="hint">${q + 1}/${qs.length}</span></div>
       <div class="pbar"><div style="width:${(q / qs.length) * 100}%"></div></div>
       <div class="card"><p class="hint" style="margin-top:0">${esc(L.clozeHint)}</p>
-        <div class="cloze">${esc(it.before)}<span class="blank" id="blank">?</span>${esc(it.after)}</div>
+        <div class="cloze">${esc(it.before)}<span class="blank" id="blank">${esc(it.hint || "?")}</span>${esc(it.after)}</div>
         <p style="margin-bottom:0">${esc(L.meaning)} <span class="chipw">${esc(it.src)}</span></p></div>
       <input class="answer" type="text" id="ans" placeholder="${esc(L.typeHere)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
       <div id="fb"></div>
@@ -1145,12 +1146,13 @@ function clozeGame(g) {
       const ok = r.result === "ok";
       haptic(ok ? "success" : r.result === "close" ? "warning" : "error");
       const blank = document.getElementById("blank");
-      blank.textContent = r.answer;
+      blank.textContent = r.answer; blank.classList.add("shown");
       blank.style.color = ok ? "var(--ok)" : r.result === "close" ? "#f08c00" : "var(--bad)";
       document.getElementById("fb").innerHTML = `<div class="fb ${r.result}">${esc(ok ? L.correct : r.result === "close" ? L.close(r.answer) : L.wrongAns(r.answer))}</div>`;
       if (ok || r.result === "close") speakQuiet(r.answer);
       document.getElementById("skip").classList.add("hidden");
       const go = document.getElementById("go");
+      go.style.gridColumn = "1 / -1"; // "Bilmayman" yashirildi — tugma butun kenglikda
       go.textContent = L.nextQ; go.onclick = () => { q++; ask(); };
       go.focus();
     };

@@ -91,7 +91,8 @@ export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
     }).filter((x) => x.options.length === 5);
     if (picked.length < 4) return null;
   } else if (game === "cloze") {
-    picked = shuffle(items.filter((x) => x.sentence)).flatMap((x) => {
+    // javob ko'pi bilan 2 so'z ("in the daytime" kabi uzun iboralarni yozish boshlovchiga og'ir)
+    picked = shuffle(items.filter((x) => x.sentence && x.tr.trim().split(/\s+/).length <= 2)).flatMap((x) => {
       const c = splitCloze(x.sentence!, x.tr);
       return c ? [{ tr: c.answer, src: x.src, wordId: x.wordId, lemma: x.lemma, before: c.before, after: c.after }] : [];
     }).slice(0, 8);
@@ -106,10 +107,13 @@ export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
   return { game, items: picked, first: picked.map(() => null), solved: picked.map(() => false), mistakes: 0, done: false };
 }
 
+/** To'ldirish uchun yordam: birinchi harf va qolgan harflar soni ("drink" → "d____", "my bag" → "m_ b__"). */
+export const letterHint = (word: string) => word.replace(/\p{L}[\p{L}']*/gu, (w) => w[0] + w.slice(1).replace(/\p{L}/gu, "_"));
+
 /** Ilovaga ko'rsatiladigan qism — to'g'ri javobsiz. */
 export function gameView(st: GameState) {
   if (st.game === "match") return { qs: st.items.map((x, i) => ({ id: i, src: x.src, options: x.options })) };
-  if (st.game === "cloze") return { qs: st.items.map((x, i) => ({ id: i, before: x.before, after: x.after, src: x.src })) };
+  if (st.game === "cloze") return { qs: st.items.map((x, i) => ({ id: i, before: x.before, after: x.after, src: x.src, hint: letterHint(x.tr) })) };
   return { qs: st.items.map((x, i) => ({ id: i, src: x.src })) };
 }
 

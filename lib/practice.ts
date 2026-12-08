@@ -35,7 +35,7 @@ export function containsWord(sentence: string, word: string): boolean {
  * Mashqqa yaramaydigan yordamchi so'zlar (artikl, bog'lovchi, olmosh, yordamchi fe'l).
  * Ular so'zma-so'z tarjimada ma'nosini yo'qotadi ("turardi = was") va o'rganishga foyda bermaydi.
  */
-const STOP = new Set([
+export const STOP = new Set([
   // en
   "a", "an", "the", "to", "of", "in", "on", "at", "by", "for", "with", "and", "but", "or", "so", "that", "this", "it", "its",
   "i", "me", "my", "you", "your", "he", "him", "his", "she", "her", "we", "us", "our", "they", "them", "their",

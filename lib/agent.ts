@@ -42,7 +42,8 @@ const MOODS = [
  * (keyingi darajadan ham bir oz) — o'quvchi faqat tanish so'zlarni o'qib qolmasin.
  */
 const LEVEL_GUIDE: Record<Level, string> = {
-  A1: "Short simple sentences (5-8 words). Use A1-A2 vocabulary: everyday nouns, verbs and adjectives beyond the 100 most basic words (e.g. kitchen, borrow, tired, quickly), present and past simple.",
+  // A1 — boshlovchi: bu yerda yuqori chegara emas, eng kerakli oddiy so'zlar (o'quvchi qiynalib qolmasin)
+  A1: "Very short simple sentences (4-7 words), one idea per sentence. Use only common A1 words that a beginner meets first: family, home, food, work, school, days, time, colours, numbers, and simple verbs (go, come, eat, drink, buy, like, have, work, live). Present simple and a little past simple. No phrasal verbs, idioms or rare words.",
   A2: "Simple sentences (6-10 words). Use A2-B1 vocabulary: everyday words plus common collocations and a few phrasal verbs (pick up, look for, run out of), past and future forms.",
   B1: "Normal sentences (8-13 words). Use B1-B2 vocabulary: less common everyday words, phrasal verbs, linking words (although, however, unless), present perfect and conditionals.",
   B2: "Longer, varied sentences (9-15 words). Use B2-C1 vocabulary: precise verbs and adjectives, idioms and fixed expressions, passive voice and mixed tenses.",

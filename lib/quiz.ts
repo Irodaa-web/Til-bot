@@ -1,5 +1,6 @@
 import { agentName, callGemini } from "./agent.js";
 import { getDb, useMongo } from "./mongo.js";
+import { STOP } from "./practice.js";
 import type { Lang, Level, Story } from "./types.js";
 
 /**
@@ -138,15 +139,20 @@ Rules:
 export function wordsQuiz(story: Story, n: number): QuizQuestion[] {
   const sents = story.sentences ?? [];
   const norm = (s: string) => s.toLowerCase().trim();
-  const cand = story.segments.filter((s) => s.rank > 0 && s.s !== undefined && s.en.trim().length > 2 && sents[s.s!]
+  // gap boshidagi katta harf variantda chiqmasin ("Endi" → "endi"); ism bo'lsa (tarjimasi ham katta harfli) — qoladi
+  const opt = (seg: { text: string; en: string }) =>
+    seg.en[0] === seg.en[0]?.toLowerCase() ? seg.text[0].toLowerCase() + seg.text.slice(1) : seg.text;
+  const meaningful = story.segments.filter((s) => s.rank > 0 && s.en.trim().length > 2 && !STOP.has(norm(s.en)) && !STOP.has(norm(s.text)));
+  const cand = meaningful.filter((s) => s.s !== undefined && sents[s.s!]
     && new RegExp(`(^|[^\\p{L}'])${s.en.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=$|[^\\p{L}'])`, "iu").test(sents[s.s!]));
   const uniq = [...new Map(cand.map((s) => [norm(s.en), s])).values()];
-  const shuffled = fisherYates(uniq);
+  // noto'g'ri variantlar — hikoyadagi boshqa so'zlar (har savolga alohida tasodifiy tanlanadi)
+  const pool = [...new Map(meaningful.map((s) => [norm(s.text), s])).values()];
   const out: QuizQuestion[] = [];
-  for (const seg of shuffled) {
-    const wrong = shuffled.filter((x) => norm(x.en) !== norm(seg.en) && norm(x.text) !== norm(seg.text)).slice(0, 2).map((x) => x.text);
-    if (wrong.length < 2) continue;
-    out.push({ type: "vocab", q: sents[seg.s!], word: seg.en, options: [seg.text, ...wrong], answer: 0, evidence: seg.s! });
+  for (const seg of fisherYates(uniq)) {
+    const wrong = fisherYates(pool.filter((x) => norm(x.en) !== norm(seg.en) && norm(x.text) !== norm(seg.text))).slice(0, 2).map(opt);
+    if (wrong.length < 2 || new Set([norm(seg.text), ...wrong.map(norm)]).size < 3) continue;
+    out.push({ type: "vocab", q: sents[seg.s!], word: seg.en, options: [opt(seg), ...wrong], answer: 0, evidence: seg.s! });
     if (out.length >= n) break;
   }
   return out;

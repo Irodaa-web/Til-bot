@@ -510,7 +510,7 @@ assert.ok(me.syllabus && me.syllabus.ready && me.syllabus.total > 0 && me.syllab
   const wq = qz.wordsQuiz(os, 3);
   assert.ok(wq.length >= 2, "AI siz ham savollar bor");
   for (const q of wq) {
-    const seg = os.segments.find((x) => x.en === q.word && x.text === q.options[q.answer]);
+    const seg = os.segments.find((x) => x.en === q.word && x.text.toLowerCase() === q.options[q.answer].toLowerCase());
     assert.ok(seg, "zaxira savol javobi hikoyaning o'z ma'lumotidan");
     assert.equal(new Set(q.options).size, 3);
   }
@@ -658,6 +658,39 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   assert.equal(out4.length, 3, "so'z yetmasa — asl shakldagilari ham qo'shiladi");
   bfm.setAskAi(async () => null);
   assert.equal(checkAnswer("to wake up", "wake up"), "ok");
+}
+
+// ---- 🧩 boshqa mashqlar: hikoya savollari (zaxira) va to'ldirish ----
+{
+  const { wordsQuiz } = await import("../lib/quiz.js");
+  const { offlineStory, OFFLINE_COUNT } = await import("../lib/offline.js");
+  const { STOP } = await import("../lib/practice.js");
+  const { letterHint } = await import("../lib/games.js");
+  let sameSets = 0, total = 0;
+  for (let i = 0; i < OFFLINE_COUNT; i++) {
+    const qs = wordsQuiz(offlineStory(i)!, 3);
+    assert.ok(qs.length >= 2, `o${i}: savol kam`);
+    for (const q of qs) {
+      total++;
+      assert.equal(new Set(q.options.map((o) => o.toLowerCase())).size, 3, "variantlar takrorlanmaydi");
+      assert.ok(!STOP.has(q.word!.toLowerCase()), `yordamchi so'z so'ralmaydi: ${q.word}`);
+      assert.ok(q.options.every((o) => o === o.trim() && o.length > 0));
+    }
+    const sets = qs.map((q) => [...q.options].sort().join("|"));
+    sameSets += sets.length - new Set(sets).size;
+  }
+  assert.ok(sameSets < total / 4, "har savolda variantlar boshqacha");
+  const endi = offlineStory(5)!;
+  for (let k = 0; k < 20; k++) for (const q of wordsQuiz(endi, 3)) assert.ok(!q.options.includes("Endi"), "gap boshidagi katta harf variantda chiqmaydi");
+  assert.equal(letterHint("drink"), "d____");
+  assert.equal(letterHint("my bag"), "m_ b__");
+  assert.equal(letterHint("don't"), "d__'_");
+  for (let k = 0; k < 5; k++) {
+    const gz = await startG("cloze", "o2");
+    const sz: any = await loadSession(555, "game", gz.sid);
+    assert.ok(sz.data.items.every((x: any) => x.tr.split(/\s+/).length <= 2), "to'ldirishda javob ko'pi bilan 2 so'z");
+    assert.ok(gz.qs.every((q: any, i: number) => q.hint === letterHint(sz.data.items[i].tr) && q.answer === undefined), "harf yordami bor, javob yo'q");
+  }
 }
 
 console.log("✅ webapp test o'tdi");
