@@ -67,7 +67,10 @@ import { answerExam, examStatus, examView, finishExam, makeExam, startExam, EXAM
  */
 const TEST_COOLDOWN = 7 * 24 * 3600_000;
 const nextLevelOf = (l: Level): Level | null => LEVELS[LEVELS.indexOf(l) + 1] ?? null;
-const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "cache-control": "no-store" } });
+/** Hozirgi versiya: ilova uni javoblardan ko'rib, yangilanish chiqqanini sezadi va o'zini qayta yuklaydi. */
+const APP_V = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || process.env.VERCEL_DEPLOYMENT_ID?.slice(-7) || "";
+const json = (data: unknown, status = 200) =>
+  Response.json(data, { status, headers: { "cache-control": "no-store", ...(APP_V ? { "x-app-v": APP_V } : {}) } });
 
 function auth(request: Request) {
   return verifyInitData(request.headers.get("x-init-data") ?? "");
@@ -100,6 +103,7 @@ export async function GET(request: Request): Promise<Response> {
   if (!user) return json({ error: "unauthorized" }, 401);
   const url = new URL(request.url);
   const action = url.searchParams.get("action");
+  if (action === "ver") return json({ v: APP_V });
 
   if (action === "me") {
     const [prefs, dates, words] = await Promise.all([

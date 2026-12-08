@@ -863,12 +863,29 @@ const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { co
 const cleanTr = (tr, base) => base === "uz" ? tr.replace(/-(ga|ka|qa|da|ta|dan|tan|ni|ning)$/, "") : tr;
 const prefsKey = () => { const p = state.me?.prefs; return p ? `${p.base}${p.target}${p.level}` : ""; };
 
+// Yangi versiya chiqqanda Telegram ochiq turgan eski ilovani o'zi yangilamaydi — buni o'zimiz sezamiz:
+// server har javobda versiyasini aytadi; u o'zgarsa, keyingi bo'lim almashtirishda ilova qayta yuklanadi.
+let appV = null, staleApp = false;
+function noteVersion(v) { if (!v) return; if (!appV) appV = v; else if (v !== appV) staleApp = true; }
+function reloadApp(tab) {
+  const q = new URLSearchParams({ tab: tab || "story", v: String(Date.now()) });
+  location.replace(location.pathname + "?" + q + location.hash); // hash'da Telegram ma'lumotlari — saqlanadi
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !appV) return;
+  api("GET", "action=ver").then(() => {
+    const reading = state.tab === "story" && state.story;
+    if (staleApp && !prac.stop && !reading) reloadApp(state.tab);
+  }).catch(() => {});
+});
+
 async function api(method, query, body, signal) {
   const res = await fetch(`/api/app${query ? "?" + query : ""}`, {
     method, signal,
     headers: { "x-init-data": tg.initData, ...(body ? { "content-type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
+  noteVersion(res.headers.get("x-app-v"));
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || res.status), { status: res.status, data });
   return data;
@@ -959,6 +976,7 @@ $tabs.onclick = (e) => {
   openTab(id);
 };
 function openTab(id) {
+  if (staleApp) return reloadApp(id); // yangi versiya chiqqan — eski nusxada qolmaymiz
   prac.stop?.(); prac.stop = null; // ishlab turgan o'yin animatsiyasini to'xtatamiz
   state.tab = id;
   hideSheet();
