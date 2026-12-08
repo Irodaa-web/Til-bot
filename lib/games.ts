@@ -141,8 +141,8 @@ export function revealHint(word: string, n: number): string {
   });
 }
 
-/** Poyga va qiyin so'zlar: xato yozilsa to'g'ri javob ko'rsatilmaydi (oxirida yana so'raladi). */
-export const hidesAnswer = (game: Game) => game === "car" || game === "review";
+/** Yozma o'yinlar: xato yozilsa to'g'ri javob ko'rsatilmaydi (oxirida yordam harflari bilan yana so'raladi). */
+export const hidesAnswer = (game: Game) => game === "car" || game === "review" || game === "cloze";
 /** Shuncha xatodan keyin to'g'ri javob ko'rsatiladi (o'quvchi so'zni umuman bilmasa — tiqilib qolmasin). */
 export const REVEAL_AFTER = 3;
 
@@ -157,16 +157,22 @@ export function gameView(st: GameState) {
 }
 
 /**
- * match: tanlangan variant to'g'rimi. Har savolga bir urinish: xato bo'lsa ham o'quvchi keyingisiga o'tadi,
- * to'g'ri javob ko'rsatiladi, xato topilgan so'z esa oxirida qayta so'raladi — hammasi to'g'ri topilgach o'yin tugaydi.
+ * match / listen: tanlangan variant to'g'rimi. Har savolga bir urinish: xato bo'lsa ham o'quvchi keyingisiga o'tadi,
+ * xato topilgan so'z oxirida (variantlar aralashtirilib) qayta so'raladi — hammasi to'g'ri topilgach o'yin tugaydi.
+ * Xato bo'lsa to'g'ri variant yuborilmaydi (answer: -1) — aks holda o'quvchi javobni yodlab, takrorda shunchaki bosib qo'yardi.
+ * Faqat bir so'zda 3 marta xato qilinsa — to'g'ri variant ko'rsatiladi (so'zni umuman bilmasa, o'rganib olsin).
  */
 export function checkChoice(st: GameState, id: number, choice: number): { ok: boolean; answer: number; left: number } | null {
   const it = st.items[id];
   if (!it || st.solved[id] || !Number.isInteger(choice) || choice < 0 || choice >= (it.options?.length ?? 0)) return null;
   const ok = choice === it.answer;
   if (st.first[id] === null) st.first[id] = ok;
-  if (ok) st.solved[id] = true; else st.mistakes++;
-  return { ok, answer: it.answer!, left: st.solved.filter((x) => !x).length };
+  const left = () => st.solved.filter((x) => !x).length;
+  if (ok) { st.solved[id] = true; return { ok, answer: it.answer!, left: left() }; }
+  st.mistakes++;
+  st.tries ??= st.items.map(() => 0);
+  const n = ++st.tries[id];
+  return { ok, answer: n >= REVEAL_AFTER ? it.answer! : -1, left: left() };
 }
 
 /**
@@ -186,8 +192,8 @@ export function checkTyped(st: GameState, id: number, answer: string): { result:
   if (result === "wrong" && hidesAnswer(st.game)) {
     st.tries ??= st.items.map(() => 0);
     const n = ++st.tries[id];
-    // takrorlashda boshidan 1 harf ochiq — har xatoda yana bittadan; poygada boshida yordam yo'q
-    return n >= REVEAL_AFTER ? { result, answer: it.tr, left } : { result, answer: "", hint: revealHint(it.tr, st.game === "review" ? n + 1 : n), left };
+    // to'ldirish va takrorlashda boshidan 1 harf ochiq — har xatoda yana bittadan; poygada boshida yordam yo'q
+    return n >= REVEAL_AFTER ? { result, answer: it.tr, left } : { result, answer: "", hint: revealHint(it.tr, st.game === "car" ? n : n + 1), left };
   }
   return { result, answer: it.tr, left };
 }

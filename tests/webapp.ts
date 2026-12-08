@@ -230,17 +230,19 @@ assert.ok(gm.qs.every((q: any) => q.src && q.options.length === 5 && new Set(q.o
 const sm: any = await loadSession(555, "game", gm.sid);
 assert.ok(sm.data.items.every((x: any) => x.options[x.answer] === x.tr), "to'g'ri variant variantlar ichida");
 const ans = (i: number) => sm.data.items[i].answer;
-// xato javob: xato deyiladi, to'g'risi ko'rsatiladi va keyingi savolga o'tiladi (to'xtab qolmaydi)
+// xato javob: xato deyiladi va keyingi savolga o'tiladi (to'xtab qolmaydi); to'g'ri variant AYTILMAYDI (yodlab olmasin)
 const wrong0 = (ans(0) + 1) % 5;
 const wr0 = await chk({ sid: gm.sid, id: 0, choice: wrong0 });
 assert.equal(wr0.ok, false);
-assert.equal(wr0.answer, ans(0), "xatoda to'g'ri variant ko'rsatiladi");
+assert.equal(wr0.answer, -1, "xatoda to'g'ri variant yuborilmaydi");
 assert.equal(wr0.left, gm.qs.length);
 const r1 = await chk({ sid: gm.sid, id: 1, choice: ans(1) });
 assert.equal(r1.ok, true, "xatodan keyin keyingi savolga o'tiladi");
 for (let i = 2; i < gm.qs.length; i++) assert.equal((await chk({ sid: gm.sid, id: i, choice: ans(i) })).ok, true);
 // oxirida xato topilgan so'z qayta so'raladi: yana xato — yana qaytadi, to'g'ri topilgach tugaydi
-assert.equal((await chk({ sid: gm.sid, id: 0, choice: wrong0 })).left, 1, "xato so'z hali yechilmagan");
+const wr0b = await chk({ sid: gm.sid, id: 0, choice: wrong0 });
+assert.equal(wr0b.left, 1, "xato so'z hali yechilmagan"); assert.equal(wr0b.answer, -1);
+assert.equal((await chk({ sid: gm.sid, id: 0, choice: wrong0 })).answer, ans(0), "3-xatodan keyin to'g'ri variant ko'rsatiladi");
 const fin = await chk({ sid: gm.sid, id: 0, choice: ans(0) });
 assert.ok(fin.ok && fin.left === 0, "hammasi to'g'ri topildi");
 assert.equal((await POST(req("POST", "", { action: "gameCheck", sid: gm.sid, id: 0, choice: ans(0) }))).status, 400, "yechilgan savol qayta hisoblanmaydi");
@@ -248,7 +250,7 @@ assert.equal((await POST(req("POST", "", { action: "gameCheck", sid: gm.sid, id:
 let ge = await endG(gm.sid);
 assert.equal(ge.total, gm.qs.length);
 assert.equal(ge.score, gm.qs.length - 1, "birinchi urinishda xato qilingan so'z hisoblanmaydi");
-assert.equal(ge.mistakes, 2);
+assert.equal(ge.mistakes, 3);
 assert.equal(ge.xp, ge.score * 1);
 const ge2 = await endG(gm.sid);
 assert.equal(ge2.xp, 0, "bir o'yin uchun ball ikki marta berilmaydi");
@@ -261,7 +263,8 @@ const sc: any = await loadSession(555, "game", gc.sid);
 const c0 = await chk({ sid: gc.sid, id: 0, answer: sc.data.items[0].tr });
 assert.equal(c0.result, "ok");
 const c1 = await chk({ sid: gc.sid, id: 1, answer: "zzzz" });
-assert.equal(c1.result, "wrong"); assert.equal(c1.answer, sc.data.items[1].tr, "xato bo'lsa — to'g'risi ko'rsatiladi");
+assert.equal(c1.result, "wrong"); assert.equal(c1.answer, "", "xato bo'lsa — to'g'risi ko'rsatilmaydi (yodlab olmasin)");
+assert.equal(c1.hint, (await import("../lib/games.js")).revealHint(sc.data.items[1].tr, 2), "keyingi safar bitta harf ko'proq ochiladi");
 assert.equal((await chk({ sid: gc.sid, id: 1, answer: sc.data.items[1].tr })).result, "ok");
 ge = await endG(gc.sid);
 assert.equal(ge.score, 1, "faqat birinchi javob hisoblanadi");
@@ -702,7 +705,7 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   assert.ok(sl.data.items.every((x: any) => x.options[x.answer] === x.src && x.tr === gl.qs[sl.data.items.indexOf(x)].say), "aytilgan so'zning ma'nosi variantlarda");
   const la = (i: number) => sl.data.items[i].answer;
   const lw = await chk({ sid: gl.sid, id: 0, choice: (la(0) + 1) % 4 });
-  assert.ok(!lw.ok && lw.answer === la(0));
+  assert.ok(!lw.ok && lw.answer === -1, "tinglashda ham xatoda javob aytilmaydi");
   for (let i = 1; i < gl.qs.length; i++) assert.ok((await chk({ sid: gl.sid, id: i, choice: la(i) })).ok);
   assert.equal((await chk({ sid: gl.sid, id: 0, choice: la(0) })).left, 0);
   const le = await endG(gl.sid);
@@ -768,12 +771,12 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   const ge = await endG(gc.sid);
   assert.equal(ge.total, gc.qs.length); assert.equal(ge.score, gc.qs.length - 1); assert.equal(ge.mistakes, 3);
 
-  // gapni to'ldirish: xatoda to'g'ri javob avvalgidek ko'rsatiladi; gapning tarjimasi (asosiy tilda) bor
+  // gapni to'ldirish: xatoda to'g'ri javob ko'rsatilmaydi; gapning tarjimasi (asosiy tilda) bor
   const gz = await startG("cloze", "o4");
   assert.ok(gz.qs.every((q: any) => typeof q.trans === "string" && q.trans.length > 3), "har gapda tarjima bor");
   const sz: any = await loadSession(555, "game", gz.sid);
   const zw = await chk({ sid: gz.sid, id: 0, answer: "zzzz" });
-  assert.equal(zw.answer, sz.data.items[0].tr);
+  assert.equal(zw.answer, "");
   const story4 = (await import("../lib/offline.js")).offlineStory(4)!;
   const srcSents = [...new Set(story4.segments.map((x) => x.s))].map((si) => story4.segments.filter((x) => x.s === si).map((x) => x.text).join("").trim());
   assert.ok(gz.qs.every((q: any) => srcSents.includes(q.trans)), "tarjima — hikoyadagi asl gap");
