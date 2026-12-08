@@ -222,6 +222,12 @@
   .cloze { font-size: 21px; line-height: 1.6; }
   .blank { display: inline-block; min-width: 70px; padding: 0 4px; border-bottom: 3px solid var(--accent); text-align: center; color: var(--accent); font-weight: 700; letter-spacing: .14em; }
   .blank.shown { letter-spacing: normal; }
+  .rword { font-size: 26px; font-weight: 750; text-align: center; margin: 6px 0 14px; word-break: break-word; }
+  .rblank { text-align: center; font-size: 24px; }
+  .trbtn { margin-top: 12px; display: inline-flex; align-items: center; gap: 6px; }
+  .trbtn .ic { width: 17px; height: 17px; }
+  .trans { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); font-size: 16.5px; line-height: 1.45; }
+  .daily.rev .gi { background: var(--warn, #f08c00); }
   .qopts .opt.ok, .qopts .opt.bad { color: var(--ink); }
   .qopts .opt.bad:disabled { opacity: .8; }
   .sent.hl { background: color-mix(in srgb, var(--ok) 20%, transparent); border-radius: 4px; }
@@ -296,6 +302,7 @@
   .race .wcard .caps { white-space: nowrap; color: var(--hint); font-size: 10.5px; display: flex; align-items: center; justify-content: center; gap: 5px; }
   .race .wcard .caps .ic { width: 13px; height: 13px; margin: 0; }
   .race .wcard .ww { font-size: 24px; font-weight: 750; letter-spacing: -.015em; line-height: 1.2; margin-top: 4px; color: var(--ink); word-break: break-word; }
+  .race .wcard .wh { margin-top: 4px; font-size: 19px; font-weight: 700; letter-spacing: .14em; color: var(--accent); }
   .race .wcard .wa { display: none; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 16px; font-weight: 650; align-items: center; justify-content: center; gap: 6px; }
   .race .wcard.ok { border-color: color-mix(in srgb, var(--ok) 60%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 18%, transparent), 0 22px 40px -14px rgba(0,0,0,.5); }
   .race .wcard.bad { border-color: color-mix(in srgb, var(--bad) 60%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--bad) 18%, transparent), 0 22px 40px -14px rgba(0,0,0,.5); }
@@ -381,6 +388,10 @@ const T = {
     carWin: "🏁 Marra! Hamma qutidan o'tdingiz!", carOver: "💥 Mashina to'xtadi", playAgain: "🔁 Yana o'ynash", otherGame: "🎮 Boshqa mashq",
     mistakes: (n) => `Xatolar: ${n}`,
     retryRound: (n) => `🔁 Xatolar ustida ishlaymiz — yana ${n} ta so'z`, willRepeat: "oxirida yana so'raladi", carRetry: "Takror — tarjimasini yozing",
+    wrongLater: "Xato — oxirida yana so'raladi", showAnswer: "oxirida yana yozasiz", translate: "Tarjimasi",
+    gReview: "🔁 Qiyin so'zlar", reviewHint: "Tarjimasini yozing — birinchi harflari berilgan", reviewWin: "🎉 Qiyin so'zlar takrorlandi!",
+    gReviewD: (n, acc, days) => `${n} ta so'z${acc !== null ? ` · aniqlik ${acc}%` : ""} · ${days === 1 ? "har kuni" : `${days} kunda bir`} takrorlaymiz`,
+    reviewDue: (n) => `${n} ta so'zda qiynalyapsiz — takrorlash vaqti keldi`,
     hello: (n) => `Salom${n ? ", " + n : ""}! 👋`, pickTopic: "Bugun nima haqida o'qiymiz?",
     topics: [["🛒", "Bozor", "bozorda xarid"], ["✈️", "Sayohat", "sayohat"], ["🏠", "Oila", "oila bilan bir kun"], ["⚽", "Sport", "sport"],
       ["🍲", "Ovqat", "ovqat pishirish"], ["💼", "Ish", "ishdagi kun"], ["🏫", "O'qish", "maktab yoki universitet"], ["🐱", "Hayvonlar", "uy hayvonlari"]],
@@ -460,6 +471,10 @@ const T = {
     carWin: "🏁 Финиш! Все коробки пройдены!", carOver: "💥 Машина остановилась", playAgain: "🔁 Ещё раз", otherGame: "🎮 Другое упражнение",
     mistakes: (n) => `Ошибок: ${n}`,
     retryRound: (n) => `🔁 Работа над ошибками — ещё ${n}`, willRepeat: "повторим в конце", carRetry: "Повтор — напишите перевод",
+    wrongLater: "Неверно — спросим ещё раз в конце", showAnswer: "напишете ещё раз в конце", translate: "Перевод",
+    gReview: "🔁 Трудные слова", reviewHint: "Напишите перевод — даны первые буквы", reviewWin: "🎉 Трудные слова повторены!",
+    gReviewD: (n, acc, days) => `${n} слов${acc !== null ? ` · точность ${acc}%` : ""} · повторяем ${days === 1 ? "каждый день" : `раз в ${days} дня`}`,
+    reviewDue: (n) => `${n} слов даются трудно — пора повторить`,
     hello: (n) => `Привет${n ? ", " + n : ""}! 👋`, pickTopic: "О чём почитаем сегодня?",
     topics: [["🛒", "Рынок", "покупки на рынке"], ["✈️", "Путешествие", "путешествие"], ["🏠", "Семья", "день с семьёй"], ["⚽", "Спорт", "спорт"],
       ["🍲", "Еда", "готовим еду"], ["💼", "Работа", "день на работе"], ["🏫", "Учёба", "школа или университет"], ["🐱", "Животные", "домашние животные"]],
@@ -539,6 +554,10 @@ const T = {
     carWin: "🏁 Finish! You passed every box!", carOver: "💥 The car stopped", playAgain: "🔁 Play again", otherGame: "🎮 Another exercise",
     mistakes: (n) => `Mistakes: ${n}`,
     retryRound: (n) => `🔁 Let's fix the mistakes — ${n} left`, willRepeat: "we'll ask it again at the end", carRetry: "Again — type the translation",
+    wrongLater: "Wrong — we'll ask it again at the end", showAnswer: "you'll type it again at the end", translate: "Translation",
+    gReview: "🔁 Tricky words", reviewHint: "Type the translation — the first letters are given", reviewWin: "🎉 Tricky words reviewed!",
+    gReviewD: (n, acc, days) => `${n} words${acc !== null ? ` · ${acc}% accuracy` : ""} · review ${days === 1 ? "every day" : `every ${days} days`}`,
+    reviewDue: (n) => `${n} words keep tripping you up — time to review`,
     hello: (n) => `Hi${n ? ", " + n : ""}! 👋`, pickTopic: "What shall we read about today?",
     topics: [["🛒", "Market", "shopping at the market"], ["✈️", "Travel", "a trip"], ["🏠", "Family", "a day with family"], ["⚽", "Sport", "sport"],
       ["🍲", "Food", "cooking"], ["💼", "Work", "a day at work"], ["🏫", "Study", "school or university"], ["🐱", "Animals", "pets"]],
@@ -791,6 +810,8 @@ async function pickerView() {
       <h1>${esc(L.hello(me.name))}<br>${esc(L.pickTopic)}</h1></div>
     <button class="daily" id="daily"><span class="gi">${ic(dailyDoneToday() ? "circle-check" : "timer")}</span>
       <span class="grow"><b>${esc(L.dailyT)}</b><span class="hint">${esc(dailyDoneToday() ? L.dailyAgain : L.dailyD)}</span></span>${ic("chevron-right")}</button>
+    ${me.weak?.due ? `<button class="daily rev" id="revnow"><span class="gi">${ic("rotate-ccw")}</span>
+      <span class="grow"><b>${esc(L.gReview.slice(3))}</b><span class="hint">${esc(L.reviewDue(me.weak.count))}</span></span>${ic("chevron-right")}</button>` : ""}
     ${cont}
     <h2>${esc(L.topicsT)}</h2>
     <div class="hscroll" id="chips">
@@ -804,6 +825,7 @@ async function pickerView() {
     <div class="stats3"><div><b>${esc(me.prefs.level)}</b><span>${esc(L.lvlShort)}</span></div><div><b>${me.words?.total ?? 0}</b><span>${esc(L.statWords)}</span></div><div><b>${me.totalDays ?? 0}</b><span>${esc(L.statDays)}</span></div></div>`;
   document.getElementById("cont")?.addEventListener("click", () => { haptic(); readerView(); });
   document.getElementById("daily").onclick = () => { haptic(); newStory(null, true); };
+  document.getElementById("revnow")?.addEventListener("click", () => { haptic(); openReview(); });
   document.getElementById("chips").onclick = (e) => {
     const b = e.target.closest("[data-i]"); if (!b) return;
     const i = Number(b.dataset.i);
@@ -1063,17 +1085,25 @@ async function practiceHub(storyId = null) {
   } catch { $app.innerHTML = `<p class="center">${esc(L.error)}</p>`; return; }
   if (state.tab !== "practice") return;
   const n = prac.info.count;
-  if (n < 4) { $app.innerHTML = `<h1>${esc(L.practiceTitle)}</h1><div class="card">${esc(L.needMore)}</div>`; return; }
+  const wk = state.me?.weak;
+  const revCard = !storyId && wk && wk.count >= 3 ? `<button class="gamecard" id="gV"><span class="gi" style="background:var(--t6)">${ic("rotate-ccw")}</span><span><b>${esc(L.gReview.slice(3))}</b><span class="hint">${esc(L.gReviewD(wk.count, wk.accuracy, wk.days))}</span></span></button>` : "";
+  if (n < 4) {
+    $app.innerHTML = `<h1>${esc(L.practiceTitle)}</h1><div class="card">${esc(L.needMore)}</div>${revCard}`;
+    document.getElementById("gV")?.addEventListener("click", () => startGame("review"));
+    return;
+  }
   $app.innerHTML = `<h1>${esc(L.practiceTitle)}</h1>
     <p class="hint">${esc(storyId ? L.practiceStory(n) : L.practiceFrom(n))}${storyId ? ` · <a href="#" id="allw">${esc(L.allWords2)}</a>` : ""}</p>
     <button class="gamecard" id="gM"><span class="gi" style="background:var(--t2)">${ic("link")}</span><span><b>${esc(L.gMatch.slice(3))}</b><span class="hint">${esc(L.gMatchD)}</span></span></button>
     <button class="gamecard" id="gL"><span class="gi" style="background:var(--t5)">${ic("headphones")}</span><span><b>${esc(L.gListen.slice(3))}</b><span class="hint">${esc(L.gListenD)}</span></span></button>
     <button class="gamecard" id="gC"${prac.info.withSentence < 2 ? " disabled" : ""}><span class="gi" style="background:var(--t3)">${ic("pen-line")}</span><span><b>${esc(L.gCloze.slice(3))}</b><span class="hint">${esc(L.gClozeD)}</span></span></button>
-    <button class="gamecard" id="gR"><span class="gi" style="background:var(--t1)">${ic("car")}</span><span><b>${esc(L.gCar.slice(3))}</b><span class="hint">${esc(L.gCarD)}</span></span></button>`;
+    <button class="gamecard" id="gR"><span class="gi" style="background:var(--t1)">${ic("car")}</span><span><b>${esc(L.gCar.slice(3))}</b><span class="hint">${esc(L.gCarD)}</span></span></button>
+    ${revCard}`;
   document.getElementById("gM").onclick = () => startGame("match");
   document.getElementById("gL").onclick = () => startGame("listen");
   document.getElementById("gC").onclick = () => startGame("cloze");
   document.getElementById("gR").onclick = () => startGame("car");
+  document.getElementById("gV")?.addEventListener("click", () => startGame("review"));
   document.getElementById("allw")?.addEventListener("click", (e) => { e.preventDefault(); practiceHub(null); });
 }
 
@@ -1087,7 +1117,13 @@ async function startGame(game) {
     showSheet(e.status === 409 ? L.tooShort : L.error); return practiceHub(prac.storyId);
   }
   if (g.target) prac.target = g.target;
-  ({ match: matchGame, listen: matchGame, cloze: clozeGame, car: carGame })[game]({ ...g, game });
+  ({ match: matchGame, listen: matchGame, cloze: clozeGame, review: clozeGame, car: carGame })[game]({ ...g, game });
+}
+/** 🔁 Qiyin so'zlar takrorlashi (bosh sahifadagi karta yoki Telegram eslatmasidan). */
+function openReview() {
+  state.daily = null; state.tab = "practice"; renderTabs();
+  prac.storyId = null; prac.target = state.me?.prefs?.target || prac.target;
+  startGame("review");
 }
 const check = (g, body) => api("POST", "", { action: "gameCheck", sid: g.sid, ...body });
 
@@ -1103,6 +1139,7 @@ async function gameOver(g, title) {
   if (r.levelUp) { state.daily = null; return levelUpView(r.levelUp); }
   const pct = r.total ? r.score / r.total : 0;
   haptic(pct >= 0.7 ? "success" : "warning");
+  if (!title && g.game === "review") title = L.reviewWin;
   $app.innerHTML = `<div class="card endcard" style="margin-top:10vh"><div class="big">${esc(title || verdict(pct))}</div>
     <p style="font-size:20px">${esc(L.result(r.score, r.total))}</p>${r.mistakes ? `<p class="hint">${esc(L.mistakes(r.mistakes))}</p>` : ""}
     ${state.daily ? `<p class="hint">${esc(L.dailyStep(state.daily.step))}</p><button class="wide" id="dnext">${esc(L.dailyNext(state.daily.step + 1))}</button>
@@ -1205,6 +1242,7 @@ function matchGame(g) {
 // Bo'sh joyda birinchi harf va harflar soni ko'rinadi. Xato yozilgan so'zlar oxirida qayta so'raladi.
 function clozeGame(g) {
   setBack(() => practiceHub(prac.storyId));
+  const review = g.game === "review"; // 🔁 qiyin so'zlar: gapsiz, faqat so'z va yordam harflari
   const qs = g.qs, total = qs.length;
   const rq = retryQueue(qs.length);
   function ask() {
@@ -1212,12 +1250,16 @@ function clozeGame(g) {
     const k = rq.next();
     if (k === null) return gameOver(g);
     const it = qs[k];
-    $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.gCloze)}</h1><span class="hint">${rq.solved}/${total}</span></div>
+    $app.innerHTML = `<div class="row"><h1 class="grow">${esc(review ? L.gReview : L.gCloze)}</h1><span class="hint">${rq.solved}/${total}</span></div>
       <div class="pbar"><div style="width:${(rq.solved / total) * 100}%"></div></div>
       ${rq.retry ? `<p class="hint mretry">${esc(L.retryRound(rq.left))}</p>` : ""}
-      <div class="card"><p class="hint" style="margin-top:0">${esc(L.clozeHint)}</p>
+      ${review
+        ? `<div class="card"><p class="hint" style="margin-top:0">${esc(L.reviewHint)}</p><div class="rword">${esc(it.src)}</div>
+            <div class="cloze rblank"><span class="blank" id="blank">${esc(it.hint || "?")}</span></div></div>`
+        : `<div class="card"><p class="hint" style="margin-top:0">${esc(L.clozeHint)}</p>
         <div class="cloze">${esc(it.before)}<span class="blank" id="blank">${esc(it.hint || "?")}</span>${esc(it.after)}</div>
-        <p style="margin-bottom:0">${esc(L.meaning)} <span class="chipw">${esc(it.src)}</span></p></div>
+        <p style="margin-bottom:0">${esc(L.meaning)} <span class="chipw">${esc(it.src)}</span></p>
+        ${it.trans ? `<div id="trw"></div>` : ""}</div>`}
       <input class="answer" type="text" id="ans" placeholder="${esc(L.typeHere)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
       <div id="fb"></div>
       <div class="two" style="margin-top:12px"><button class="btn2" id="skip">${esc(L.dontKnowW)}</button><button id="go">${esc(L.check)}</button></div>`;
@@ -1235,9 +1277,18 @@ function clozeGame(g) {
       rq.done(r.result !== "wrong");
       haptic(ok ? "success" : r.result === "close" ? "warning" : "error");
       const blank = document.getElementById("blank");
-      blank.textContent = r.answer; blank.classList.add("shown");
+      if (r.answer) { blank.textContent = r.answer; blank.classList.add("shown"); }
+      // takrorlashda to'g'ri javob darhol ko'rsatilmaydi — keyingi safar uchun ko'proq harf ochiladi
+      if (r.hint) it.hint = r.hint;
       blank.style.color = ok ? "var(--ok)" : r.result === "close" ? "#f08c00" : "var(--bad)";
-      document.getElementById("fb").innerHTML = `<div class="fb ${r.result}">${esc(ok ? L.correct : r.result === "close" ? L.close(r.answer) : L.wrongAns(r.answer) + " · " + L.willRepeat)}</div>`;
+      document.getElementById("fb").innerHTML = `<div class="fb ${r.result}">${esc(ok ? L.correct : r.result === "close" ? L.close(r.answer)
+        : r.answer ? L.wrongAns(r.answer) + " · " + (review ? L.showAnswer : L.willRepeat) : L.wrongLater)}</div>`;
+      // gap to'ldirilgach — "Tarjimasi" tugmasi: gapning asosiy tildagi asli
+      const trw = document.getElementById("trw");
+      if (trw && it.trans) {
+        trw.innerHTML = `<button class="btn2 small trbtn" id="trb">${ic("globe")}${esc(L.translate)}</button>`;
+        document.getElementById("trb").onclick = () => { haptic(); trw.innerHTML = `<div class="trans">${esc(it.trans)}</div>`; };
+      }
       if (ok || r.result === "close") speakQuiet(r.answer);
       document.getElementById("skip").classList.add("hidden");
       const go = document.getElementById("go");
@@ -1323,7 +1374,7 @@ function carGame(g) {
   const qs = g.qs;
   const LANES = ["35.5%", "64.5%"];
   const rq = retryQueue(qs.length); // xato yozilgan so'zlar oxirida yana qutidan chiqadi
-  let lives = 3, cur = 0, raf = 0, speed = 150, off = 0, last = 0, running = false, asking = false, busy = false, lane = 1, crateY = -80, dist = 0, k = 1;
+  let wrongs = 0, cur = 0, raf = 0, speed = 150, off = 0, last = 0, running = false, asking = false, busy = false, lane = 1, crateY = -80, dist = 0, k = 1;
   const vv = window.visualViewport;
   // Klaviatura ochilganda telefon sahifani yuqoriga suradi — o'yinni ko'rinib turgan maydonga mahkamlaymiz:
   // oyna siljimaydi, faqat kichrayadi, javob maydoni esa doim klaviatura ustida turadi.
@@ -1342,14 +1393,13 @@ function carGame(g) {
   setBack(() => { stop(); practiceHub(prac.storyId); });
   prac.stop = stop;
   window.scrollTo(0, 0);
-  const heart = ic("heart");
   $app.innerHTML = `<div class="racewrap" id="rw"><div class="race" id="scene">
       <div class="lawn"></div><div class="road"></div><div id="trees"></div>
       <div class="crate" id="box" style="left:${LANES[1]};transform:translateY(-90px)">${CRATE}</div>
       <div class="car" id="car" style="left:${LANES[1]}"><div class="beam"></div>${MUSTANG}</div>
       <div class="flash" id="flash"></div>
       <div class="wcard" id="wcard"></div>
-      <div class="rhud"><span class="pill"><span class="hearts" id="hearts">${heart}${heart}${heart}</span></span><span class="pill">${ic("package")}<span><span id="boxn">0</span>/${qs.length}</span></span></div>
+      <div class="rhud"><span class="pill">${ic("x")}<span id="wrongn">0</span></span><span class="pill">${ic("package")}<span><span id="boxn">0</span>/${qs.length}</span></span></div>
       <div class="startov" id="startov"><div class="card"><h2>${esc(L.gCar.replace(/^\S+\s/, ""))}</h2><p>${esc(L.gCarD)}</p><button class="wide" id="start">${esc(L.carStart)}</button></div></div>
     </div>
     <div class="rpanel"><input class="answer" type="text" id="ans" placeholder="${esc(L.carType)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
@@ -1425,7 +1475,7 @@ function carGame(g) {
     const dx = (parseFloat(LANES[lane]) - 50) / 100 * $scene.clientWidth;
     $card.style.setProperty("--dx", `${dx}px`);
     $card.className = "wcard";
-    $card.innerHTML = `<div class="caps">${rq.retry ? `${ic("rotate-ccw")}${esc(L.carRetry)}` : `${ic("package")}${esc(L.carType)}`}</div><div class="ww">${esc(it.src)}</div><div class="wa" id="wa"></div>`;
+    $card.innerHTML = `<div class="caps">${rq.retry ? `${ic("rotate-ccw")}${esc(L.carRetry)}` : `${ic("package")}${esc(L.carType)}`}</div><div class="ww">${esc(it.src)}</div>${rq.retry && it.hint ? `<div class="wh">${esc(it.hint)}</div>` : ""}<div class="wa" id="wa"></div>`;
     void $card.offsetWidth; $card.classList.add("show");
     $ans.value = "";
     if (document.activeElement !== $ans) $ans.focus({ preventScroll: true });
@@ -1439,11 +1489,14 @@ function carGame(g) {
     busy = false; asking = false;
     const ok = r.result !== "wrong"; // poygada bitta harf xato kechiriladi (lekin ball faqat to'g'ri yozilganiga)
     $card.classList.add(r.result === "ok" ? "ok" : ok ? "close" : "bad");
-    document.getElementById("wa").innerHTML = `${ic(ok ? "check" : "x")}<span>${esc(r.answer || "")}</span>`;
+    // xato bo'lsa to'g'ri javob ko'rsatilmaydi — so'z oxirida qutidan yana chiqadi (yordam harflari bilan);
+    // 3 marta xato bo'lgandagina server to'g'ri javobni yuboradi
+    if (r.hint) it.hint = r.hint;
+    document.getElementById("wa").innerHTML = `${ic(ok ? "check" : "x")}<span>${esc(ok || r.answer ? r.answer : L.wrongLater)}</span>`;
     if (ok) haptic("success");
     else {
-      lives--; haptic("error");
-      document.querySelectorAll("#hearts .ic").forEach((h, i) => h.classList.toggle("lost", i >= lives));
+      wrongs++; haptic("error");
+      document.getElementById("wrongn").textContent = wrongs;
       $car.classList.remove("bump", "steer-l", "steer-r"); void $car.offsetWidth; $car.classList.add("bump");
       const f = document.getElementById("flash"); f.classList.remove("on"); void f.offsetWidth; f.classList.add("on");
     }
@@ -1452,11 +1505,10 @@ function carGame(g) {
     setTimeout(() => {
       $card.classList.add("leave"); $box.classList.add("gone");
       setTimeout(() => {
-        if (lives <= 0) { stop(); return gameOver(g, L.carOver); }
         if (rq.finished) { stop(); return gameOver(g, L.carWin); }
         $card.className = "wcard"; spawn(); speed *= 1.07; drive();
       }, 380);
-    }, ok ? 1000 : 1800);
+    }, ok ? 1000 : r.answer ? 2600 : 1600);
   }
   document.getElementById("go").onclick = () => { submit(); $ans.focus({ preventScroll: true }); };
   $ans.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } };
@@ -1838,6 +1890,7 @@ applyTheme(); // birinchi chizishdan oldin — oq "chaqnash" bo'lmasin
 
   const id = params.get("story");
   if (params.get("cards")) return openTab("practice");
+  if (params.get("review")) return openReview(); // 🔁 Telegram eslatmasidagi "Qiyin so'zlarni takrorlash" tugmasi
   if (params.get("test")) { state.tab = "profile"; renderTabs(); return testView(); }
   const tabMap = { stats: "profile", settings: "profile" };
   if (!id) return openTab(tabMap[params.get("tab")] || params.get("tab") || "story");

@@ -91,6 +91,9 @@ interface Texts {
   toastRetypeTopic: string;
   reminder(name: string, target: Lang): string;
   reminderDue(n: number): string;
+  /** 🔁 Qiyin so'zlar eslatmasi: nechta so'z, bir nechtasi misol uchun, necha kunda bir. */
+  reminderWeak(name: string, n: number, sample: string[], days: number): string;
+  btnWeak: string;
   btnPractice: string;
   ready(name: string): string;
   btnStart: string;
@@ -159,6 +162,9 @@ const T: Record<Lang, Texts> = {
       `👋 ${name ? `<b>${esc(name)}</b>, bugun` : "Bugun"} hali shug'ullanmadingiz.\n\nBitta qisqa hikoya — 3 daqiqa, ${langName("uz", target)} so'zlar o'zi esda qoladi 🧠\nDavom ettiramizmi?`,
     btnContinue: "📖 Davom ettiramiz",
     reminderDue: (n) => `🃏 Yana ${n} ta so'zingiz takrorlashni kutyapti.`,
+    reminderWeak: (name, n, sample, days) =>
+      `🔁 ${name ? `<b>${esc(name)}</b>, mashqlarda` : "Mashqlarda"} ${n} ta so'zda qiynalyapsiz: <i>${esc(sample.join(", "))}</i>${n > sample.length ? "…" : ""}\n\n2 daqiqada shularni takrorlab olamiz — ikki xil kunda to'g'ri topsangiz, ro'yxatdan chiqadi ✅\n<i>${days === 1 ? "Hozircha har kuni" : `${days} kunda bir`} eslatib turaman.</i>`,
+    btnWeak: "🔁 Qiyin so'zlarni takrorlash",
     btnPractice: "🎮 Mashq qilish",
     ready: (name) => `🎉 ${name ? `<b>${esc(name)}</b>, hammasi` : "Hammasi"} tayyor!\n\nHikoyalar, lug'at, so'zlarni takrorlash va mashqlar — hammasi ilovada. Pastdagi tugmani bosing 👇`,
     btnStart: "📱 Boshlash",
@@ -224,6 +230,9 @@ const T: Record<Lang, Texts> = {
       `👋 ${name ? `<b>${esc(name)}</b>, сегодня` : "Сегодня"} вы ещё не занимались.\n\nОдна короткая история — 3 минуты, и слова ${NAMES.ru[target].in} запомнятся сами 🧠\nПродолжим?`,
     btnContinue: "📖 Продолжить",
     reminderDue: (n) => `🃏 И ещё ${n} слов ждут повторения.`,
+    reminderWeak: (name, n, sample, days) =>
+      `🔁 ${name ? `<b>${esc(name)}</b>, в` : "В"} упражнениях вам трудно даются ${n} слов: <i>${esc(sample.join(", "))}</i>${n > sample.length ? "…" : ""}\n\nПовторим их за 2 минуты — если угадаете слово в два разных дня, оно уйдёт из списка ✅\n<i>${days === 1 ? "Пока буду напоминать каждый день" : `Буду напоминать раз в ${days} дня`}.</i>`,
+    btnWeak: "🔁 Повторить трудные слова",
     btnPractice: "🎮 Потренироваться",
     ready: (name) => `🎉 ${name ? `<b>${esc(name)}</b>, всё` : "Всё"} готово!\n\nИстории, словарь, повторение слов и упражнения — всё в приложении. Нажмите кнопку ниже 👇`,
     btnStart: "📱 Начать",
@@ -287,6 +296,9 @@ const T: Record<Lang, Texts> = {
       `👋 ${name ? `<b>${esc(name)}</b>, you` : "You"} haven't practised today.\n\nOne short story — 3 minutes, and the ${langName("en", target)} words stick by themselves 🧠\nShall we continue?`,
     btnContinue: "📖 Continue",
     reminderDue: (n) => `🃏 Plus ${n} words are waiting for review.`,
+    reminderWeak: (name, n, sample, days) =>
+      `🔁 ${name ? `<b>${esc(name)}</b>, you` : "You"} keep missing ${n} words in practice: <i>${esc(sample.join(", "))}</i>${n > sample.length ? "…" : ""}\n\nLet's review them in 2 minutes — get a word right on two different days and it leaves the list ✅\n<i>${days === 1 ? "For now I'll remind you every day" : `I'll remind you every ${days} days`}.</i>`,
+    btnWeak: "🔁 Review tricky words",
     btnPractice: "🎮 Practise",
     ready: (name) => `🎉 ${name ? `<b>${esc(name)}</b>, all` : "All"} set!\n\nStories, dictionary, word review and practice — it's all in the app. Tap the button below 👇`,
     btnStart: "📱 Start",

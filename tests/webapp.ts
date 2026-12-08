@@ -747,4 +747,112 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   assert.ok(st2 && !("plot" in st2));
 }
 
+// ---- 🚗 poyga: xato bo'lsa to'g'ri javob ko'rsatilmaydi, oxirida yordam harflari bilan qayta so'raladi ----
+{
+  const { revealHint, letterHint } = await import("../lib/games.js");
+  assert.equal(revealHint("bread", 1), "b____"); assert.equal(revealHint("bread", 2), "br___");
+  assert.equal(revealHint("bread", 9), "brea_", "so'z butunlay ochilib qolmaydi");
+  assert.equal(revealHint("get up", 2), "ge_ u_"); assert.equal(letterHint("don't"), "d__'_");
+
+  const gc = await startG("car", "o4");
+  const sc: any = await loadSession(555, "game", gc.sid);
+  const tr0 = sc.data.items[0].tr;
+  const w1 = await chk({ sid: gc.sid, id: 0, answer: "zzzz" });
+  assert.equal(w1.result, "wrong"); assert.equal(w1.answer, "", "1-xato: javob yuborilmaydi"); assert.equal(w1.hint, revealHint(tr0, 1));
+  const w2 = await chk({ sid: gc.sid, id: 0, answer: "zzzz" });
+  assert.equal(w2.answer, ""); assert.equal(w2.hint, revealHint(tr0, 2), "2-xato: ko'proq harf ochiladi");
+  const w3 = await chk({ sid: gc.sid, id: 0, answer: "zzzz" });
+  assert.equal(w3.answer, tr0, "3-xato: endi to'g'ri javob ko'rsatiladi");
+  assert.equal((await chk({ sid: gc.sid, id: 0, answer: tr0 })).result, "ok");
+  for (let i = 1; i < gc.qs.length; i++) assert.equal((await chk({ sid: gc.sid, id: i, answer: sc.data.items[i].tr })).result, "ok");
+  const ge = await endG(gc.sid);
+  assert.equal(ge.total, gc.qs.length); assert.equal(ge.score, gc.qs.length - 1); assert.equal(ge.mistakes, 3);
+
+  // gapni to'ldirish: xatoda to'g'ri javob avvalgidek ko'rsatiladi; gapning tarjimasi (asosiy tilda) bor
+  const gz = await startG("cloze", "o4");
+  assert.ok(gz.qs.every((q: any) => typeof q.trans === "string" && q.trans.length > 3), "har gapda tarjima bor");
+  const sz: any = await loadSession(555, "game", gz.sid);
+  const zw = await chk({ sid: gz.sid, id: 0, answer: "zzzz" });
+  assert.equal(zw.answer, sz.data.items[0].tr);
+  const story4 = (await import("../lib/offline.js")).offlineStory(4)!;
+  const srcSents = [...new Set(story4.segments.map((x) => x.s))].map((si) => story4.segments.filter((x) => x.s === si).map((x) => x.text).join("").trim());
+  assert.ok(gz.qs.every((q: any) => srcSents.includes(q.trans)), "tarjima — hikoyadagi asl gap");
+}
+
+// ---- 🔁 qiyin so'zlar: har o'quvchi uchun tahlil, aniqlikka qarab takrorlash oralig'i ----
+{
+  const wk = await import("../lib/weak.js");
+  // aniqlik → oraliq: ko'p xato — har kuni, o'rtacha — 3 kunda, yaxshi — 4 kunda (haftada ~2 marta)
+  const arr = (ok: number, n = 20) => Array.from({ length: n }, (_, i) => (i < ok ? 1 : 0));
+  assert.equal(wk.reviewPlan(arr(8)).days, 1); assert.equal(wk.reviewPlan(arr(8)).tier, "weak");
+  assert.equal(wk.reviewPlan(arr(14)).days, 3);
+  assert.equal(wk.reviewPlan(arr(19)).days, 4); assert.equal(wk.reviewPlan(arr(19)).size, 6);
+  assert.equal(wk.reviewPlan([1, 0]).days, 3, "javob kam bo'lsa — o'rtacha");
+  // so'z holati: xato → ro'yxatga; ikki xil kunda to'g'ri → chiqadi; bir kunda ikki marta — hisoblanmaydi
+  const b = { chatId: 1, target: "en" as const, key: "bread", tr: "bread", src: "non" };
+  let w = wk.applyWeak(null, false, "2026-12-01", b)!;
+  assert.equal(w.wrong, 1);
+  assert.equal(wk.applyWeak(null, true, "2026-12-01", b), undefined, "qiyin bo'lmagan so'z to'g'ri topilsa — o'zgarish yo'q");
+  w = wk.applyWeak(w, true, "2026-12-02", b)!; w = wk.applyWeak(w, true, "2026-12-02", b)!;
+  assert.deepEqual(w.okDays, ["2026-12-02"]);
+  assert.equal(wk.applyWeak(w, false, "2026-12-03", b)!.okDays.length, 0, "yana xato — hisob boshidan");
+  assert.equal(wk.applyWeak(w, true, "2026-12-03", b), null, "ikki xil kunda to'g'ri — o'rganildi");
+
+  // yangi o'quvchi: ko'p xato qiladi → har kuni eslatiladi
+  const U = 9001;
+  await wk.recordWeak(U, "en", [
+    { tr: "bread", src: "non", ok: false }, { tr: "milk", src: "sut", ok: false }, { tr: "wake up", src: "uyg'onmoq", ok: false },
+    { tr: "go", src: "bormoq", ok: true }, ...Array.from({ length: 10 }, () => ({ tr: "x" + Math.random(), src: "y", ok: false })),
+  ]);
+  let ws = await wk.weakStatus(U, "en");
+  assert.equal(ws.days, 1); assert.ok(ws.due); assert.ok(wk.shouldNotify(ws));
+  await wk.markNotified(U, "en");
+  assert.ok(!wk.shouldNotify(await wk.weakStatus(U, "en")), "bugun eslatildi — yana yuborilmaydi");
+  assert.ok(wk.shouldNotify(await wk.weakStatus(U, "en", Date.now() + 86400_000), Date.now() + 86400_000), "ertaga yana");
+  // yaxshi o'quvchi: kam eslatiladi
+  const S = 9002;
+  await wk.recordWeak(S, "en", [{ tr: "bread", src: "non", ok: false }, { tr: "milk", src: "sut", ok: false }, { tr: "tea", src: "choy", ok: false },
+    ...Array.from({ length: 30 }, () => ({ tr: "ok" + Math.random(), src: "z", ok: true }))]);
+  ws = await wk.weakStatus(S, "en");
+  assert.equal(ws.tier, "strong"); assert.equal(ws.days, 4);
+  await wk.recordWeak(S, "en", [], { review: true });
+  assert.ok(!(await wk.weakStatus(S, "en", Date.now() + 2 * 86400_000)).due, "2 kundan keyin hali vaqti emas");
+  assert.ok((await wk.weakStatus(S, "en", Date.now() + 4 * 86400_000)).due, "4 kundan keyin — takrorlash");
+
+  // mashqlarda xato topilgan so'zlar 555 ning ro'yxatiga tushgan; ilova holatni ko'radi
+  await wk.recordWeak(555, "en", [{ tr: "bread", src: "non", ok: false }, { tr: "milk", src: "sut", ok: false }, { tr: "apple", src: "olma", ok: false }]);
+  const me: any = await (await GET(req("GET", "action=me"))).json();
+  assert.ok(me.weak.count >= 3 && me.weak.due && typeof me.weak.days === "number" && !("lastNotify" in me.weak));
+
+  // Telegram eslatmasi: qiyin so'zlar haqida, tugma takrorlashni ochadi (kuniga bitta xabar)
+  const b4 = calls.length;
+  await runReminders(Date.now() + 2 * 86400_000);
+  const msgs = calls.slice(b4).filter((c) => c.method === "sendMessage" && c.body.chat_id === 555);
+  assert.equal(msgs.length, 1, "kuniga bitta xabar");
+  assert.match(msgs[0].body.text, /so'zda qiynalyapsiz/);
+  assert.match(msgs[0].body.reply_markup.inline_keyboard[0][0].web_app.url, /review=1/);
+
+  // takrorlash o'yini: so'z va yordam harflari keladi, tarjima kelmaydi; xatoda javob ko'rsatilmaydi
+  const gv = await startG("review");
+  assert.ok(gv.qs.length >= 3 && gv.qs.every((q: any) => q.src && q.hint && q.tr === undefined));
+  const sv: any = await loadSession(555, "game", gv.sid);
+  const vw = await chk({ sid: gv.sid, id: 0, answer: "zzzz" });
+  const { revealHint: rh } = await import("../lib/games.js");
+  assert.equal(vw.answer, ""); assert.equal(vw.hint, rh(sv.data.items[0].tr, 2), "takrorlashda 1-xatodan keyin 2 harf ochiladi");
+  for (let i = 0; i < gv.qs.length; i++) await chk({ sid: gv.sid, id: i, answer: sv.data.items[i].tr });
+  const ve = await endG(gv.sid);
+  assert.equal(ve.score, gv.qs.length - 1); assert.equal(ve.xp, ve.score * 2);
+  const me2: any = await (await GET(req("GET", "action=me"))).json();
+  assert.ok(!me2.weak.due, "takrorlandi — keyingi safargacha vaqt bor");
+  // bugun to'g'ri topilganlar hali ro'yxatda (ikkinchi kun kerak); ertaga yana to'g'ri topsa — chiqadi
+  const left = await wk.weakWords(555, "en", 50);
+  const solved = sv.data.items.slice(1).map((x: any) => x.tr.toLowerCase());
+  assert.ok(solved.every((t: string) => left.some((w) => w.key === t && w.okDays.length === 1)));
+  const tomorrowStr = tashkentDate(-1);
+  await wk.recordWeak(555, "en", sv.data.items.slice(1).map((x: any) => ({ tr: x.tr, src: x.src, ok: true })), { today: tomorrowStr });
+  const left2 = await wk.weakWords(555, "en", 50);
+  assert.ok(solved.every((t: string) => !left2.some((w) => w.key === t)), "ikki xil kunda to'g'ri — ro'yxatdan chiqdi");
+  assert.ok(left2.some((w) => w.key === sv.data.items[0].tr.toLowerCase()), "xato qilingani qoldi");
+}
+
 console.log("✅ webapp test o'tdi");

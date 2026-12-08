@@ -4,7 +4,7 @@ import { checkAnswer, type PracticeItem } from "./practice.js";
  * Mashq o'yinlari — serverda tekshiriladi. Ilova faqat savolni ko'radi (to'g'ri javob yo'q),
  * har bir javobni serverga yuboradi; ball va takrorlash jadvali faqat server hisobidan yoziladi.
  */
-export const GAMES = ["match", "listen", "cloze", "car"] as const;
+export const GAMES = ["match", "listen", "cloze", "car", "review"] as const;
 export type Game = (typeof GAMES)[number];
 export const isGame = (x: unknown): x is Game => (GAMES as readonly unknown[]).includes(x);
 
@@ -19,6 +19,10 @@ export interface GameItem {
   /** match: 5 ta variant (o'rganilayotgan tilda), listen: 4 ta variant (asosiy tilda); to'g'risining o'rni — faqat serverda. */
   options?: string[];
   answer?: number;
+  /** cloze: gapning asosiy tildagi tarjimasi (javobdan keyin "Tarjima" tugmasida ko'rsatiladi). */
+  trans?: string;
+  /** Juftlikning lug'at shakli (qiyin so'zlar ro'yxatiga shu shaklda yoziladi). */
+  base?: { src: string; tr: string };
 }
 
 export interface GameState {
@@ -29,6 +33,8 @@ export interface GameState {
   /** To'g'ri topilgan savollar (xato topilganlari oxirida qayta so'raladi). */
   solved: boolean[];
   mistakes: number;
+  /** Har savolda nechta xato urinish (poyga va takrorlashda yordam harflari shunga qarab ochiladi). */
+  tries?: number[];
   done: boolean;
   result?: { score: number; total: number; mistakes: number };
 }
@@ -58,7 +64,7 @@ const savedFirst = (a: PracticeItem, b: PracticeItem) => (b.saved ? 1 : 0) - (a.
  * `min` — o'yin tuzish uchun kamida shuncha turli so'z, `want` — undan ko'pi kerak emas (AI so'ralmaydi).
  * `pickForAi` — lug'at shakli noma'lum so'zlardan AI'ga yuboriladiganlari (so'rov kichik bo'lsin).
  */
-export const usesBaseForm = (game: Game) => game !== "cloze";
+export const usesBaseForm = (game: Game) => game !== "cloze" && game !== "review";
 export function baseOptions(game: Game) {
   return game === "match" || game === "listen"
     ? { min: 5, want: 12, pickForAi: (rest: PracticeItem[]) => shuffle(rest).sort(savedFirst).slice(0, 30) }
@@ -105,8 +111,13 @@ export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
     // javob ko'pi bilan 2 so'z ("in the daytime" kabi uzun iboralarni yozish boshlovchiga og'ir)
     picked = shuffle(items.filter((x) => x.sentence && x.tr.trim().split(/\s+/).length <= 2)).flatMap((x) => {
       const c = splitCloze(x.sentence!, x.tr);
-      return c ? [{ tr: c.answer, src: x.src, wordId: x.wordId, lemma: x.lemma, before: c.before, after: c.after }] : [];
+      return c ? [{ tr: c.answer, src: x.src, wordId: x.wordId, lemma: x.lemma, before: c.before, after: c.after,
+        ...(x.sentenceSrc ? { trans: x.sentenceSrc } : {}), ...(x.base ? { base: x.base } : {}) }] : [];
     }).slice(0, 8);
+    if (picked.length < 2) return null;
+  } else if (game === "review") {
+    // qiyin so'zlar takrorlashi: ro'yxat serverda tanlangan (eng ko'p xato qilinganlari birinchi)
+    picked = shuffle(uniquePairs(items)).map((x) => ({ tr: x.tr, src: x.src, wordId: x.wordId, lemma: x.lemma }));
     if (picked.length < 2) return null;
   } else {
     // poyga: eng qiyin 10 ta so'z
@@ -115,18 +126,33 @@ export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
     picked = shuffle(pool.slice(0, 10)).map((x) => ({ tr: x.tr, src: x.src, wordId: x.wordId, lemma: x.lemma }));
     if (picked.length < 4) return null;
   }
-  return { game, items: picked, first: picked.map(() => null), solved: picked.map(() => false), mistakes: 0, done: false };
+  return { game, items: picked, first: picked.map(() => null), solved: picked.map(() => false), mistakes: 0, tries: picked.map(() => 0), done: false };
 }
 
 /** To'ldirish uchun yordam: birinchi harf va qolgan harflar soni ("drink" → "d____", "my bag" → "m_ b__"). */
-export const letterHint = (word: string) => word.replace(/\p{L}[\p{L}']*/gu, (w) => w[0] + w.slice(1).replace(/\p{L}/gu, "_"));
+export const letterHint = (word: string) => revealHint(word, 1);
+
+/** Har so'zning birinchi `n` harfi ochiq, qolgani "_" (so'z butunlay ochilib qolmaydi): "bread", 2 → "br___". */
+export function revealHint(word: string, n: number): string {
+  return word.replace(/\p{L}[\p{L}']*/gu, (w) => {
+    const letters = [...w].filter((c) => /\p{L}/u.test(c)).length;
+    let open = Math.max(1, Math.min(n, letters - 1));
+    return [...w].map((c) => (/\p{L}/u.test(c) ? (open-- > 0 ? c : "_") : c)).join("");
+  });
+}
+
+/** Poyga va qiyin so'zlar: xato yozilsa to'g'ri javob ko'rsatilmaydi (oxirida yana so'raladi). */
+export const hidesAnswer = (game: Game) => game === "car" || game === "review";
+/** Shuncha xatodan keyin to'g'ri javob ko'rsatiladi (o'quvchi so'zni umuman bilmasa — tiqilib qolmasin). */
+export const REVEAL_AFTER = 3;
 
 /** Ilovaga ko'rsatiladigan qism — to'g'ri javobsiz. */
 export function gameView(st: GameState) {
   if (st.game === "match") return { qs: st.items.map((x, i) => ({ id: i, src: x.src, options: x.options })) };
   // tinglash: aytiladigan so'z ilovaga kerak (ovoz uchun); to'g'ri variant raqami esa yo'q
   if (st.game === "listen") return { qs: st.items.map((x, i) => ({ id: i, say: x.tr, options: x.options })) };
-  if (st.game === "cloze") return { qs: st.items.map((x, i) => ({ id: i, before: x.before, after: x.after, src: x.src, hint: letterHint(x.tr) })) };
+  if (st.game === "cloze") return { qs: st.items.map((x, i) => ({ id: i, before: x.before, after: x.after, src: x.src, hint: letterHint(x.tr), ...(x.trans ? { trans: x.trans } : {}) })) };
+  if (st.game === "review") return { qs: st.items.map((x, i) => ({ id: i, src: x.src, hint: letterHint(x.tr) })) };
   return { qs: st.items.map((x, i) => ({ id: i, src: x.src })) };
 }
 
@@ -144,17 +170,26 @@ export function checkChoice(st: GameState, id: number, choice: number): { ok: bo
 }
 
 /**
- * cloze / poyga: yozilgan javobni tekshiradi. Ball faqat birinchi urinish bo'yicha.
+ * cloze / poyga / qiyin so'zlar: yozilgan javobni tekshiradi. Ball faqat birinchi urinish bo'yicha.
  * Xato yozilgan so'z oxirida qayta so'raladi; to'g'ri (yoki bitta harf xato bilan) yozilgach — yechilgan.
+ * Poyga va qiyin so'zlarda xato bo'lsa to'g'ri javob yuborilmaydi — o'rniga keyingi safar uchun yordam harflari
+ * (har xatoda bittadan ko'proq harf ochiladi); 3 marta xato bo'lsa — to'g'ri javob ko'rsatiladi.
  */
-export function checkTyped(st: GameState, id: number, answer: string): { result: "ok" | "close" | "wrong"; answer: string; left: number } | null {
+export function checkTyped(st: GameState, id: number, answer: string): { result: "ok" | "close" | "wrong"; answer: string; hint?: string; left: number } | null {
   const it = st.items[id];
   if (!it || typeof answer !== "string" || st.solved[id]) return null;
   const result = checkAnswer(answer.slice(0, 100), it.tr);
   if (st.first[id] === null) st.first[id] = result === "ok";
   if (result !== "ok") st.mistakes++;
   if (result !== "wrong") st.solved[id] = true;
-  return { result, answer: it.tr, left: st.solved.filter((x) => !x).length };
+  const left = st.solved.filter((x) => !x).length;
+  if (result === "wrong" && hidesAnswer(st.game)) {
+    st.tries ??= st.items.map(() => 0);
+    const n = ++st.tries[id];
+    // takrorlashda boshidan 1 harf ochiq — har xatoda yana bittadan; poygada boshida yordam yo'q
+    return n >= REVEAL_AFTER ? { result, answer: it.tr, left } : { result, answer: "", hint: revealHint(it.tr, st.game === "review" ? n + 1 : n), left };
+  }
+  return { result, answer: it.tr, left };
 }
 
 /** O'yin natijasi: birinchi urinishda to'g'ri topilgan so'zlar soni. */

@@ -17,6 +17,7 @@ import { itemsFromStory, itemsFromWords, mergeItems } from "../lib/practice.js";
 import { answerQuestion, bankKey, estimate, finishTest, isBankQuestion, makeTest, nextQuestion, startTest, TIME_LIMIT, withoutBad, type TestState } from "../lib/leveltest.js";
 import { baseOptions, buildGame, checkChoice, checkTyped, finishGame, gameView, isGame, usesBaseForm, type GameState } from "../lib/games.js";
 import { toBaseForm } from "../lib/baseforms.js";
+import { recordWeak, weakStatus, weakWords } from "../lib/weak.js";
 import { createSession, loadSession, saveSession } from "../lib/sessions.js";
 import { addProgress, allowLevel, getProgress, POINTS, saveProgress, setUnlocked, unlockedLevel } from "../lib/progress.js";
 import { answerExam, examStatus, examView, finishExam, makeExam, startExam, EXAM, type ExamState } from "../lib/exam.js";
@@ -30,7 +31,8 @@ import { answerExam, examStatus, examView, finishExam, makeExam, startExam, EXAM
  *   GET  ?action=practice[&story=id] — mashq uchun so'zlar soni (so'zlarning o'zi o'yin boshlanganda)
  *
  *   Haqqoniylik: to'g'ri javoblar faqat serverda (sessiyada) turadi, ilovaga yuborilmaydi.
- *   POST {action:"gameStart", game, story?} — o'yin (match/cloze/car): savollar javobsiz
+ *   POST {action:"gameStart", game, story?} — o'yin (match/listen/cloze/car/review): savollar javobsiz
+ *     review — 🔁 qiyin so'zlar: shu o'quvchi ko'p xato qilgan so'zlar (lib/weak.ts)
  *   POST {action:"gameCheck", sid, id, choice} | {sid, id, answer} — bitta javobni tekshirish
  *   POST {action:"gameEnd", sid} — natija, ball va takrorlash jadvali (server hisobidan)
  *   POST {action:"testStart"} / {action:"testNext", sid} — daraja testi: keyingi savol (javobsiz, vaqt bilan)
@@ -94,8 +96,9 @@ export async function GET(request: Request): Promise<Response> {
     const level = progress
       ? { xp: progress.xp, totals: progress.totals, points: POINTS, reading: progress.reading ?? { right: 0, total: 0 } }
       : null;
-    let syllabus = null, exam = null, unlocked = null;
+    let syllabus = null, exam = null, unlocked = null, weak = null;
     if (prefs) {
+      weak = await weakStatus(user.id, prefs.target).then(({ lastNotify: _, ...w }) => w).catch(() => null);
       const sp = await syllabusProgress(user.id, prefs.target, prefs.level).catch(() => ({ total: 0, mastered: 0, learning: 0, seen: 0 }));
       if (progress) {
         exam = examStatus(progress, sp);
@@ -107,7 +110,7 @@ export async function GET(request: Request): Promise<Response> {
         grammar: prefs.target === "en" ? GRAMMAR_EN[prefs.level].map((g) => g[lang]) : [],
       };
     }
-    return json({ name: user.first_name ?? "", prefs, streak: streak(dates, today), totalDays: set.size, last14, words, level, syllabus, exam, unlocked });
+    return json({ name: user.first_name ?? "", prefs, streak: streak(dates, today), totalDays: set.size, last14, words, level, syllabus, exam, unlocked, weak });
   }
 
   if (action === "story") {
@@ -232,7 +235,12 @@ export async function POST(request: Request): Promise<Response> {
     if (!prefs) return json({ error: "no_prefs" }, 409);
     if (!isGame(body.game)) return json({ error: "bad_request" }, 400);
     const story = typeof body.story === "string" ? body.story : null;
-    let items = mergeItems(await practiceLists(user.id, prefs, story));
+    let items;
+    if (body.game === "review") {
+      // 🔁 qiyin so'zlar: o'quvchining aniqligiga qarab 6–10 ta eng qiyin so'z
+      const ws = await weakStatus(user.id, prefs.target);
+      items = (await weakWords(user.id, prefs.target, ws.size)).map((w) => ({ key: w.key, tr: w.tr, src: w.src, hard: 1 }));
+    } else items = mergeItems(await practiceLists(user.id, prefs, story));
     // tarjimani top va poyga: so'zlar qo'shimchasiz, lug'at shaklida (turadi → turmoq / wake up)
     if (usesBaseForm(body.game)) items = await toBaseForm(prefs.base, prefs.target, items, baseOptions(body.game));
     const st = buildGame(body.game, items);
@@ -268,8 +276,12 @@ export async function POST(request: Request): Promise<Response> {
     // so'zlarni o'zlashtirish: faqat birinchi urinish; o'zi yozgan javob (to'ldirish, poyga) alohida belgilanadi
     if (prefs) {
       const res = st.items.flatMap((it, i) => it.lemma && st.first[i] !== null
-        ? [{ lemma: it.lemma, ok: st.first[i] === true, typed: st.game === "cloze" || st.game === "car" }] : []);
+        ? [{ lemma: it.lemma, ok: st.first[i] === true, typed: st.game !== "match" && st.game !== "listen" }] : []);
       await recordResults(user.id, prefs.target, res).catch((e) => console.error("vocab: record failed", e));
+      // 🔁 qiyin so'zlar: xato topilganlari ro'yxatga, ikki xil kunda to'g'ri topilganlari — ro'yxatdan chiqadi
+      const weak = st.items.flatMap((it, i) => st.first[i] !== null
+        ? [{ tr: it.base?.tr ?? it.tr, src: it.base?.src ?? it.src, ok: st.first[i] === true }] : []);
+      await recordWeak(user.id, prefs.target, weak, { review: st.game === "review" }).catch((e) => console.error("weak: record failed", e));
     }
     let xp = 0, levelUp = null;
     if (prefs && result.score > 0) {
