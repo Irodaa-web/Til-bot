@@ -1094,4 +1094,67 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   assert.ok(sent.body.text.includes("Iroda"));
 }
 
+// ---- 🟢 jonli duel: navbat, juftlash, bir vaqtda poyga ----
+{
+  const LV = await import("../lib/live.js");
+  // natija: ikkalasi tugatgan — duel qoidasi; raqib chiqib ketgan — o'zi yutadi; aks holda — kutiladi
+  const now = Date.now();
+  const pl = (o: object) => ({ chatId: 1, name: null, avatar: null, frame: null, sid: "x", solved: 0, score: 0, seen: now, ...o });
+  const mm = (a: object, b: object) => ({ _id: "m", base: "uz", target: "en", level: "A1", total: 8, startAt: now - 60000, expireAt: new Date(), players: [pl(a), pl(b)] }) as any;
+  assert.equal(LV.resolve(mm({}, {}), 0, now), null);
+  assert.equal(LV.resolve(mm({ done: { score: 7, time: 50000 } }, { solved: 3 }), 0, now), null, "raqib hali poygada — kutiladi");
+  assert.deepEqual(LV.resolve(mm({ done: { score: 7, time: 50000 } }, { done: { score: 8, time: 60000 } }), 0, now), { outcome: "lose", forfeit: false });
+  assert.deepEqual(LV.resolve(mm({ done: { score: 2, time: 50000 } }, { seen: now - 25000 }), 0, now), { outcome: "win", forfeit: true }, "raqib chiqib ketdi");
+  assert.deepEqual(LV.resolve(mm({ done: { score: 2, time: 50000 } }, {}), 0, now + 6 * 60000), { outcome: "win", forfeit: true }, "juda cho'zildi");
+
+  const jasur = signInit({ id: 557, first_name: "Jasur" });
+  const post = (body: object, ini = init) => POST(req("POST", "", body, ini));
+  const j = async (body: object, ini = init) => (await (await post(body, ini)).json()) as any;
+
+  // 1) Iroda navbatga turadi (hech kim yo'q)
+  const w1 = await j({ action: "liveJoin" });
+  assert.equal(w1.status, "waiting");
+  assert.equal((await j({ action: "livePoll" })).status, "waiting");
+  const dl: any = await (await GET(req("GET", "action=duels", undefined, jasur))).json();
+  assert.equal(dl.online, 1, "Jasur ko'radi: 1 kishi kutyapti");
+  // chiqib, qayta kiradi
+  await j({ action: "liveLeave" });
+  assert.equal((await j({ action: "livePoll" })).status, "gone");
+  await j({ action: "liveJoin" });
+
+  // 2) Jasur bosadi — darhol juftlanadi (Iroda so'zlari bilan)
+  const mJ = await j({ action: "liveJoin" }, jasur);
+  assert.equal(mJ.status, "matched"); assert.equal(mJ.mode, "live"); assert.equal(mJ.live.opp.name, "Iroda");
+  assert.ok(mJ.live.startAt > Date.now() && mJ.qs.every((q: any) => q.src && q.tr === undefined));
+  const mI = await j({ action: "livePoll" });
+  assert.equal(mI.status, "matched"); assert.equal(mI.live.opp.name, "Jasur"); assert.equal(mI.live.matchId, mJ.live.matchId);
+  assert.deepEqual(mI.qs.map((q: any) => q.src), mJ.qs.map((q: any) => q.src), "bir xil so'zlar");
+  assert.equal((await j({ action: "livePoll" })).status, "gone", "navbatdan chiqdi");
+
+  // 3-2-1 tugamaguncha javob qabul qilinmaydi
+  const early = await post({ action: "gameCheck", sid: mJ.sid, id: 0, answer: "x" }, jasur);
+  assert.equal(early.status, 409);
+  const sJ: any = await loadSession(557, "game", mJ.sid), sI: any = await loadSession(555, "game", mI.sid);
+  sJ.data.live.startAt = sI.data.live.startAt = Date.now() - 1000; // test: kutmasdan boshlaymiz
+
+  // 3) Jasur hammasini to'g'ri topadi; Iroda raqib hisobini ko'radi
+  for (let i = 0; i < mJ.qs.length; i++) await post({ action: "gameCheck", sid: mJ.sid, id: i, answer: sJ.data.items[i].tr }, jasur);
+  const stI = await j({ action: "liveState", sid: mI.sid });
+  assert.equal(stI.opp.solved, mJ.qs.length); assert.equal(stI.opp.done, false); assert.equal(stI.opp.gone, false);
+  const eJ = await j({ action: "gameEnd", sid: mJ.sid }, jasur);
+  assert.ok(eJ.xp > 0); assert.equal(eJ.live.status, "pending", "Iroda hali poygada");
+  assert.equal((await j({ action: "liveResult", sid: mJ.sid }, jasur)).status, "pending");
+
+  // 4) Iroda bitta xato bilan tugatadi — natija darhol
+  await post({ action: "gameCheck", sid: mI.sid, id: 0, answer: "zzzz" });
+  for (let i = 0; i < mI.qs.length; i++) await post({ action: "gameCheck", sid: mI.sid, id: i, answer: sI.data.items[i].tr });
+  const eI = await j({ action: "gameEnd", sid: mI.sid });
+  assert.equal(eI.live.status, "done"); assert.equal(eI.live.outcome, "lose"); assert.equal(eI.live.opp.name, "Jasur");
+  assert.equal(eI.coins.earned, 3, "jonli mag'lubiyat +3");
+  const rJ = await j({ action: "liveResult", sid: mJ.sid }, jasur);
+  assert.equal(rJ.outcome, "win"); assert.equal(rJ.coins.earned, 15, "jonli g'alaba +15");
+  assert.equal((await j({ action: "liveResult", sid: mJ.sid }, jasur)).coins, null, "tanga bir marta");
+  assert.equal((await post({ action: "liveState", sid: mJ.sid })).status, 404, "boshqaning sessiyasi");
+}
+
 console.log("✅ webapp test o'tdi");

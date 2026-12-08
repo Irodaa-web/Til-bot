@@ -18,6 +18,10 @@ import { answerQuestion, bankKey, estimate, finishTest, isBankQuestion, makeTest
 import { baseOptions, buildGame, checkChoice, checkTyped, finishGame, fixedCar, gameView, isGame, usesBaseForm, type GameState } from "../lib/games.js";
 import { addPlay, botRun, duelResult, findRun, getRun, myRuns, newRunId, oppView, saveRun, type DuelRun, type DuelState } from "../lib/duel.js";
 import { duelLink } from "../lib/telegram.js";
+import {
+  claimPay, claimWaiting, dropWaiting, getMatch, getWaiting, leaveWaiting, LIVE_COINS, newMatchId, oppLive, putWaiting, resolve, saveMatch,
+  setMatched, START_DELAY, touchWaiting, updatePlayer, waitingCount, type LiveMatch, type LiveState,
+} from "../lib/live.js";
 import { toBaseForm } from "../lib/baseforms.js";
 import { recordWeak, weakStatus, weakWords } from "../lib/weak.js";
 import { buy, earnDuel, earnGame, getWallet, profiles, earnStory, equip, leagueTable, setHidden, SHOP, syncWallet, walletView, MAX_FREEZES, EARN } from "../lib/coins.js";
@@ -36,7 +40,9 @@ import { answerExam, examStatus, examView, finishExam, makeExam, startExam, EXAM
  *   GET  ?action=shop           — 🛍 do'kon (narxlar, hamyon); GET ?action=league — 🏆 haftalik liga (shu daraja)
  *   ⚔️ duel (mashina poygasida, lib/duel.ts): POST {action:"duelStart", run?} — raqib (yozib olingan poyga yoki 🤖),
  *     {action:"duelGo", sid} — "Boshlash" bosildi (vaqt serverda); gameCheck/gameEnd — oddiy poygadek, gameEnd'da `duel` natijasi;
- *     GET ?action=duels — mening poygalarim va ularga qarshi natijalar
+ *     GET ?action=duels — mening poygalarim va ularga qarshi natijalar (+ hozir jonli raqib kutayotganlar soni)
+ *   🟢 jonli duel (lib/live.ts): POST {action:"liveJoin"} — navbatga turish yoki darhol juftlanish; {action:"livePoll"} — navbatda (har 1.5 s);
+ *     {action:"liveLeave"}; {action:"liveState", sid} — raqib nechta qutini ochdi; {action:"liveResult", sid} — natija (ikkalasi tugatgach)
  *   POST {action:"buy", item} / {action:"equip", item} — sotib olish / qo'yish; {action:"leagueHide", hidden}
  *   🪙 tanga ⭐ balldan alohida: gameEnd, storyDone, quizEnd javobida `coins: {earned, balance, goal}` (lib/coins.ts)
  *
@@ -137,10 +143,13 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   if (action === "duels") {
+    const prefs = await loadPrefs(user.id);
+    const online = prefs ? await waitingCount(user.id, prefs.base, prefs.target).catch(() => 0) : 0;
     const runs = await myRuns(user.id, 10);
     const ps = await profiles([...new Set(runs.flatMap((r) => r.plays.map((p) => p.chatId)))]);
     const name = (id: number, n?: string) => (ps.get(id)?.hidden ? null : n ?? null);
     return json({
+      online,
       runs: await Promise.all(runs.map(async (r) => ({
         id: r._id, at: +new Date(r.createdAt), score: r.score, total: r.total, time: r.time, link: await duelLink(r._id),
         plays: r.plays.slice(-10).reverse().map((p) => ({ name: name(p.chatId, p.name), score: p.score, time: p.time, outcome: p.result === "win" ? "lose" : p.result === "lose" ? "win" : "draw", friend: Boolean(p.friend) })),
@@ -307,8 +316,9 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   if (body.action === "gameCheck") {
-    const s = await loadSession<GameState>(user.id, "game", body.sid);
+    const s = await loadSession<GameState & { live?: LiveState }>(user.id, "game", body.sid);
     if (!s || s.data.done) return json({ error: "not_found" }, 404);
+    if (s.data.live && Date.now() < s.data.live.startAt - 300) return json({ error: "not_started" }, 409); // 3-2-1 tugamagan
     const r = s.data.game === "match" || s.data.game === "listen"
       ? checkChoice(s.data, Number(body.id), Number(body.choice))
       : checkTyped(s.data, Number(body.id), String(body.answer ?? ""));
@@ -318,6 +328,14 @@ export async function POST(request: Request): Promise<Response> {
     if (d && "result" in r && r.result !== "wrong") {
       d.goAt ??= Date.now() - 3000;
       d.at[Number(body.id)] = Date.now() - d.goAt;
+    }
+    // 🟢 jonli duel: vaqt va raqibga ko'rinadigan hisob
+    const lv = s.data.live;
+    if (lv && "result" in r) {
+      if (r.result !== "wrong") lv.at[Number(body.id)] = Date.now() - lv.startAt;
+      await updatePlayer(lv.matchId, lv.idx, {
+        solved: s.data.solved.filter(Boolean).length, score: s.data.first.filter((x) => x === true).length, seen: Date.now(),
+      }).catch((e) => console.error("live: progress failed", e));
     }
     await saveSession(s);
     return json(r);
@@ -355,6 +373,70 @@ export async function POST(request: Request): Promise<Response> {
     return json({ sid, game: "car", mode: "duel", target: prefs.target, friend, opp, ...gameView(st) });
   }
 
+  // ---------- 🟢 jonli duel ----------
+  if (body.action === "liveJoin") {
+    const prefs = await loadPrefs(user.id);
+    if (!prefs) return json({ error: "no_prefs" }, 409);
+    const w = await getWallet(user.id);
+    const meInfo = { name: w.hidden ? null : (user.first_name ?? "").slice(0, 32) || null, avatar: w.hidden ? null : w.equipped.avatar ?? null, frame: w.hidden ? null : w.equipped.frame ?? null };
+    const opp = await claimWaiting(user.id, prefs.base, prefs.target, prefs.level);
+    if (opp) {
+      // kutayotgan bor — uning so'zlari bilan, ikkalasiga bir xil boshlanish vaqti
+      const now = Date.now(), matchId = newMatchId(), startAt = now + START_DELAY;
+      const mk = (idx: 0 | 1) => { const st = fixedCar(opp.items); return { ...st, live: { matchId, idx, startAt, at: st.items.map(() => null) } as LiveState }; };
+      const [sidO, sidMe] = await Promise.all([createSession(opp._id, "game", mk(0)), createSession(user.id, "game", mk(1))]);
+      const base = { solved: 0, score: 0, seen: now };
+      const m: Omit<LiveMatch, "expireAt"> = {
+        _id: matchId, base: prefs.base, target: prefs.target, level: prefs.level, total: opp.items.length, startAt,
+        players: [{ chatId: opp._id, name: opp.name, avatar: opp.avatar, frame: opp.frame, sid: sidO, ...base }, { chatId: user.id, ...meInfo, sid: sidMe, ...base }],
+      };
+      await saveMatch(m);
+      await setMatched(opp._id, matchId, sidO);
+      await dropWaiting(user.id).catch(() => {});
+      return json(liveMatched(m as LiveMatch, 1, sidMe, prefs.target, fixedCar(opp.items)));
+    }
+    // hech kim yo'q — o'z so'zlari bilan navbatga
+    let items = mergeItems(await practiceLists(user.id, prefs, null));
+    items = await toBaseForm(prefs.base, prefs.target, items, baseOptions("car"));
+    const st = buildGame("car", items);
+    if (!st) return json({ error: "too_few" }, 409);
+    await putWaiting({
+      _id: user.id, base: prefs.base, target: prefs.target, level: prefs.level, ...meInfo,
+      items: st.items.map((x) => ({ tr: x.tr, src: x.src, ...(x.lemma ? { lemma: x.lemma } : {}), ...(x.base ? { base: x.base } : {}) })),
+      seen: Date.now(), joinedAt: Date.now(),
+    });
+    return json({ status: "waiting", online: await waitingCount(user.id, prefs.base, prefs.target) });
+  }
+
+  if (body.action === "livePoll") {
+    const w = await getWaiting(user.id);
+    if (!w) return json({ status: "gone" });
+    if (w.status === "matched" && w.matchId && w.sid) {
+      const [m, ss] = await Promise.all([getMatch(w.matchId), loadSession<GameState>(user.id, "game", w.sid)]);
+      await dropWaiting(user.id);
+      if (!m || !ss) return json({ status: "gone" });
+      return json(liveMatched(m, 0, w.sid, w.target, ss.data));
+    }
+    await touchWaiting(user.id);
+    return json({ status: "waiting", online: await waitingCount(user.id, w.base, w.target) });
+  }
+
+  if (body.action === "liveLeave") {
+    await leaveWaiting(user.id);
+    return json({ ok: true });
+  }
+
+  if (body.action === "liveState" || body.action === "liveResult") {
+    const s = await loadSession<GameState & { live?: LiveState }>(user.id, "game", body.sid);
+    const lv = s?.data.live;
+    if (!s || !lv) return json({ error: "not_found" }, 404);
+    await updatePlayer(lv.matchId, lv.idx, { seen: Date.now() });
+    const m = await getMatch(lv.matchId);
+    if (!m) return json({ error: "not_found" }, 404);
+    if (body.action === "liveState") return json({ opp: oppLive(m, lv.idx), now: Date.now() });
+    return json(await liveOutcome(user.id, m, lv.idx));
+  }
+
   if (body.action === "duelGo") {
     const s = await loadSession<GameState & { duel?: DuelState }>(user.id, "game", body.sid);
     if (!s?.data.duel) return json({ error: "not_found" }, 404);
@@ -366,7 +448,7 @@ export async function POST(request: Request): Promise<Response> {
   if (body.action === "gameEnd") {
     const s = await loadSession<GameState>(user.id, "game", body.sid);
     if (!s) return json({ error: "not_found" }, 404);
-    const st = s.data as GameState & { duel?: DuelState; duelOut?: unknown };
+    const st = s.data as GameState & { duel?: DuelState; duelOut?: unknown; live?: LiveState };
     if (st.result) return json({ ...st.result, xp: 0, levelUp: null, duel: st.duelOut ?? null }); // ikkinchi marta ball berilmaydi
     const result = finishGame(st);
     st.done = true; st.result = result;
@@ -418,6 +500,15 @@ export async function POST(request: Request): Promise<Response> {
       duel = { outcome: dr.outcome, me: { score: dr.score, time: dr.time }, opp: d.opp, total: st.items.length, runId: mine, link: mine ? await duelLink(mine) : null };
       st.duelOut = duel;
       await saveSession(s);
+    }
+    // 🟢 jonli duel: o'z natijam yoziladi; raqib ham tugatgan bo'lsa — darhol natija (aks holda ilova liveResult'ni so'raydi)
+    if (st.live) {
+      const lv = st.live;
+      const time = Math.max(0, ...lv.at.map((x) => x ?? 0));
+      await updatePlayer(lv.matchId, lv.idx, { done: { score: result.score, time }, solved: st.items.length, score: result.score, seen: Date.now() });
+      const m = await getMatch(lv.matchId);
+      const live = m ? await liveOutcome(user.id, m, lv.idx) : null;
+      return json({ ...result, xp, levelUp, coins: live?.coins ?? null, live });
     }
     // 🪙 tanga (balldan alohida, kunlik chegara bilan)
     const coins = await (duel ? earnDuel(user.id, duel.outcome, result.score) : earnGame(user.id, st.game, result.score))
@@ -670,4 +761,25 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   return json({ error: "unknown_action" }, 400);
+}
+
+/** Jonli duel juftlandi: ilovaga savollar (javobsiz), boshlanish vaqti va raqib. */
+function liveMatched(m: LiveMatch, idx: 0 | 1, sid: string, target: string, st: GameState) {
+  const op = m.players[1 - idx];
+  return {
+    status: "matched", sid, game: "car", mode: "live", target, ...gameView(st),
+    live: { matchId: m._id, startAt: m.startAt, now: Date.now(), total: m.total, opp: { name: op.name, avatar: op.avatar, frame: op.frame } },
+  };
+}
+
+/** Jonli duel natijasi (aniq bo'lsa — tanga bir marta beriladi). */
+async function liveOutcome(chatId: number, m: LiveMatch, idx: 0 | 1) {
+  const res = resolve(m, idx);
+  if (!res) return { status: "pending" as const, opp: oppLive(m, idx) };
+  const me = m.players[idx], op = m.players[1 - idx];
+  const coins = (await claimPay(m._id, idx)) ? await earnDuel(chatId, res.outcome, me.done!.score, undefined, LIVE_COINS).catch(() => null) : null;
+  return {
+    status: "done" as const, outcome: res.outcome, forfeit: res.forfeit, total: m.total, coins,
+    me: me.done!, opp: { name: op.name, avatar: op.avatar, frame: op.frame, score: op.done?.score ?? op.score, time: op.done?.time ?? null, done: Boolean(op.done) },
+  };
 }

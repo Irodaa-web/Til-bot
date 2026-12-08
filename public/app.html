@@ -391,6 +391,14 @@
   .vs .x { align-self: center; flex: none; background: none; padding: 0; font-weight: 800; color: var(--hint); }
   .oppline { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 6px 0 12px; font-weight: 650; }
   .drun .pl { font-size: 14px; color: var(--text2); padding: 4px 0; }
+  /* 🟢 jonli duel */
+  .livewait { text-align: center; margin-top: 8vh; }
+  .livewait .pulse { width: 74px; height: 74px; margin: 6px auto 14px; border-radius: 50%; display: grid; place-items: center; font-size: 34px; background: color-mix(in srgb, var(--ok) 16%, transparent); animation: lvp 1.6s ease-out infinite; }
+  @keyframes lvp { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 45%, transparent); } 100% { box-shadow: 0 0 0 26px transparent; } }
+  .livewait .tmr { font-size: 22px; font-weight: 750; font-variant-numeric: tabular-nums; }
+  .race .startov .cd { font-size: 64px; font-weight: 850; line-height: 1; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
+  .liveon { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--ok); font-weight: 650; margin: 10px 0 0; }
+  .liveon::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
 </style>
 </head>
 <body>
@@ -417,7 +425,12 @@ const T = {
     syGrammar: "Shu darajadagi grammatika:",
     pointsHow: "Ball (motivatsiya uchun): tarjima +1 · to'ldirish +2 · poyga +3 · hikoya oxirigacha +10 · savol +3", plus: (n) => `+${n} ball`,
     coinPlus: (n) => `+${n} 🪙`,
-    gDuel: "Duel", gDuelD: "Sherigingiz bilan mashina poygasi — 🪙 yutib oling",
+    gDuel: "Duel",
+    liveBtn: "🟢 Jonli raqib", liveOnline: (n) => `Hozir ${n} kishi raqib kutyapti`, liveTitle: "🟢 Jonli duel",
+    liveSearching: "Raqib qidirilmoqda…", liveHint: "Darajangizdagi o'quvchi ham «Jonli raqib»ni bossa — darhol juftlanasiz va bir vaqtda poyga qilasiz. Do'stingizni ham chaqiring!",
+    liveAlt: "Hozircha hech kim yo'q. Kutib turing yoki yozib olingan poyga bilan o'ynang.", liveAltBtn: "⚔️ Yozib olingan poyga bilan", liveCancel: "Bekor qilish",
+    liveReady: "Tayyorlaning!", liveWaitOpp: "Raqib tugatishini kutyapmiz…", liveGone: "Raqib chiqib ketdi — poygani tugating, g'alaba sizniki 🏁",
+    liveForfeit: "Raqib poygani tugatmadi", liveAgain: "🟢 Yana jonli duel", liveRule: "Jonli duel: g'alaba +15 🪙 · durang +7 · mag'lubiyat +3", gDuelD: "Sherigingiz bilan mashina poygasi — 🪙 yutib oling",
     duelIntro: "Darajangizdagi o'quvchi bilan aynan bir xil so'zlar bilan poyga qilasiz. Raqibning yozib olingan poygasi yoningizda ketadi.",
     duelFind: "⚔️ Raqib topish", duelFriend: "👋 Do'stni chaqirish", duelAgain: "⚔️ Yana duel", duelMine: "Mening poygalarim",
     duelRules: ["Ko'proq birinchi urinishda to'g'ri topgan yutadi; teng bo'lsa — tezroq tugatgan", "G'alaba +10 🪙 · durang +5 · mag'lubiyat +2 (kuniga 6 ta duelgacha)", "Poygangiz yozib olinadi — boshqalar unga qarshi o'ynaydi; ular yutqazsa, sizga +3 🪙", "Raqib topilmasa — 🤖 robot bilan"],
@@ -532,7 +545,12 @@ const T = {
     syGrammar: "Грамматика этого уровня:",
     pointsHow: "Баллы (для мотивации): перевод +1 · вставь слово +2 · гонка +3 · история до конца +10 · вопрос +3", plus: (n) => `+${n} баллов`,
     coinPlus: (n) => `+${n} 🪙`,
-    gDuel: "Дуэль", gDuelD: "Гонка с соперником — выигрывайте 🪙",
+    gDuel: "Дуэль",
+    liveBtn: "🟢 Живой соперник", liveOnline: (n) => `Сейчас соперника ждут: ${n}`, liveTitle: "🟢 Живая дуэль",
+    liveSearching: "Ищем соперника…", liveHint: "Если ученик вашего уровня тоже нажмёт «Живой соперник», вас сразу соединят, и вы поедете одновременно. Позовите и друга!",
+    liveAlt: "Пока никого нет. Подождите или сыграйте с записанной гонкой.", liveAltBtn: "⚔️ С записанной гонкой", liveCancel: "Отмена",
+    liveReady: "Приготовьтесь!", liveWaitOpp: "Ждём, пока соперник финиширует…", liveGone: "Соперник вышел — доедьте до конца, победа ваша 🏁",
+    liveForfeit: "Соперник не закончил гонку", liveAgain: "🟢 Ещё живая дуэль", liveRule: "Живая дуэль: победа +15 🪙 · ничья +7 · поражение +3", gDuelD: "Гонка с соперником — выигрывайте 🪙",
     duelIntro: "Вы едете с теми же словами, что и ученик вашего уровня. Записанная гонка соперника идёт рядом.",
     duelFind: "⚔️ Найти соперника", duelFriend: "👋 Позвать друга", duelAgain: "⚔️ Ещё дуэль", duelMine: "Мои гонки",
     duelRules: ["Побеждает тот, у кого больше верных с первой попытки; при равенстве — кто быстрее", "Победа +10 🪙 · ничья +5 · поражение +2 (до 6 дуэлей в день)", "Ваша гонка записывается — другие играют против неё; если проиграют, вам +3 🪙", "Если соперника нет — 🤖 робот"],
@@ -647,7 +665,12 @@ const T = {
     syGrammar: "Grammar at this level:",
     pointsHow: "Points (for motivation): find the word +1 · fill the gap +2 · car race +3 · finished story +10 · question +3", plus: (n) => `+${n} points`,
     coinPlus: (n) => `+${n} 🪙`,
-    gDuel: "Duel", gDuelD: "Car race against a rival — win 🪙",
+    gDuel: "Duel",
+    liveBtn: "🟢 Live rival", liveOnline: (n) => `${n} waiting for a rival right now`, liveTitle: "🟢 Live duel",
+    liveSearching: "Looking for a rival…", liveHint: "When a learner at your level also taps «Live rival», you're paired instantly and race at the same time. Invite a friend too!",
+    liveAlt: "Nobody's here yet. Keep waiting or race a recorded run.", liveAltBtn: "⚔️ Race a recorded run", liveCancel: "Cancel",
+    liveReady: "Get ready!", liveWaitOpp: "Waiting for your rival to finish…", liveGone: "Your rival left — finish the race, the win is yours 🏁",
+    liveForfeit: "Your rival didn't finish", liveAgain: "🟢 Another live duel", liveRule: "Live duel: win +15 🪙 · draw +7 · loss +3", gDuelD: "Car race against a rival — win 🪙",
     duelIntro: "You race with exactly the same words as a learner at your level. Their recorded race runs next to you.",
     duelFind: "⚔️ Find a rival", duelFriend: "👋 Challenge a friend", duelAgain: "⚔️ Another duel", duelMine: "My races",
     duelRules: ["Most first-try correct answers wins; on a tie, the faster one", "Win +10 🪙 · draw +5 · loss +2 (up to 6 duels a day)", "Your race is recorded — others play against it; if they lose, you get +3 🪙", "No rival around? You race a 🤖 robot"],
@@ -1314,6 +1337,7 @@ async function gameOver(g, title) {
   if (r.xp) showXp(r.xp);
   gotCoins(r.coins);
   if (r.duel) return duelOver(r);
+  if (r.live) return liveOver(g, r.live);
   if (r.levelUp) { state.daily = null; return levelUpView(r.levelUp); }
   const pct = r.total ? r.score / r.total : 0;
   haptic(pct >= 0.7 ? "success" : "warning");
@@ -1557,8 +1581,11 @@ const CRATE = `<svg viewBox="0 0 50 50" aria-hidden="true">
 
 function carGame(g) {
   const qs = g.qs;
-  const opp = g.mode === "duel" ? g.opp : null; // ⚔️ duel: raqibning yozib olingan poygasi
-  let t0 = 0, opShown = -1;
+  // ⚔️ duel: raqibning yozib olingan poygasi; 🟢 jonli: raqib hozir poyga qilyapti (hisobi serverdan)
+  const live = g.mode === "live" ? g.live : null;
+  const opp = g.mode === "duel" ? g.opp : live ? live.opp : null;
+  const skew = live ? live.now - Date.now() : 0; // server soati bilan farq
+  let t0 = 0, opShown = -1, liveOpp = { solved: 0 }, liveTimer = 0, cdTimer = 0, goneShown = false;
   const LANES = ["35.5%", "64.5%"];
   const rq = retryQueue(qs.length); // xato yozilgan so'zlar oxirida yana qutidan chiqadi
   let wrongs = 0, cur = 0, raf = 0, speed = 150, off = 0, last = 0, running = false, asking = false, busy = false, lane = 1, crateY = -80, dist = 0, k = 1;
@@ -1573,6 +1600,7 @@ function carGame(g) {
   const keepTop = () => { if (window.scrollY) window.scrollTo(0, 0); fit(); };
   const stop = () => {
     cancelAnimationFrame(raf); running = false;
+    clearInterval(liveTimer); clearInterval(cdTimer);
     vv?.removeEventListener("resize", fit); vv?.removeEventListener("scroll", fit); window.removeEventListener("scroll", keepTop);
     document.documentElement.classList.remove("ingame");
     try { tg.enableVerticalSwipes?.(); } catch {}
@@ -1589,9 +1617,11 @@ function carGame(g) {
       <div class="rhud"><span class="pill">${ic("x")}<span id="wrongn">0</span></span><span class="pill">${ic("package")}<span><span id="boxn">0</span>/${qs.length}</span></span></div>
       ${opp ? `<div class="dbar"><span class="tm" id="dTm">0:00</span><div class="dl"><span class="dn">${esc(L.duelYou)}</span><i><b id="dMe"></b></i><span class="dc" id="dMeN">0/${qs.length}</span></div>
         <div class="dl op"><span class="dn">${esc(oppName(opp))}</span><i><b id="dOp"></b></i><span class="dc" id="dOpN">0/${qs.length}</span></div></div>` : ""}
-      <div class="startov" id="startov"><div class="card">${opp
+      <div class="startov" id="startov"><div class="card">${live
+        ? `<h2>${esc(L.liveTitle)}</h2><div class="oppline">${avatarHtml(opp.avatar, opp.frame, oppName(opp), 36)}<span>${esc(L.duelVs(oppName(opp)))}</span></div><div class="cd" id="cd">…</div><p>${esc(L.liveReady)}</p>`
+        : opp
         ? `<h2>⚔️ ${esc(L.gDuel)}</h2><div class="oppline">${avatarHtml(opp.avatar, opp.frame, oppName(opp), 36)}<span>${esc(L.duelVs(oppName(opp)))}</span></div><p>${esc(L.duelHow)}</p>`
-        : `<h2>${esc(L.gCar.replace(/^\S+\s/, ""))}</h2><p>${esc(L.gCarD)}</p>`}<button class="wide" id="start">${esc(L.carStart)}</button></div></div>
+        : `<h2>${esc(L.gCar.replace(/^\S+\s/, ""))}</h2><p>${esc(L.gCarD)}</p>`}${live ? "" : `<button class="wide" id="start">${esc(L.carStart)}</button>`}</div></div>
     </div>
     <div class="rpanel"><input class="answer" type="text" id="ans" placeholder="${esc(L.carType)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
       <button id="go" aria-label="${esc(L.check)}">${ic("send")}</button></div></div>`;
@@ -1644,7 +1674,7 @@ function carGame(g) {
   /** Duel: raqib qutilarni qachon ochgan bo'lsa, uning chizig'i shu payt o'sadi. */
   function duelTick() {
     const el = performance.now() - t0, n = qs.length;
-    const op = opp.times.filter((t) => t <= el).length;
+    const op = live ? liveOpp.solved : opp.times.filter((t) => t <= el).length;
     if (op !== opShown) {
       opShown = op;
       document.getElementById("dOp").style.width = `${(op / n) * 100}%`;
@@ -1717,12 +1747,34 @@ function carGame(g) {
   }
   document.getElementById("go").onclick = () => { submit(); $ans.focus({ preventScroll: true }); };
   $ans.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } };
-  document.getElementById("start").onclick = () => {
+  if (live) {
+    // 🟢 3-2-1: ikkala o'yinchida bir vaqtda (server soati bo'yicha) boshlanadi
+    const $cd = document.getElementById("cd");
+    const tick = () => {
+      const left = live.startAt - (Date.now() + skew);
+      if (left > 0) { $cd.textContent = Math.ceil(left / 1000); return; }
+      clearInterval(cdTimer);
+      document.getElementById("startov").classList.add("hide");
+      t0 = performance.now() + left; // kechikib ochilgan bo'lsa ham vaqt bir xil
+      haptic("success");
+      $ans.focus({ preventScroll: true });
+      spawn(); drive();
+      liveTimer = setInterval(async () => {
+        try {
+          const r = await api("POST", "", { action: "liveState", sid: g.sid });
+          liveOpp = r.opp;
+          if (r.opp.gone && !goneShown) { goneShown = true; showSheet(esc(L.liveGone), 5000); }
+        } catch {}
+      }, 1200);
+    };
+    cdTimer = setInterval(tick, 200); tick();
+  }
+  document.getElementById("start")?.addEventListener("click", () => {
     document.getElementById("startov").classList.add("hide");
     if (opp) { t0 = performance.now(); api("POST", "", { action: "duelGo", sid: g.sid }).catch(() => {}); }
     $ans.focus({ preventScroll: true });
     spawn(); drive();
-  };
+  });
   dist = 99999; // boshlanishda quti ko'rinmaydi
   raf = requestAnimationFrame(frame);
 }
@@ -1889,11 +1941,14 @@ async function duelHub() {
     </div>`).join("");
   $app.innerHTML = `<h1>⚔️ ${esc(L.gDuel)}</h1>
     <p class="hint">${esc(L.duelIntro)}</p>
-    <button class="wide" id="dFind">${esc(L.duelFind)}</button>
-    <ul class="sylist">${L.duelRules.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+    <button class="wide" id="dLive">${esc(L.liveBtn)}</button>
+    ${z.online ? `<div class="liveon">${esc(L.liveOnline(z.online))}</div>` : ""}
+    <button class="wide btn2" id="dFind" style="margin-top:10px">${esc(L.duelFind)}</button>
+    <ul class="sylist">${[...L.duelRules, L.liveRule].map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
     <h2 class="sec">${esc(L.duelMine)}</h2>
     ${runs || `<p class="hint">${esc(L.duelNone)}</p>`}`;
   document.getElementById("dFind").onclick = () => startDuel();
+  document.getElementById("dLive").onclick = () => liveView();
   $app.querySelectorAll("[data-share]").forEach((b) => b.onclick = () => shareDuel(z.runs[Number(b.dataset.share)].link));
 }
 async function startDuel(run = null) {
@@ -1906,21 +1961,87 @@ async function startDuel(run = null) {
   if (g.target) prac.target = g.target;
   carGame({ ...g, game: "car" });
 }
-function duelOver(r) {
-  const d = r.duel, o = d.outcome;
+function duelOver(r, live = false) {
+  const d = live ? r : r.duel, o = d.outcome;
   setBack(() => duelHub());
   haptic(o === "win" ? "success" : o === "draw" ? "warning" : "error");
   const w = state.me?.wallet;
-  const side = (who, av, fr, nm, sc, tm, win) => `<div class="${win ? "win" : ""}">${avatarHtml(av, fr, nm, 44)}<span class="nm">${esc(who)}</span><span class="sc">${sc}/${d.total}</span><span class="hint">${fmtTime(tm)}</span></div>`;
+  const side = (who, av, fr, nm, sc, tm, win) => `<div class="${win ? "win" : ""}">${avatarHtml(av, fr, nm, 44)}<span class="nm">${esc(who)}</span><span class="sc">${sc}/${d.total}</span><span class="hint">${tm === null ? "—" : fmtTime(tm)}</span></div>`;
   $app.innerHTML = `<div class="card endcard" style="margin-top:6vh"><div class="big">${esc(L.duelOut[o])}</div>
     <div class="vs">${side(L.duelYou, w?.equipped?.avatar, w?.equipped?.frame, state.me?.name, d.me.score, d.me.time, o === "win")}<span class="x">VS</span>${side(oppName(d.opp), d.opp.avatar, d.opp.frame, oppName(d.opp), d.opp.score, d.opp.time, o === "lose")}</div>
-    <p class="hint">${esc(L.duelRules[0])}</p>
-    <button class="wide" id="dAgain">${esc(L.duelAgain)}</button>
+    <p class="hint">${esc(d.forfeit ? L.liveForfeit : L.duelRules[0])}</p>
+    <button class="wide" id="dAgain">${esc(live ? L.liveAgain : L.duelAgain)}</button>
     ${d.link ? `<button class="wide btn2" id="dShare">${esc(L.duelFriend)}</button>` : ""}
     <button class="wide btn2" id="other">${esc(L.otherGame)}</button></div>`;
-  document.getElementById("dAgain").onclick = () => startDuel();
+  document.getElementById("dAgain").onclick = () => (live ? liveView() : startDuel());
   document.getElementById("dShare")?.addEventListener("click", () => shareDuel(d.link));
   document.getElementById("other").onclick = () => practiceHub();
+}
+
+// ================= 🟢 JONLI DUEL: navbat → juftlash → bir vaqtda poyga =================
+// WebSocket'siz: ilova har 1.5 soniyada serverdan so'raydi (lib/live.ts).
+async function liveView() {
+  let alive = true, timer = 0, busy = false;
+  const t0 = Date.now();
+  const leave = () => { alive = false; clearInterval(timer); prac.stop = null; api("POST", "", { action: "liveLeave" }).catch(() => {}); };
+  setBack(() => { leave(); duelHub(); });
+  prac.stop = () => { if (alive) leave(); }; // boshqa bo'limga o'tilsa — navbatdan chiqadi
+  window.scrollTo(0, 0);
+  $app.innerHTML = `<div class="card livewait"><div class="pulse">⚔️</div><h2>${esc(L.liveSearching)}</h2>
+    <div class="tmr" id="lvT">0:00</div><div class="liveon" id="lvOn" style="display:none"></div>
+    <p class="hint">${esc(L.liveHint)}</p><div id="lvAlt"></div>
+    <button class="wide btn2" id="lvCancel" style="margin-top:8px">${esc(L.liveCancel)}</button></div>`;
+  document.getElementById("lvCancel").onclick = () => { leave(); duelHub(); };
+  const go = (r) => { alive = false; clearInterval(timer); prac.stop = null; haptic("success"); prac.storyId = null; if (r.target) prac.target = r.target; carGame({ ...r, game: "car" }); };
+  const show = (r) => {
+    const on = document.getElementById("lvOn");
+    if (on) { on.style.display = r.online ? "" : "none"; on.textContent = L.liveOnline(r.online); }
+  };
+  let r;
+  try { r = await api("POST", "", { action: "liveJoin" }); }
+  catch (e) { alive = false; prac.stop = null; showSheet(esc(L.duelErr[e.data?.error] || L.error), 5000); return duelHub(); }
+  if (!alive) return;
+  if (r.status === "matched") return go(r);
+  show(r);
+  timer = setInterval(async () => {
+    if (!alive || state.tab !== "practice") return;
+    const el = Date.now() - t0;
+    const $t = document.getElementById("lvT"); if ($t) $t.textContent = fmtTime(el);
+    const $alt = document.getElementById("lvAlt");
+    if (el > 30000 && $alt && !$alt.innerHTML) {
+      $alt.innerHTML = `<p class="hint">${esc(L.liveAlt)}</p><button class="wide" id="lvRec">${esc(L.liveAltBtn)}</button>`;
+      document.getElementById("lvRec").onclick = () => { leave(); startDuel(); };
+    }
+    if (busy) return;
+    busy = true;
+    try {
+      let p = await api("POST", "", { action: "livePoll" });
+      if (p.status === "gone") p = await api("POST", "", { action: "liveJoin" }); // navbat eskirgan — qaytadan
+      if (!alive) return;
+      if (p.status === "matched") return go(p);
+      show(p);
+    } catch {} finally { busy = false; }
+  }, 1500);
+}
+/** Jonli duel tugadi: raqib hali poygada bo'lsa — kutamiz, keyin natija. */
+function liveOver(g, res) {
+  setBack(() => { clearInterval(timer); duelHub(); });
+  let timer = 0;
+  const done = (d) => { clearInterval(timer); prac.stop = null; if (d.coins) gotCoins(d.coins); duelOver(d, true); };
+  if (res.status === "done") return duelOver(res, true);
+  const draw = (opp) => {
+    $app.innerHTML = `<div class="card livewait"><div class="pulse">🏁</div><h2>${esc(L.liveWaitOpp)}</h2>
+      <div class="dbar" style="position:static;margin-top:12px"><div class="dl op"><span class="dn">${esc(oppName(g.live.opp))}</span><i><b style="width:${(opp.solved / opp.total) * 100}%"></b></i><span class="dc">${opp.solved}/${opp.total}</span></div></div></div>`;
+  };
+  draw(res.opp);
+  prac.stop = () => clearInterval(timer);
+  timer = setInterval(async () => {
+    try {
+      const d = await api("POST", "", { action: "liveResult", sid: g.sid });
+      if (d.status === "done") return done(d);
+      draw(d.opp);
+    } catch {}
+  }, 1500);
 }
 // ================= 🧠 TUSHUNISH SAVOLLARI =================
 // Savollar o'rganilayotgan tildagi to'liq matn bo'yicha. Javobni server tekshiradi, javobdan keyin dalil-gap ko'rsatiladi.

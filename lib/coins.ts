@@ -15,7 +15,7 @@ import { flip, markTold, untold, type Outcome } from "./duel.js";
  *   - kunlik maqsad: bir kunda 1 hikoya + 2 o'yin — +5;
  *   - har 7 kunlik streak — +20;
  *   - haftalik ligada 1–3 o'rin — 50 / 30 / 20;
- *   - ⚔️ duel: g'alaba +10, durang +5, mag'lubiyat +2 (kuniga 6 ta duelgacha);
+ *   - ⚔️ duel: g'alaba +10, durang +5, mag'lubiyat +2; 🟢 jonli duel: +15 / +7 / +3 (ikkalasi birga kuniga 6 ta duelgacha);
  *     yozib olingan poygangizga qarshi o'ynagan raqib yutqazsa — sizga +3.
  */
 export const EARN = { game: 2, review: 3, story: 3, quiz: 2, goal: 5, streak7: 20, gameCap: 20 } as const;
@@ -123,12 +123,14 @@ export async function earnGame(chatId: number, game: string, score: number, toda
 }
 
 /** ⚔️ Duel tugadi (kamida 1 to'g'ri javob). Kunlik o'yin hisobiga ham kiradi (kunlik maqsad). */
-export async function earnDuel(chatId: number, result: Outcome, score: number, today = tashkentDate()): Promise<Earned> {
+export async function earnDuel(
+  chatId: number, result: Outcome, score: number, today = tashkentDate(), table: Record<Outcome, number> = DUEL_COINS,
+): Promise<Earned> {
   const w = await getWallet(chatId, today);
   if (score < 1) return { earned: 0, balance: w.coins, goal: false };
   w.day.games++;
   w.day.duels = (w.day.duels ?? 0) + 1;
-  const n = w.day.duels <= DUEL_COINS.daily ? give(w, DUEL_COINS[result]) : 0;
+  const n = w.day.duels <= DUEL_COINS.daily ? give(w, table[result]) : 0;
   const g = goal(w);
   await putWallet(w);
   return { earned: n + g, balance: w.coins, goal: g > 0 };
