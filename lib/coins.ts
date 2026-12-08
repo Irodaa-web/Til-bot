@@ -1,11 +1,10 @@
 import { getDb, useMongo } from "./mongo.js";
 import { tashkentDate } from "./store.js";
-import { leaderboard, pastRows, prevWeek, prizeFor, rankOf, weekOf } from "./league.js";
 import { flip, markTold, untold, type Outcome } from "./duel.js";
 
 /**
  * 🪙 Tangalar — ⭐ balldan ALOHIDA.
- *   ⭐ ball (XP) — o'qish natijasi: statistika va haftalik liga uchun, sarflanmaydi.
+ *   ⭐ ball (XP) — o'qish natijasi: statistika uchun, sarflanmaydi.
  *   🪙 tanga — mukofot valyutasi: do'konda sarflanadi (avatar, ramka, mashina rangi, streak muzlatish).
  *
  * Tanga qanday olinadi (suiiste'mol bo'lmasligi uchun kunlik chegara bilan):
@@ -14,7 +13,6 @@ import { flip, markTold, untold, type Outcome } from "./duel.js";
  *   - tushunish savollari (har hikoyaga bir marta) — +2;
  *   - kunlik maqsad: bir kunda 1 hikoya + 2 o'yin — +5;
  *   - har 7 kunlik streak — +20;
- *   - haftalik ligada 1–3 o'rin — 50 / 30 / 20;
  *   - ⚔️ duel: g'alaba +10, durang +5, mag'lubiyat +2; 🟢 jonli duel: +15 / +7 / +3 (ikkalasi birga kuniga 6 ta duelgacha);
  *     yozib olingan poygangizga qarshi o'ynagan raqib yutqazsa — sizga +3.
  */
@@ -66,11 +64,9 @@ export interface Wallet {
   day: { date: string; games: number; stories: number; gameCoins: number; goal: boolean; duels?: number; vs?: Record<string, number> };
   /** Oxirgi 7 kunlik streak mukofoti berilgan kun. */
   streakBonus?: string;
-  /** Liga sovrinlari shu haftagacha tekshirilgan. */
-  prizeChecked?: string;
-  /** Ligada ko'rinadigan ism (Telegram'dagi ism). */
+  /** Duelda raqibga ko'rinadigan ism (Telegram'dagi ism). */
   name?: string;
-  /** Ligada ismini yashirish. */
+  /** Duelda ismini yashirish. */
   hidden?: boolean;
   /** ⚔️ Do'st havolasi bilan kelgan, lekin hali sozlamalarni tanlamagan — tayyor bo'lgach shu duel ochiladi. */
   pendingDuel?: string | null;
@@ -182,13 +178,13 @@ export function applyFreezes(active: Set<string>, frozen: string[], freezes: str
 }
 
 export interface News {
-  kind: "streak" | "prize" | "freeze" | "duel"; coins?: number; streak?: number; rank?: number; days?: number;
+  kind: "streak" | "freeze" | "duel"; coins?: number; streak?: number; days?: number;
   /** duel: kim o'ynadi va natija (poyga egasi nuqtai nazaridan). */
   name?: string | null; outcome?: Outcome;
 }
 
 /**
- * Ilova ochilganda (me): muzlatishni qo'llash, 7 kunlik streak mukofoti, o'tgan hafta liga sovrini, ism.
+ * Ilova ochilganda (me): muzlatishni qo'llash, 7 kunlik streak mukofoti, duel natijalari, ism.
  * `streakOf` — faol + muzlatilgan kunlar bo'yicha streakni hisoblaydi.
  */
 export async function syncWallet(
@@ -208,17 +204,6 @@ export async function syncWallet(
   if (opts.active.has(today) && streak > 0 && streak % 7 === 0 && w.streakBonus !== today) {
     w.streakBonus = today; dirty = true;
     news.push({ kind: "streak", coins: give(w, EARN.streak7), streak });
-  }
-  // o'tgan hafta(lar) liga sovrini — tugagan haftalar uchun bir marta
-  const prev = prevWeek(weekOf(opts.now));
-  if ((w.prizeChecked ?? "") < prev) {
-    const rows = await pastRows(chatId, w.prizeChecked ?? "", weekOf(opts.now)).catch(() => []);
-    for (const r of rows) {
-      const rank = await rankOf(r);
-      const prize = prizeFor(rank, r.xp);
-      if (prize) news.push({ kind: "prize", coins: give(w, prize), rank });
-    }
-    w.prizeChecked = prev; dirty = true;
   }
   // ⚔️ yozib olingan poygamga qarshi o'ynaganlar: natija va (yutgan bo'lsam) tanga
   const runs = await untold(chatId).catch(() => []);
@@ -289,28 +274,9 @@ export async function setHidden(chatId: number, hidden: boolean): Promise<void> 
   await putWallet(w);
 }
 
-/** Bir nechta o'quvchining ligada ko'rinadigan ma'lumoti. */
+/** Bir nechta o'quvchining duelda ko'rinadigan ma'lumoti. */
 export async function profiles(ids: number[]): Promise<Map<number, Pick<Wallet, "name" | "hidden" | "equipped">>> {
   const list = !useMongo() ? ids.flatMap((id) => (mem.has(id) ? [mem.get(id)!] : []))
     : await (await col()).find({ chatId: { $in: ids } }, { projection: { _id: 0, chatId: 1, name: 1, hidden: 1, equipped: 1 } }).toArray();
   return new Map(list.map((w) => [w.chatId, { name: w.name, hidden: w.hidden, equipped: w.equipped ?? {} }]));
-}
-
-/** Haftalik liga jadvali (ismi yashirilganlar — nomsiz). */
-export async function leagueTable(chatId: number, level: Parameters<typeof leaderboard>[1], week: string) {
-  const rows = await leaderboard(week, level, 50);
-  const ps = await profiles(rows.map((r) => r.chatId));
-  let rank = 0, prevXp = Infinity;
-  return rows.map((r, i) => {
-    if (r.xp < prevXp) { rank = i + 1; prevXp = r.xp; }
-    const p = ps.get(r.chatId);
-    const me = r.chatId === chatId;
-    const hide = p?.hidden && !me;
-    return {
-      rank, xp: r.xp, me,
-      name: hide ? null : p?.name ?? null,
-      avatar: hide ? null : p?.equipped?.avatar ?? null,
-      frame: hide ? null : p?.equipped?.frame ?? null,
-    };
-  });
 }

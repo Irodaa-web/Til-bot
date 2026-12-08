@@ -910,16 +910,10 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   assert.equal(me2.words.due, Math.max(0, me1.words.due - g2.qs.length), "takrorlangan so'zlar raqamdan chiqdi");
 }
 
-// ---- 🪙 tangalar (balldan alohida), 🛍 do'kon, 🏆 haftalik liga ----
+// ---- 🪙 tangalar (balldan alohida), 🛍 do'kon ----
 {
   const C = await import("../lib/coins.js");
-  const LG = await import("../lib/league.js");
   // hafta: dushanba (Toshkent vaqti)
-  assert.equal(LG.weekOf(Date.parse("2026-12-09T10:00:00Z")), "2026-12-07"); // chorshanba
-  assert.equal(LG.weekOf(Date.parse("2026-12-06T19:30:00Z")), "2026-12-07"); // Toshkentda dushanba 00:30
-  assert.equal(LG.weekOf(Date.parse("2026-12-06T18:30:00Z")), "2026-11-30"); // Toshkentda hali yakshanba
-  assert.equal(LG.weekEnds("2026-12-07"), Date.parse("2026-12-13T19:00:00Z"));
-  assert.equal(LG.prizeFor(1, 25), 50); assert.equal(LG.prizeFor(3, 20), 20); assert.equal(LG.prizeFor(4, 99), 0); assert.equal(LG.prizeFor(1, 19), 0);
 
   // 🧊 muzlatish: kecha o'tkazib yuborildi, muzlatish undan oldin sotib olingan — streak saqlanadi
   const act = new Set(["2026-12-05", "2026-12-06"]);
@@ -966,33 +960,13 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   b = await C.buy(W, "freeze", "2026-12-09"); assert.equal(b.wallet.freezes.length, 1);
   assert.deepEqual(await C.buy(W, "freeze", "2026-12-09"), { error: "poor" });
 
-  // 🏆 liga: ball shu haftaga yoziladi, o'tgan hafta 1–3 o'rin sovrin oladi (keyingi kirishda, bir marta)
-  const lastWeek = Date.parse("2026-11-25T10:00:00Z"), thisWeek = Date.parse("2026-12-02T10:00:00Z");
-  await LG.addLeagueXp(9101, "A1", 40, lastWeek);
-  await LG.addLeagueXp(9102, "A1", 30, lastWeek);
-  await LG.addLeagueXp(9103, "A1", 25, lastWeek);
-  await LG.addLeagueXp(9104, "A1", 22, lastWeek);
-  await LG.addLeagueXp(9105, "A2", 10, lastWeek); // boshqa liga
-  await LG.addLeagueXp(9102, "A1", 15, lastWeek); // 45 — birinchi o'rin
-  const tab = await C.leagueTable(9102, "A1", LG.weekOf(lastWeek));
-  assert.deepEqual(tab.map((r) => r.xp), [45, 40, 25, 22]); assert.ok(tab[0].me); assert.equal(tab[0].rank, 1);
-  const sync = (id: number) => C.syncWallet(id, { active: new Set(), today: "2026-12-02", streakOf: () => 0, now: thisWeek, name: "Ali" });
-  let r = await sync(9102);
-  assert.deepEqual(r.news, [{ kind: "prize", coins: 50, rank: 1 }]); assert.equal(r.wallet.coins, 50); assert.equal(r.wallet.name, "Ali");
-  assert.deepEqual((await sync(9102)).news, [], "sovrin bir marta");
-  assert.equal((await sync(9103)).news[0].coins, 20);
-  assert.deepEqual((await sync(9104)).news, [], "4-o'rin — sovrinsiz");
-  // ismini yashirgan — boshqalarga nomsiz ko'rinadi
-  await C.setHidden(9101, true); await sync(9101);
-  const t2 = await C.leagueTable(9102, "A1", LG.weekOf(lastWeek));
-  assert.equal(t2[1].name, null); assert.equal(t2[0].name, "Ali");
   // 🔥 7 kunlik streak — +20 (kuniga bir marta)
   const a7 = new Set(Array.from({ length: 7 }, (_, i) => tashkentDate(i)));
   const s7 = await C.syncWallet(9201, { active: a7, streakOf: (d) => streak(d, tashkentDate()) });
   assert.equal(s7.streak, 7); assert.deepEqual(s7.news.filter((n) => n.kind === "streak"), [{ kind: "streak", coins: 20, streak: 7 }]);
   assert.equal((await C.syncWallet(9201, { active: a7, streakOf: (d) => streak(d, tashkentDate()) })).news.length, 0);
 
-  // API: ball va tanga alohida qaytadi; do'kon, liga
+  // API: ball va tanga alohida qaytadi; do'kon
   const gs = await startG("match");
   const sess: any = await loadSession(555, "game", gs.sid);
   for (let i = 0; i < gs.qs.length; i++) await chk({ sid: gs.sid, id: i, choice: sess.data.items[i].answer });
@@ -1009,12 +983,12 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   assert.equal(poor.status, 409); assert.equal(((await poor.json()) as any).error, "poor");
   const eq: any = await (await POST(req("POST", "", { action: "equip", item: "car_red" }))).json();
   assert.equal(eq.wallet.equipped.car, "car_red");
-  const lg: any = await (await GET(req("GET", "action=league"))).json();
-  assert.ok(lg.me.xp > 0 && lg.me.rank >= 1 && lg.rows.some((x: any) => x.me), "o'yin bali haftalik ligaga yozildi");
-  assert.ok(lg.endsAt > Date.now()); assert.deepEqual(lg.prizes, [50, 30, 20]);
-  const hid: any = await (await POST(req("POST", "", { action: "leagueHide", hidden: true }))).json();
+  assert.equal((await GET(req("GET", "action=league"))).status, 400, "liga olib tashlangan");
+  // duelda ismimni yashirish (duel sahifasida)
+  const hid: any = await (await POST(req("POST", "", { action: "hideName", hidden: true }))).json();
   assert.equal(hid.hidden, true);
-  assert.equal(((await (await GET(req("GET", "action=league"))).json()) as any).rows.find((x: any) => x.me).name, "Iroda", "o'zi o'z ismini ko'radi");
+  assert.equal(((await (await GET(req("GET", "action=duels"))).json()) as any).hidden, true);
+  assert.equal(((await (await GET(req("GET", "action=me"))).json()) as any).news.filter((n: any) => n.kind === "prize").length, 0);
 }
 
 // ---- ⚔️ duel: yozib olingan poyga bilan bellashuv ----
@@ -1032,7 +1006,7 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   const p555 = (await loadPrefs(555))!;
   for (const u of users) await savePrefs(u.id, { ...p555 });
   const post = (body: object, ini = init) => POST(req("POST", "", body, ini));
-  await post({ action: "leagueHide", hidden: false }); // yashirgan bo'lsa — duelda ham nomsiz ko'rinadi
+  await post({ action: "hideName", hidden: false }); // yashirgan bo'lsa — duelda ham nomsiz ko'rinadi
   const play = async (g: any, ini: string, wrong: number[] = []) => {
     const ss: any = await loadSession(Number(JSON.parse(new URLSearchParams(ini).get("user")!).id), "game", g.sid);
     await post({ action: "duelGo", sid: g.sid }, ini);
@@ -1049,7 +1023,7 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   assert.ok(g1.qs.every((q: any) => q.src && q.tr === undefined), "javoblar ilovaga yuborilmaydi");
   const e1 = await play(g1, init);
   assert.equal(e1.duel.me.score, g1.qs.length); assert.ok(e1.duel.runId, "poyga yozib olindi");
-  assert.ok(e1.xp > 0, "duelda ham ball (liga uchun)"); assert.ok(e1.coins.earned >= 2);
+  assert.ok(e1.xp > 0, "duelda ham ball"); assert.ok(e1.coins.earned >= 2);
   const again = await (await post({ action: "gameEnd", sid: g1.sid })).json() as any;
   assert.equal(again.xp, 0); assert.deepEqual(again.duel, e1.duel, "qayta so'ralsa — o'sha natija, yangi tanga yo'q");
 

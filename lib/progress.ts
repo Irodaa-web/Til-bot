@@ -1,6 +1,5 @@
 import { getDb, useMongo } from "./mongo.js";
 import { LEVELS, type Lang, type Level } from "./types.js";
-import { addLeagueXp } from "./league.js";
 
 /**
  * Ballar — faqat motivatsiya uchun. Daraja ball bilan EMAS, faqat daraja imtihoni (yoki daraja testi) bilan oshadi.
@@ -89,8 +88,6 @@ export async function addProgress(
   p.totals[activity] = (p.totals[activity] ?? 0) + n;
   p.xp += n * POINTS[activity];
   await saveProgress(p);
-  // 🏆 haftalik liga — shu ball shu haftaning hisobiga ham
-  await addLeagueXp(chatId, level, n * POINTS[activity]).catch((e) => console.error("league: add failed", e));
   return { progress: p, levelUp: null };
 }
 

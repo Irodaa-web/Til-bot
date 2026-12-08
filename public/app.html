@@ -346,7 +346,7 @@
   .streak .ic { width: 30px; height: 30px; }
   .ic { margin-right: .3em; }
   button .ic, .topic .ic, .gi .ic, .tabs .ic, .confetti .ic, .pen .ic, .box .ic, .streak .ic, .li > .ic:last-child { margin-right: 0; }
-  /* 🪙 hamyon, do'kon, liga */
+  /* 🪙 hamyon, do'kon */
   .day.frz { background: #74c0fc; border-color: transparent; }
   .ava { --s: 44px; width: var(--s); height: var(--s); flex: none; border-radius: 50%; display: inline-grid; place-items: center; font-size: calc(var(--s) * .5); font-weight: 750; line-height: 1;
     color: var(--accent); background: var(--accent-soft); border: 2px solid var(--stroke); }
@@ -367,10 +367,6 @@
   .sitem .pv svg { height: 74px; width: auto; }
   .sitem .st { color: var(--hint); font-weight: 600; }
   .sitem.on .st { color: var(--accent); }
-  .lrow { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
-  .lrow .rk { width: 28px; text-align: center; font-weight: 750; color: var(--hint); flex: none; }
-  .lrow.me { background: var(--accent-soft); margin: 0 -16px; padding: 10px 16px; }
-  .lrow .xpv { font-weight: 700; white-space: nowrap; }
   .tgl { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; color: var(--text2); }
   .tgl input { width: 20px; height: 20px; accent-color: var(--accent); }
   /* ⚔️ duel */
@@ -453,21 +449,17 @@ const T = {
     rematchBtn: "🔁 Yana shu do'st bilan", rematchWait: (n) => `${n} ham «Yana»ni bosishini kutyapmiz…`,
     roomRule: "Do'st bilan: bitta do'st bilan kuniga 3 ta duelgacha 🪙 beriladi",
     duelErr: { room_gone: "Bu xona yopilgan yoki eskirgan — do'stingizdan yangi havola so'rang", room_busy: "Bu xonaga boshqa o'quvchi kirib bo'lgan", room_lang: "Do'stingiz boshqa tilni o'rganyapti — jonli duel uchun tillar bir xil bo'lishi kerak", own: "Bu sizning poygangiz — do'stingizga yuboring 🙂", pair: "Bu duel boshqa tillar uchun — sozlamalarda tilni o'zgartiring", played: "Bu poygaga qarshi allaqachon o'ynagansiz", not_found: "Duel topilmadi", too_few: "Duel uchun so'zlar kam — avval 1–2 hikoya o'qing" },
-    newsDuel: (n, o, c) => `⚔️ ${n} poygangizga qarshi o'ynadi — ${o === "win" ? "siz yutdingiz!" : o === "lose" ? "u yutdi" : "durang"}${c ? ` +${c} 🪙` : ""}`, shopBtn: "🛍 Do'kon", leagueBtn: "Haftalik liga",
-    coinsHow: "🪙 Tanga ⭐ balldan alohida. Ball — o'qish natijangiz (haftalik liga shu bilan), u sarflanmaydi. Tanga — do'konda sarflanadi.",
+    newsDuel: (n, o, c) => `⚔️ ${n} poygangizga qarshi o'ynadi — ${o === "win" ? "siz yutdingiz!" : o === "lose" ? "u yutdi" : "durang"}${c ? ` +${c} 🪙` : ""}`, shopBtn: "🛍 Do'kon",
+    coinsHow: "🪙 Tanga ⭐ balldan alohida. Ball — o'qish natijangiz, u sarflanmaydi. Tanga — do'konda sarflanadi.",
     earnTitle: "Tanga qanday olinadi",
-    earnList: ["O'yin tugadi — +2, qiyin so'zlar — +3 (o'yinlardan kuniga 20 tagacha)", "Hikoya oxirigacha o'qildi — +3", "Tushunish savollari — +2", "Kunlik maqsad: 1 hikoya + 2 o'yin — +5", "Har 7 kunlik streak — +20", "Haftalik ligada 1–3 o'rin — 50 / 30 / 20"],
+    earnList: ["O'yin tugadi — +2, qiyin so'zlar — +3 (o'yinlardan kuniga 20 tagacha)", "Hikoya oxirigacha o'qildi — +3", "Tushunish savollari — +2", "Kunlik maqsad: 1 hikoya + 2 o'yin — +5", "Har 7 kunlik streak — +20", "⚔️ Duel: g'alaba +10, jonli duelda +15"],
     goalLine: (s, g, done) => done ? "✅ Bugungi maqsad bajarildi" : `🎯 Bugungi maqsad: hikoya ${Math.min(s, 1)}/1 · o'yin ${Math.min(g, 2)}/2 → +5 🪙`,
     shFreeze: "🧊 Streak muzlatish", shFreezeD: (n, m) => `Bir kun kirmay qolsangiz ham streak uzilmaydi (sotib olingan kundan keyingi kunlar uchun). Sizda: ${n}/${m}`,
     shAvatar: "Avatar", shFrame: "Ramka", shCar: "Poyga mashinasi", shNoAva: "Harf", shNoFrame: "Yo'q",
     shOn: "✓ Qo'yilgan", shPut: "Qo'yish", shFree: "Bepul", bought: "Sotib olindi ✅",
     poor: (n) => `Tanga yetmaydi — yana ${n} 🪙 kerak`, maxFreeze: "Ko'pi bilan 2 ta muzlatish saqlanadi",
-    lgTitle: (l) => `${l} ligasi`, lgEnds: (d, h) => `Hafta tugashiga ${d ? `${d} kun ` : ""}${h} soat`,
-    lgPrizes: (p, m) => `Hafta oxirida: 🥇 ${p[0]} · 🥈 ${p[1]} · 🥉 ${p[2]} 🪙 (kamida ${m} ball)`,
-    lgHow: "Shu haftada to'plangan ⭐ ball hisoblanadi: hikoya, o'yinlar, savollar. Har dushanba yangi hafta boshlanadi.",
-    lgEmpty: "Bu hafta hali hech kim ball to'plamagan — birinchi bo'ling!", lgAnon: "Yashirin o'quvchi", lgHide: "Ismimni ligada yashirish",
-    lgMe: (r, x) => r ? `Sizning o'rningiz: ${r} · ${x} ball` : "Bu hafta hali ball to'plamadingiz", lgPts: (x) => `${x} ball`,
-    newsStreak: (s, c) => `🔥 ${s} kunlik streak! +${c} 🪙`, newsPrize: (r, c) => `🏆 O'tgan hafta ligada ${r}-o'rin! +${c} 🪙`,
+    lgAnon: "Yashirin o'quvchi", lgHide: "Duelda ismimni yashirish (raqib «Yashirin o'quvchi» ko'radi)",
+    newsStreak: (s, c) => `🔥 ${s} kunlik streak! +${c} 🪙`,
     newsFreeze: (d) => `🧊 Muzlatish streakingizni saqlab qoldi (${d} kun)`, goalDone: "🎯 Bugungi maqsad bajarildi!",
     testBtn: "🧪 Darajani test bilan aniqlash", testTitle: "🧪 Daraja testi",
     testIntro: "12–20 ta savol. Test javoblaringizga moslashadi: to'g'ri topsangiz qiyinlashadi, xato qilsangiz osonlashadi. Bilmasangiz «Bilmayman»ni bosing — taxmin qilmasangiz natija aniqroq chiqadi.",
@@ -580,21 +572,17 @@ const T = {
     rematchBtn: "🔁 Ещё раз с этим другом", rematchWait: (n) => `Ждём, когда ${n} тоже нажмёт «Ещё»…`,
     roomRule: "С другом: 🪙 даются за 3 дуэли в день с одним и тем же другом",
     duelErr: { room_gone: "Комната закрыта или устарела — попросите у друга новую ссылку", room_busy: "В эту комнату уже вошёл другой ученик", room_lang: "Друг учит другой язык — для живой дуэли языки должны совпадать", own: "Это ваша гонка — отправьте её другу 🙂", pair: "Эта дуэль для других языков — смените язык в настройках", played: "Вы уже играли против этой гонки", not_found: "Дуэль не найдена", too_few: "Мало слов для дуэли — сначала прочитайте 1–2 истории" },
-    newsDuel: (n, o, c) => `⚔️ ${n} сыграл(а) против вашей гонки — ${o === "win" ? "вы победили!" : o === "lose" ? "победил(а) соперник" : "ничья"}${c ? ` +${c} 🪙` : ""}`, shopBtn: "🛍 Магазин", leagueBtn: "Недельная лига",
-    coinsHow: "🪙 Монеты отдельно от ⭐ баллов. Баллы — ваш результат (по ним недельная лига), они не тратятся. Монеты тратятся в магазине.",
+    newsDuel: (n, o, c) => `⚔️ ${n} сыграл(а) против вашей гонки — ${o === "win" ? "вы победили!" : o === "lose" ? "победил(а) соперник" : "ничья"}${c ? ` +${c} 🪙` : ""}`, shopBtn: "🛍 Магазин",
+    coinsHow: "🪙 Монеты отдельно от ⭐ баллов. Баллы — ваш результат, они не тратятся. Монеты тратятся в магазине.",
     earnTitle: "Как получить монеты",
-    earnList: ["Игра завершена — +2, трудные слова — +3 (до 20 в день за игры)", "История дочитана — +3", "Вопросы на понимание — +2", "Цель дня: 1 история + 2 игры — +5", "Каждые 7 дней подряд — +20", "1–3 место в недельной лиге — 50 / 30 / 20"],
+    earnList: ["Игра завершена — +2, трудные слова — +3 (до 20 в день за игры)", "История дочитана — +3", "Вопросы на понимание — +2", "Цель дня: 1 история + 2 игры — +5", "Каждые 7 дней подряд — +20", "⚔️ Дуэль: победа +10, в живой дуэли +15"],
     goalLine: (s, g, done) => done ? "✅ Цель дня выполнена" : `🎯 Цель дня: история ${Math.min(s, 1)}/1 · игры ${Math.min(g, 2)}/2 → +5 🪙`,
     shFreeze: "🧊 Заморозка серии", shFreezeD: (n, m) => `Пропустите день — серия не прервётся (для дней после покупки). У вас: ${n}/${m}`,
     shAvatar: "Аватар", shFrame: "Рамка", shCar: "Машина для гонки", shNoAva: "Буква", shNoFrame: "Нет",
     shOn: "✓ Выбрано", shPut: "Выбрать", shFree: "Бесплатно", bought: "Куплено ✅",
     poor: (n) => `Не хватает монет — нужно ещё ${n} 🪙`, maxFreeze: "Можно хранить не больше 2 заморозок",
-    lgTitle: (l) => `Лига ${l}`, lgEnds: (d, h) => `До конца недели ${d ? `${d} дн. ` : ""}${h} ч`,
-    lgPrizes: (p, m) => `В конце недели: 🥇 ${p[0]} · 🥈 ${p[1]} · 🥉 ${p[2]} 🪙 (минимум ${m} баллов)`,
-    lgHow: "Считаются ⭐ баллы за эту неделю: истории, игры, вопросы. Каждый понедельник — новая неделя.",
-    lgEmpty: "На этой неделе ещё никто не набрал баллов — будьте первым!", lgAnon: "Скрытый ученик", lgHide: "Скрыть моё имя в лиге",
-    lgMe: (r, x) => r ? `Ваше место: ${r} · ${x} баллов` : "На этой неделе у вас ещё нет баллов", lgPts: (x) => `${x} б.`,
-    newsStreak: (s, c) => `🔥 ${s} дней подряд! +${c} 🪙`, newsPrize: (r, c) => `🏆 ${r}-е место в лиге на прошлой неделе! +${c} 🪙`,
+    lgAnon: "Скрытый ученик", lgHide: "Скрывать моё имя в дуэлях (соперник увидит «Скрытый ученик»)",
+    newsStreak: (s, c) => `🔥 ${s} дней подряд! +${c} 🪙`,
     newsFreeze: (d) => `🧊 Заморозка сохранила вашу серию (${d} дн.)`, goalDone: "🎯 Цель дня выполнена!",
     testBtn: "🧪 Определить уровень тестом", testTitle: "🧪 Тест на уровень",
     testIntro: "12–20 вопросов. Тест подстраивается под вас: отвечаете верно — вопросы сложнее, ошибаетесь — проще. Если не знаете — жмите «Не знаю»: без угадывания результат точнее.",
@@ -707,21 +695,17 @@ const T = {
     rematchBtn: "🔁 Again with this friend", rematchWait: (n) => `Waiting for ${n} to tap “Again” too…`,
     roomRule: "With a friend: 🪙 for up to 3 duels a day with the same friend",
     duelErr: { room_gone: "This room is closed or expired — ask your friend for a new link", room_busy: "Someone else has already joined this room", room_lang: "Your friend is learning another language — a live duel needs the same languages", own: "This is your own race — send it to a friend 🙂", pair: "This duel is for other languages — change them in settings", played: "You've already raced this one", not_found: "Duel not found", too_few: "Not enough words for a duel — read 1–2 stories first" },
-    newsDuel: (n, o, c) => `⚔️ ${n} raced against you — ${o === "win" ? "you won!" : o === "lose" ? "they won" : "a draw"}${c ? ` +${c} 🪙` : ""}`, shopBtn: "🛍 Shop", leagueBtn: "Weekly league",
-    coinsHow: "🪙 Coins are separate from ⭐ points. Points are your learning score (the weekly league uses them) and are never spent. Coins are spent in the shop.",
+    newsDuel: (n, o, c) => `⚔️ ${n} raced against you — ${o === "win" ? "you won!" : o === "lose" ? "they won" : "a draw"}${c ? ` +${c} 🪙` : ""}`, shopBtn: "🛍 Shop",
+    coinsHow: "🪙 Coins are separate from ⭐ points. Points are your learning score and are never spent. Coins are spent in the shop.",
     earnTitle: "How to earn coins",
-    earnList: ["Finish a game — +2, tricky words — +3 (up to 20 a day from games)", "Read a story to the end — +3", "Comprehension questions — +2", "Daily goal: 1 story + 2 games — +5", "Every 7-day streak — +20", "Top 3 in the weekly league — 50 / 30 / 20"],
+    earnList: ["Finish a game — +2, tricky words — +3 (up to 20 a day from games)", "Read a story to the end — +3", "Comprehension questions — +2", "Daily goal: 1 story + 2 games — +5", "Every 7-day streak — +20", "⚔️ Duel: win +10, live duel +15"],
     goalLine: (s, g, done) => done ? "✅ Daily goal done" : `🎯 Daily goal: story ${Math.min(s, 1)}/1 · games ${Math.min(g, 2)}/2 → +5 🪙`,
     shFreeze: "🧊 Streak freeze", shFreezeD: (n, m) => `Miss a day and your streak survives (for days after you buy it). You have: ${n}/${m}`,
     shAvatar: "Avatar", shFrame: "Frame", shCar: "Race car", shNoAva: "Letter", shNoFrame: "None",
     shOn: "✓ Equipped", shPut: "Use", shFree: "Free", bought: "Bought ✅",
     poor: (n) => `Not enough coins — ${n} 🪙 more needed`, maxFreeze: "You can hold at most 2 freezes",
-    lgTitle: (l) => `${l} league`, lgEnds: (d, h) => `Week ends in ${d ? `${d}d ` : ""}${h}h`,
-    lgPrizes: (p, m) => `At week's end: 🥇 ${p[0]} · 🥈 ${p[1]} · 🥉 ${p[2]} 🪙 (at least ${m} points)`,
-    lgHow: "⭐ points earned this week count: stories, games, questions. A new week starts every Monday.",
-    lgEmpty: "Nobody has points this week yet — be the first!", lgAnon: "Hidden learner", lgHide: "Hide my name in the league",
-    lgMe: (r, x) => r ? `Your place: ${r} · ${x} points` : "No points this week yet", lgPts: (x) => `${x} pts`,
-    newsStreak: (s, c) => `🔥 ${s}-day streak! +${c} 🪙`, newsPrize: (r, c) => `🏆 #${r} in last week's league! +${c} 🪙`,
+    lgAnon: "Hidden learner", lgHide: "Hide my name in duels (rivals see “Hidden learner”)",
+    newsStreak: (s, c) => `🔥 ${s}-day streak! +${c} 🪙`,
     newsFreeze: (d) => `🧊 A freeze saved your streak (${d} day${d > 1 ? "s" : ""})`, goalDone: "🎯 Daily goal done!",
     testBtn: "🧪 Find my level with a test", testTitle: "🧪 Level test",
     testIntro: "12–20 questions. The test adapts to you: right answers make it harder, mistakes make it easier. If you don't know, tap “I don't know” — no guessing gives a more accurate result.",
@@ -990,10 +974,10 @@ async function refreshMe() {
   renderTabs();
   showNews(state.me?.news);
 }
-/** Ilova ochilganda berilgan mukofotlar (streak, liga sovrini) va ishlatilgan muzlatish. */
+/** Ilova ochilganda berilgan mukofotlar (streak, duel) va ishlatilgan muzlatish. */
 function showNews(news) {
   if (!news?.length) return;
-  const text = news.map((n) => esc(n.kind === "streak" ? L.newsStreak(n.streak, n.coins) : n.kind === "prize" ? L.newsPrize(n.rank, n.coins)
+  const text = news.map((n) => esc(n.kind === "streak" ? L.newsStreak(n.streak, n.coins)
     : n.kind === "duel" ? L.newsDuel(n.name ?? L.lgAnon, n.outcome, n.coins) : L.newsFreeze(n.days))).join("<br>");
   state.me.news = [];
   haptic("success");
@@ -1832,8 +1816,8 @@ async function storyDone(storyId) {
   } catch {}
 }
 
-// ================= 🪙 TANGA: hamyon, 🛍 do'kon, 🏆 haftalik liga =================
-// Tanga ⭐ balldan alohida: ball — o'qish natijasi (liga), tanga — do'konda sarflanadi. Narx va hisob serverda (lib/coins.ts).
+// ================= 🪙 TANGA: hamyon, 🛍 do'kon =================
+// Tanga ⭐ balldan alohida: ball — o'qish natijasi, tanga — do'konda sarflanadi. Narx va hisob serverda (lib/coins.ts).
 const AVATARS = { av_fox: "🦊", av_panda: "🐼", av_frog: "🐸", av_lion: "🦁", av_tiger: "🐯", av_octopus: "🐙", av_unicorn: "🦄", av_rocket: "🚀", av_crown: "👑" };
 const CAR_SKINS = {
   car_blue: ["#061a4a", "#0e3591", "#2f6fe0", "#1f55c4", "#0e3487", "#06184a"],
@@ -1865,7 +1849,7 @@ function walletCard(me) {
       <div class="grow"><div class="nm">${esc(me.name || "")}</div><div class="hint">${ic("flame", "c-fire")} ${me.streak} ${esc(L.streak)}</div></div>
       ${coinPill(w.coins)}</div>
     <div class="goal">${esc(L.goalLine(w.goal.stories, w.goal.games, w.goal.done))}</div>
-    <div class="wbtns"><button class="btn2" id="wLeague">${ic("trophy", "c-star")} ${esc(L.leagueBtn)}</button><button class="btn2" id="wShop">${esc(L.shopBtn)}</button></div>
+    <div class="wbtns"><button class="btn2" id="wShop">${esc(L.shopBtn)}</button></div>
   </div>`;
 }
 
@@ -1924,28 +1908,6 @@ async function shopView() {
   }
 }
 
-async function leagueView() {
-  const back = () => openTab("profile");
-  setBack(back);
-  window.scrollTo(0, 0);
-  $app.innerHTML = `<p class="center hint">⏳</p>`;
-  let z;
-  try { z = await api("GET", "action=league"); } catch { showSheet(L.error); return back(); }
-  const left = Math.max(0, z.endsAt - Date.now());
-  const medal = (r) => (r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : r);
-  $app.innerHTML = `<h1>${ic("trophy", "c-star")} ${esc(L.lgTitle(z.level))}</h1>
-    <div class="hint">${esc(L.lgEnds(Math.floor(left / 86400_000), Math.floor((left % 86400_000) / 3600_000)))}</div>
-    <div class="card" style="margin-top:14px"><b>${esc(L.lgMe(z.me.rank, z.me.xp))}</b><div class="hint" style="margin-top:4px">${esc(L.lgPrizes(z.prizes, z.minXp))}</div></div>
-    <div class="list sec">${z.rows.length ? z.rows.map((r) => `<div class="lrow${r.me ? " me" : ""}"><span class="rk">${medal(r.rank)}</span>
-      ${avatarHtml(r.avatar, r.frame, r.name ?? "?", 36)}<span class="grow">${esc(r.name ?? L.lgAnon)}</span><span class="xpv">${esc(L.lgPts(r.xp))}</span></div>`).join("")
-      : `<div class="li hint">${esc(L.lgEmpty)}</div>`}</div>
-    <label class="tgl"><input type="checkbox" id="lgHide"${z.hidden ? " checked" : ""}/> ${esc(L.lgHide)}</label>
-    <p class="note">${esc(L.lgHow)}</p>`;
-  document.getElementById("lgHide").onchange = async (e) => {
-    try { await api("POST", "", { action: "leagueHide", hidden: e.target.checked }); haptic(); } catch { e.target.checked = !e.target.checked; showSheet(L.error); }
-  };
-}
-
 // ================= ⚔️ DUEL: mashina poygasida sherik bilan (yozib olingan poyga yoki 🤖) =================
 const fmtTime = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const oppName = (o) => (o?.bot ? L.duelBot : o?.name || L.lgAnon);
@@ -1973,8 +1935,12 @@ async function duelHub() {
     <div class="codein"><input type="text" id="dCode" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="${esc(L.codePh)}"><button class="btn2" id="dCodeGo">${esc(L.codeGo)}</button></div>
     <button class="wide btn2" id="dFind" style="margin-top:10px">${esc(L.duelFind)}</button>
     <ul class="sylist">${[...L.duelRules, L.liveRule, L.roomRule].map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+    <label class="tgl"><input type="checkbox" id="dHide"${z.hidden ? " checked" : ""}/> ${esc(L.lgHide)}</label>
     <h2 class="sec">${esc(L.duelMine)}</h2>
     ${runs || `<p class="hint">${esc(L.duelNone)}</p>`}`;
+  document.getElementById("dHide").onchange = async (e) => {
+    try { await api("POST", "", { action: "hideName", hidden: e.target.checked }); haptic(); } catch { e.target.checked = !e.target.checked; showSheet(L.error); }
+  };
   document.getElementById("dFind").onclick = () => startDuel();
   document.getElementById("dLive").onclick = () => liveView();
   document.getElementById("dRoom").onclick = () => roomView(z.room);
@@ -2319,7 +2285,6 @@ async function profileTab() {
     </div>`;
   document.getElementById("test").onclick = () => testView();
   document.getElementById("wShop").onclick = () => shopView();
-  document.getElementById("wLeague").onclick = () => leagueView();
   const $exam = document.getElementById("exam");
   if ($exam && ex?.ready) $exam.onclick = () => examView();
   document.getElementById("save").onclick = async (e) => {

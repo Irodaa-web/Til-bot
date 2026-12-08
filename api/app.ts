@@ -25,8 +25,7 @@ import {
 } from "../lib/live.js";
 import { toBaseForm } from "../lib/baseforms.js";
 import { recordWeak, weakStatus, weakWords } from "../lib/weak.js";
-import { buy, earnDuel, earnGame, getWallet, profiles, earnStory, equip, leagueTable, setHidden, SHOP, syncWallet, walletView, MAX_FREEZES, EARN } from "../lib/coins.js";
-import { myRow, PRIZE_MIN_XP, PRIZES, weekEnds, weekOf } from "../lib/league.js";
+import { buy, earnDuel, earnGame, getWallet, profiles, earnStory, equip, setHidden, SHOP, syncWallet, walletView, MAX_FREEZES, EARN } from "../lib/coins.js";
 import { createSession, loadSession, saveSession } from "../lib/sessions.js";
 import { addProgress, allowLevel, getProgress, POINTS, saveProgress, setUnlocked, unlockedLevel } from "../lib/progress.js";
 import { answerExam, examStatus, examView, finishExam, makeExam, startExam, EXAM, type ExamState } from "../lib/exam.js";
@@ -38,7 +37,7 @@ import { answerExam, examStatus, examView, finishExam, makeExam, startExam, EXAM
  *   GET  ?action=words         — bugungi kartochkalar va barcha saqlangan so'zlar
  *   GET  ?action=history       — o'qilgan hikoyalar (oxirgi 30 ta)
  *   GET  ?action=practice[&story=id] — mashq uchun so'zlar soni (so'zlarning o'zi o'yin boshlanganda)
- *   GET  ?action=shop           — 🛍 do'kon (narxlar, hamyon); GET ?action=league — 🏆 haftalik liga (shu daraja)
+ *   GET  ?action=shop           — 🛍 do'kon (narxlar, hamyon)
  *   ⚔️ duel (mashina poygasida, lib/duel.ts): POST {action:"duelStart", run?} — raqib (yozib olingan poyga yoki 🤖),
  *     {action:"duelGo", sid} — "Boshlash" bosildi (vaqt serverda); gameCheck/gameEnd — oddiy poygadek, gameEnd'da `duel` natijasi;
  *     GET ?action=duels — mening poygalarim va ularga qarshi natijalar (+ hozir jonli raqib kutayotganlar soni)
@@ -46,7 +45,7 @@ import { answerExam, examStatus, examView, finishExam, makeExam, startExam, EXAM
  *     {action:"liveLeave"}; {action:"liveState", sid} — raqib nechta qutini ochdi; {action:"liveResult", sid} — natija (ikkalasi tugatgach)
  *   👋 do'st bilan jonli: {action:"roomCreate"} — xona (kod + havola), egasi livePoll bilan kutadi; {action:"roomJoin", room} — do'st kiradi;
  *     {action:"roomPoll", room} — do'st kutmoqda (egasi ilovaga qaytguncha); {action:"roomLeave", room}; {action:"rematch", sid} — "Yana" (shu do'st bilan)
- *   POST {action:"buy", item} / {action:"equip", item} — sotib olish / qo'yish; {action:"leagueHide", hidden}
+ *   POST {action:"buy", item} / {action:"equip", item} — sotib olish / qo'yish; {action:"hideName", hidden} — duelda ismimni yashirish
  *   🪙 tanga ⭐ balldan alohida: gameEnd, storyDone, quizEnd javobida `coins: {earned, balance, goal}` (lib/coins.ts)
  *
  *   Haqqoniylik: to'g'ri javoblar faqat serverda (sessiyada) turadi, ilovaga yuborilmaydi.
@@ -108,7 +107,7 @@ export async function GET(request: Request): Promise<Response> {
     ]);
     const today = tashkentDate();
     const set = new Set(dates);
-    // 🪙 hamyon: streak muzlatish, 7 kunlik streak mukofoti, o'tgan hafta liga sovrini
+    // 🪙 hamyon: streak muzlatish, 7 kunlik streak mukofoti, duel natijalari
     const sync = await syncWallet(user.id, { active: set, today, name: user.first_name, streakOf: (d) => streak(d, today) }).catch((e) => {
       console.error("coins: sync failed", e); return null;
     });
@@ -156,25 +155,11 @@ export async function GET(request: Request): Promise<Response> {
     const room = w?.room && (w.status === "waiting" || w.status === "claimed") && Date.now() - w.seen < ROOM_STALE
       ? { status: "waiting", room: w.room, link: await roomLink(w.room) } : null;
     return json({
-      online, room,
+      online, room, hidden: Boolean((await getWallet(user.id)).hidden),
       runs: await Promise.all(runs.map(async (r) => ({
         id: r._id, at: +new Date(r.createdAt), score: r.score, total: r.total, time: r.time, link: await duelLink(r._id),
         plays: r.plays.slice(-10).reverse().map((p) => ({ name: name(p.chatId, p.name), score: p.score, time: p.time, outcome: p.result === "win" ? "lose" : p.result === "lose" ? "win" : "draw", friend: Boolean(p.friend) })),
       }))),
-    });
-  }
-
-  if (action === "league") {
-    const prefs = await loadPrefs(user.id);
-    if (!prefs) return json({ error: "no_prefs" }, 409);
-    const week = weekOf();
-    const mine = await myRow(user.id, week);
-    const level = mine?.level ?? prefs.level; // hafta o'rtasida daraja o'zgarsa — shu haftada eski ligada
-    const rows = await leagueTable(user.id, level, week);
-    const meRow = rows.find((r) => r.me);
-    return json({
-      week, level, endsAt: weekEnds(week), prizes: PRIZES, minXp: PRIZE_MIN_XP, rows,
-      me: { xp: mine?.xp ?? 0, rank: meRow?.rank ?? null }, hidden: Boolean((await getWallet(user.id)).hidden),
     });
   }
 
@@ -658,14 +643,15 @@ export async function POST(request: Request): Promise<Response> {
     return json({ ...result, xp, levelUp, coins });
   }
 
-  // ---------- 🛍 do'kon va 🏆 liga ----------
+  // ---------- 🛍 do'kon ----------
   if (body.action === "buy" || body.action === "equip") {
     const r = body.action === "buy" ? await buy(user.id, body.item) : await equip(user.id, body.item);
     if ("error" in r) return json({ error: r.error }, 409);
     return json({ ok: true, wallet: walletView(r.wallet) });
   }
 
-  if (body.action === "leagueHide") {
+  // duelda ismimni yashirish ("leagueHide" — eski ilova versiyasi uchun)
+  if (body.action === "hideName" || body.action === "leagueHide") {
     await setHidden(user.id, body.hidden === true);
     return json({ ok: true, hidden: body.hidden === true });
   }
@@ -825,7 +811,7 @@ export async function POST(request: Request): Promise<Response> {
   return json({ error: "unknown_action" }, 400);
 }
 
-/** Raqibga ko'rinadigan o'zim (ligada yashirgan bo'lsa — ismsiz). */
+/** Raqibga ko'rinadigan o'zim (ismini yashirgan bo'lsa — ismsiz). */
 async function liveMe(user: { id: number; first_name?: string }) {
   const w = await getWallet(user.id);
   return { name: w.hidden ? null : (user.first_name ?? "").slice(0, 32) || null, avatar: w.hidden ? null : w.equipped.avatar ?? null, frame: w.hidden ? null : w.equipped.frame ?? null };
