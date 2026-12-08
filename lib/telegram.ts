@@ -53,6 +53,20 @@ export const tg = {
     }),
 };
 
+/** Botning @username'i (do'stga duel havolasi uchun) — bir marta so'raladi. */
+let username: Promise<string | null> | null = null;
+export function botUsername(): Promise<string | null> {
+  if (process.env.BOT_USERNAME) return Promise.resolve(process.env.BOT_USERNAME.replace(/^@/, ""));
+  username ??= call("getMe", {}).then((r) => (typeof r?.username === "string" ? r.username : null)).catch(() => null)
+    .then((u) => { if (!u) username = null; return u; });
+  return username;
+}
+/** Do'stni duelga chaqirish havolasi: botda /start duel_<id> → ilovada shu poygaga qarshi. */
+export async function duelLink(runId: string): Promise<string | null> {
+  const u = await botUsername();
+  return u ? `https://t.me/${u}?start=duel_${runId}` : null;
+}
+
 /** Webhook maxfiy so'zi: bot tokenidan hosil qilinadi (alohida sozlash shart emas). */
 export async function webhookSecret(): Promise<string> {
   const token = process.env.TELEGRAM_BOT_TOKEN ?? "";

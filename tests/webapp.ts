@@ -1017,4 +1017,81 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   assert.equal(((await (await GET(req("GET", "action=league"))).json()) as any).rows.find((x: any) => x.me).name, "Iroda", "o'zi o'z ismini ko'radi");
 }
 
+// ---- ⚔️ duel: yozib olingan poyga bilan bellashuv ----
+{
+  const D = await import("../lib/duel.js");
+  const { loadPrefs } = await import("../lib/store.js");
+  assert.equal(D.outcome({ score: 7, time: 90000 }, { score: 6, time: 30000 }), "win", "ko'proq to'g'ri — yutadi");
+  assert.equal(D.outcome({ score: 6, time: 40000 }, { score: 6, time: 30000 }), "lose", "teng bo'lsa — tezrog'i");
+  assert.equal(D.outcome({ score: 6, time: 30200 }, { score: 6, time: 30000 }), "draw");
+  const br = D.botRun(8, () => 0.5);
+  assert.equal(br.times.length, 8); assert.ok(br.times.every((t, i) => i === 0 || t > br.times[i - 1]));
+  assert.ok(br.score >= 5 && br.score <= 7); assert.equal(br.time, br.times[7]);
+
+  const users = [556, 557].map((id) => ({ id, init: signInit({ id, first_name: id === 556 ? "Malika" : "Jasur" }) }));
+  const p555 = (await loadPrefs(555))!;
+  for (const u of users) await savePrefs(u.id, { ...p555 });
+  const post = (body: object, ini = init) => POST(req("POST", "", body, ini));
+  await post({ action: "leagueHide", hidden: false }); // yashirgan bo'lsa — duelda ham nomsiz ko'rinadi
+  const play = async (g: any, ini: string, wrong: number[] = []) => {
+    const ss: any = await loadSession(Number(JSON.parse(new URLSearchParams(ini).get("user")!).id), "game", g.sid);
+    await post({ action: "duelGo", sid: g.sid }, ini);
+    for (let i = 0; i < g.qs.length; i++) {
+      if (wrong.includes(i)) await post({ action: "gameCheck", sid: g.sid, id: i, answer: "zzzz" }, ini);
+      await post({ action: "gameCheck", sid: g.sid, id: i, answer: ss.data.items[i].tr }, ini);
+    }
+    return (await (await post({ action: "gameEnd", sid: g.sid }, ini)).json()) as any;
+  };
+
+  // 1) raqib yo'q — 🤖 robot; poyga yozib olinadi
+  const g1: any = await (await post({ action: "duelStart" })).json();
+  assert.equal(g1.mode, "duel"); assert.ok(g1.opp.bot && g1.opp.times.length === g1.qs.length);
+  assert.ok(g1.qs.every((q: any) => q.src && q.tr === undefined), "javoblar ilovaga yuborilmaydi");
+  const e1 = await play(g1, init);
+  assert.equal(e1.duel.me.score, g1.qs.length); assert.ok(e1.duel.runId, "poyga yozib olindi");
+  assert.ok(e1.xp > 0, "duelda ham ball (liga uchun)"); assert.ok(e1.coins.earned >= 2);
+  const again = await (await post({ action: "gameEnd", sid: g1.sid })).json() as any;
+  assert.equal(again.xp, 0); assert.deepEqual(again.duel, e1.duel, "qayta so'ralsa — o'sha natija, yangi tanga yo'q");
+
+  // 2) Malika raqib qidiradi — Iroda poygasi (aynan shu so'zlar, shu tartibda), 2 ta xato bilan — yutqazadi
+  const g2: any = await (await post({ action: "duelStart" }, users[0].init)).json();
+  assert.ok(!g2.opp.bot); assert.equal(g2.opp.name, "Iroda");
+  assert.deepEqual(g2.qs.map((q: any) => q.src), g1.qs.map((q: any) => q.src), "bir xil so'zlar");
+  const e2 = await play(g2, users[0].init, [0, 1]);
+  assert.equal(e2.duel.outcome, "lose"); assert.equal(e2.coins.earned, 2, "mag'lubiyat +2");
+  assert.equal(e2.duel.runId !== null, true, "nusxa — faqat do'stga yuborish uchun");
+  // ikkinchi marta qidirsa — o'sha poyga berilmaydi (robot yoki boshqa poyga)
+  // (Malikaning o'z so'zlari yo'q — robot uchun ham so'z yetmaydi)
+  const g2b: any = await (await post({ action: "duelStart" }, users[0].init)).json();
+  assert.equal(g2b.error, "too_few", "o'ynalgan poyga qayta berilmaydi, nusxasi ham raqib qidiruvida chiqmaydi");
+
+  // 3) Iroda ilovani ochadi — natija xabari va +3 🪙 (poygasi yutdi)
+  const before = (await (await GET(req("GET", "action=me"))).json() as any);
+  const dn = before.news.filter((n: any) => n.kind === "duel");
+  assert.deepEqual(dn, [{ kind: "duel", name: "Malika", outcome: "win", coins: 3 }]);
+  const again2 = (await (await GET(req("GET", "action=me"))).json() as any);
+  assert.equal(again2.news.filter((n: any) => n.kind === "duel").length, 0, "xabar bir marta");
+  const list: any = await (await GET(req("GET", "action=duels"))).json();
+  const mine = list.runs.find((r: any) => r.id === e1.duel.runId);
+  assert.equal(mine.plays[0].name, "Malika"); assert.equal(mine.plays[0].outcome, "win");
+
+  // 4) do'st havolasi: Jasur aynan shu poygaga qarshi
+  const own = await post({ action: "duelStart", run: e1.duel.runId });
+  assert.equal(own.status, 409); assert.equal(((await own.json()) as any).error, "own");
+  const g3: any = await (await post({ action: "duelStart", run: e1.duel.runId }, users[1].init)).json();
+  assert.equal(g3.friend, true); assert.equal(g3.opp.name, "Iroda");
+  const e3 = await play(g3, users[1].init);
+  assert.ok(["draw", "win", "lose"].includes(e3.duel.outcome));
+  const rep = await post({ action: "duelStart", run: e1.duel.runId }, users[1].init);
+  assert.equal(((await rep.json()) as any).error, "played");
+  assert.equal((await post({ action: "duelStart", run: "yoqpoyga" })).status, 404);
+
+  // 5) botdagi havola: /start duel_<id> → duel tugmasi
+  calls.length = 0;
+  await handleUpdate({ update_id: 90, message: { message_id: 5, chat: { id: 556 }, from: { id: 556, first_name: "Malika" }, text: `/start duel_${e1.duel.runId}` } });
+  const sent = calls.find((c) => c.method === "sendMessage");
+  assert.ok(sent && JSON.stringify(sent.body.reply_markup).includes(`duel=${e1.duel.runId}`), "ilovada duel ochiladi");
+  assert.ok(sent.body.text.includes("Iroda"));
+}
+
 console.log("✅ webapp test o'tdi");

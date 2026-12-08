@@ -373,6 +373,24 @@
   .lrow .xpv { font-weight: 700; white-space: nowrap; }
   .tgl { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; color: var(--text2); }
   .tgl input { width: 20px; height: 20px; accent-color: var(--accent); }
+  /* ⚔️ duel */
+  .dbar { position: absolute; top: 52px; left: 12px; right: 12px; z-index: 6; padding: 8px 12px; border-radius: 16px; background: rgba(15,17,22,.55); color: #fff; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-size: 12.5px; font-weight: 650; }
+  .dbar .dl { display: flex; align-items: center; gap: 8px; }
+  .dbar .dl + .dl { margin-top: 5px; }
+  .dbar .dn { width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dbar i { flex: 1; height: 7px; border-radius: 4px; background: rgba(255,255,255,.2); overflow: hidden; }
+  .dbar i b { display: block; height: 100%; width: 0; border-radius: 4px; background: #4cc27f; transition: width .4s; }
+  .dbar .op i b { background: #ffb02e; }
+  .dbar .dc { width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+  .dbar .tm { position: absolute; left: 50%; transform: translateX(-50%); top: -34px; font-size: 14px; padding: 3px 10px; font-variant-numeric: tabular-nums; background: rgba(15,17,22,.55); border-radius: 10px; }
+  .vs { display: flex; align-items: stretch; gap: 10px; margin: 16px 0 6px; }
+  .vs > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; border-radius: 18px; background: var(--soft); min-width: 0; }
+  .vs > div.win { box-shadow: 0 0 0 2px var(--ok); }
+  .vs .nm { font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vs .sc { font-size: 22px; font-weight: 800; }
+  .vs .x { align-self: center; flex: none; background: none; padding: 0; font-weight: 800; color: var(--hint); }
+  .oppline { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 6px 0 12px; font-weight: 650; }
+  .drun .pl { font-size: 14px; color: var(--text2); padding: 4px 0; }
 </style>
 </head>
 <body>
@@ -398,7 +416,19 @@ const T = {
     syNotReady: "Bu til uchun so'zlar ro'yxati hali tayyor emas — hikoyalar darajangizga mos so'zlarni AI tanlaydi.",
     syGrammar: "Shu darajadagi grammatika:",
     pointsHow: "Ball (motivatsiya uchun): tarjima +1 · to'ldirish +2 · poyga +3 · hikoya oxirigacha +10 · savol +3", plus: (n) => `+${n} ball`,
-    coinPlus: (n) => `+${n} 🪙`, shopBtn: "🛍 Do'kon", leagueBtn: "Haftalik liga",
+    coinPlus: (n) => `+${n} 🪙`,
+    gDuel: "Duel", gDuelD: "Sherigingiz bilan mashina poygasi — 🪙 yutib oling",
+    duelIntro: "Darajangizdagi o'quvchi bilan aynan bir xil so'zlar bilan poyga qilasiz. Raqibning yozib olingan poygasi yoningizda ketadi.",
+    duelFind: "⚔️ Raqib topish", duelFriend: "👋 Do'stni chaqirish", duelAgain: "⚔️ Yana duel", duelMine: "Mening poygalarim",
+    duelRules: ["Ko'proq birinchi urinishda to'g'ri topgan yutadi; teng bo'lsa — tezroq tugatgan", "G'alaba +10 🪙 · durang +5 · mag'lubiyat +2 (kuniga 6 ta duelgacha)", "Poygangiz yozib olinadi — boshqalar unga qarshi o'ynaydi; ular yutqazsa, sizga +3 🪙", "Raqib topilmasa — 🤖 robot bilan"],
+    duelNone: "Hali duel o'ynamadingiz.", duelNoPlays: "Hali hech kim bu poygaga qarshi o'ynamadi",
+    duelYou: "Siz", duelBot: "🤖 Robot", duelVs: (n) => `Raqib: ${n}`, duelHow: "Kim ko'proq to'g'ri topsa — o'sha yutadi",
+    duelOut: { win: "🏆 Siz yutdingiz!", lose: "💪 Bu safar raqib yutdi", draw: "🤝 Durang!" },
+    duelPlay: (n, o, sc, t, tm) => `${n}: ${sc}/${t} · ${tm} — ${o === "win" ? "siz yutdingiz ✅" : o === "lose" ? "u yutdi" : "durang"}`,
+    duelRes: (s, t) => `${t} tadan ${s}`,
+    duelShare: "⚔️ Men bilan mashina poygasida bellashasanmi? Kim ko'proq so'z topadi? 🏁",
+    duelErr: { own: "Bu sizning poygangiz — do'stingizga yuboring 🙂", pair: "Bu duel boshqa tillar uchun — sozlamalarda tilni o'zgartiring", played: "Bu poygaga qarshi allaqachon o'ynagansiz", not_found: "Duel topilmadi", too_few: "Duel uchun so'zlar kam — avval 1–2 hikoya o'qing" },
+    newsDuel: (n, o, c) => `⚔️ ${n} poygangizga qarshi o'ynadi — ${o === "win" ? "siz yutdingiz!" : o === "lose" ? "u yutdi" : "durang"}${c ? ` +${c} 🪙` : ""}`, shopBtn: "🛍 Do'kon", leagueBtn: "Haftalik liga",
     coinsHow: "🪙 Tanga ⭐ balldan alohida. Ball — o'qish natijangiz (haftalik liga shu bilan), u sarflanmaydi. Tanga — do'konda sarflanadi.",
     earnTitle: "Tanga qanday olinadi",
     earnList: ["O'yin tugadi — +2, qiyin so'zlar — +3 (o'yinlardan kuniga 20 tagacha)", "Hikoya oxirigacha o'qildi — +3", "Tushunish savollari — +2", "Kunlik maqsad: 1 hikoya + 2 o'yin — +5", "Har 7 kunlik streak — +20", "Haftalik ligada 1–3 o'rin — 50 / 30 / 20"],
@@ -501,7 +531,19 @@ const T = {
     syNotReady: "Список слов для этого языка пока не готов — слова по уровню подбирает ИИ.",
     syGrammar: "Грамматика этого уровня:",
     pointsHow: "Баллы (для мотивации): перевод +1 · вставь слово +2 · гонка +3 · история до конца +10 · вопрос +3", plus: (n) => `+${n} баллов`,
-    coinPlus: (n) => `+${n} 🪙`, shopBtn: "🛍 Магазин", leagueBtn: "Недельная лига",
+    coinPlus: (n) => `+${n} 🪙`,
+    gDuel: "Дуэль", gDuelD: "Гонка с соперником — выигрывайте 🪙",
+    duelIntro: "Вы едете с теми же словами, что и ученик вашего уровня. Записанная гонка соперника идёт рядом.",
+    duelFind: "⚔️ Найти соперника", duelFriend: "👋 Позвать друга", duelAgain: "⚔️ Ещё дуэль", duelMine: "Мои гонки",
+    duelRules: ["Побеждает тот, у кого больше верных с первой попытки; при равенстве — кто быстрее", "Победа +10 🪙 · ничья +5 · поражение +2 (до 6 дуэлей в день)", "Ваша гонка записывается — другие играют против неё; если проиграют, вам +3 🪙", "Если соперника нет — 🤖 робот"],
+    duelNone: "Вы ещё не играли дуэли.", duelNoPlays: "Против этой гонки ещё никто не играл",
+    duelYou: "Вы", duelBot: "🤖 Робот", duelVs: (n) => `Соперник: ${n}`, duelHow: "Кто больше угадает — тот и победит",
+    duelOut: { win: "🏆 Вы победили!", lose: "💪 В этот раз победил соперник", draw: "🤝 Ничья!" },
+    duelPlay: (n, o, sc, t, tm) => `${n}: ${sc}/${t} · ${tm} — ${o === "win" ? "вы победили ✅" : o === "lose" ? "победил(а) он(а)" : "ничья"}`,
+    duelRes: (s, t) => `${s} из ${t}`,
+    duelShare: "⚔️ Сразимся в гонке? Кто угадает больше слов? 🏁",
+    duelErr: { own: "Это ваша гонка — отправьте её другу 🙂", pair: "Эта дуэль для других языков — смените язык в настройках", played: "Вы уже играли против этой гонки", not_found: "Дуэль не найдена", too_few: "Мало слов для дуэли — сначала прочитайте 1–2 истории" },
+    newsDuel: (n, o, c) => `⚔️ ${n} сыграл(а) против вашей гонки — ${o === "win" ? "вы победили!" : o === "lose" ? "победил(а) соперник" : "ничья"}${c ? ` +${c} 🪙` : ""}`, shopBtn: "🛍 Магазин", leagueBtn: "Недельная лига",
     coinsHow: "🪙 Монеты отдельно от ⭐ баллов. Баллы — ваш результат (по ним недельная лига), они не тратятся. Монеты тратятся в магазине.",
     earnTitle: "Как получить монеты",
     earnList: ["Игра завершена — +2, трудные слова — +3 (до 20 в день за игры)", "История дочитана — +3", "Вопросы на понимание — +2", "Цель дня: 1 история + 2 игры — +5", "Каждые 7 дней подряд — +20", "1–3 место в недельной лиге — 50 / 30 / 20"],
@@ -604,7 +646,19 @@ const T = {
     syNotReady: "The word list for this language isn't ready yet — the AI picks level-appropriate words.",
     syGrammar: "Grammar at this level:",
     pointsHow: "Points (for motivation): find the word +1 · fill the gap +2 · car race +3 · finished story +10 · question +3", plus: (n) => `+${n} points`,
-    coinPlus: (n) => `+${n} 🪙`, shopBtn: "🛍 Shop", leagueBtn: "Weekly league",
+    coinPlus: (n) => `+${n} 🪙`,
+    gDuel: "Duel", gDuelD: "Car race against a rival — win 🪙",
+    duelIntro: "You race with exactly the same words as a learner at your level. Their recorded race runs next to you.",
+    duelFind: "⚔️ Find a rival", duelFriend: "👋 Challenge a friend", duelAgain: "⚔️ Another duel", duelMine: "My races",
+    duelRules: ["Most first-try correct answers wins; on a tie, the faster one", "Win +10 🪙 · draw +5 · loss +2 (up to 6 duels a day)", "Your race is recorded — others play against it; if they lose, you get +3 🪙", "No rival around? You race a 🤖 robot"],
+    duelNone: "You haven't played a duel yet.", duelNoPlays: "Nobody has raced this one yet",
+    duelYou: "You", duelBot: "🤖 Robot", duelVs: (n) => `Rival: ${n}`, duelHow: "Whoever gets more right wins",
+    duelOut: { win: "🏆 You won!", lose: "💪 Your rival won this time", draw: "🤝 It's a draw!" },
+    duelPlay: (n, o, sc, t, tm) => `${n}: ${sc}/${t} · ${tm} — ${o === "win" ? "you won ✅" : o === "lose" ? "they won" : "draw"}`,
+    duelRes: (s, t) => `${s} of ${t}`,
+    duelShare: "⚔️ Race me in a car duel? Who'll get more words? 🏁",
+    duelErr: { own: "This is your own race — send it to a friend 🙂", pair: "This duel is for other languages — change them in settings", played: "You've already raced this one", not_found: "Duel not found", too_few: "Not enough words for a duel — read 1–2 stories first" },
+    newsDuel: (n, o, c) => `⚔️ ${n} raced against you — ${o === "win" ? "you won!" : o === "lose" ? "they won" : "a draw"}${c ? ` +${c} 🪙` : ""}`, shopBtn: "🛍 Shop", leagueBtn: "Weekly league",
     coinsHow: "🪙 Coins are separate from ⭐ points. Points are your learning score (the weekly league uses them) and are never spent. Coins are spent in the shop.",
     earnTitle: "How to earn coins",
     earnList: ["Finish a game — +2, tricky words — +3 (up to 20 a day from games)", "Read a story to the end — +3", "Comprehension questions — +2", "Daily goal: 1 story + 2 games — +5", "Every 7-day streak — +20", "Top 3 in the weekly league — 50 / 30 / 20"],
@@ -890,7 +944,8 @@ async function refreshMe() {
 /** Ilova ochilganda berilgan mukofotlar (streak, liga sovrini) va ishlatilgan muzlatish. */
 function showNews(news) {
   if (!news?.length) return;
-  const text = news.map((n) => n.kind === "streak" ? L.newsStreak(n.streak, n.coins) : n.kind === "prize" ? L.newsPrize(n.rank, n.coins) : L.newsFreeze(n.days)).join("<br>");
+  const text = news.map((n) => esc(n.kind === "streak" ? L.newsStreak(n.streak, n.coins) : n.kind === "prize" ? L.newsPrize(n.rank, n.coins)
+    : n.kind === "duel" ? L.newsDuel(n.name ?? L.lgAnon, n.outcome, n.coins) : L.newsFreeze(n.days))).join("<br>");
   state.me.news = [];
   haptic("success");
   setTimeout(() => showSheet(text, 6000), 600);
@@ -1202,12 +1257,14 @@ async function practiceHub(storyId = null) {
   // pastki menyudagi raqam qayerdan kelgani darhol ko'rinsin: vaqti kelgan takrorlashlar — eng tepada
   const dueNow = savedCard || dc.weak ? `<div class="duebox"><div class="caps">${ic("alarm-clock")}${esc(L.dueNow)}</div>${savedCard}${dc.weak ? revCard : ""}</div>` : "";
   const restRev = dc.weak ? "" : revCard;
+  const duelCard = storyId ? "" : `<button class="gamecard" id="gD"><span class="gi" style="background:var(--t4);font-size:22px">⚔️</span><span class="grow"><b>${esc(L.gDuel)}</b><span class="hint">${esc(L.gDuelD)}</span></span></button>`;
   const bind = () => {
+    document.getElementById("gD")?.addEventListener("click", () => duelHub());
     document.getElementById("gV")?.addEventListener("click", () => startGame("review"));
     document.getElementById("gS")?.addEventListener("click", () => startGame("review", "saved"));
   };
   if (n < 4) {
-    $app.innerHTML = `<h1>${esc(L.practiceTitle)}</h1>${dueNow}<div class="card">${esc(L.needMore)}</div>${restRev}`;
+    $app.innerHTML = `<h1>${esc(L.practiceTitle)}</h1>${dueNow}<div class="card">${esc(L.needMore)}</div>${duelCard}${restRev}`;
     return bind();
   }
   $app.innerHTML = `<h1>${esc(L.practiceTitle)}</h1>${dueNow}
@@ -1216,6 +1273,7 @@ async function practiceHub(storyId = null) {
     <button class="gamecard" id="gL"><span class="gi" style="background:var(--t5)">${ic("headphones")}</span><span><b>${esc(L.gListen.slice(3))}</b><span class="hint">${esc(L.gListenD)}</span></span></button>
     <button class="gamecard" id="gC"${prac.info.withSentence < 2 ? " disabled" : ""}><span class="gi" style="background:var(--t3)">${ic("pen-line")}</span><span><b>${esc(L.gCloze.slice(3))}</b><span class="hint">${esc(L.gClozeD)}</span></span></button>
     <button class="gamecard" id="gR"><span class="gi" style="background:var(--t1)">${ic("car")}</span><span><b>${esc(L.gCar.slice(3))}</b><span class="hint">${esc(L.gCarD)}</span></span></button>
+    ${duelCard}
     ${restRev}`;
   bind();
   document.getElementById("gM").onclick = () => startGame("match");
@@ -1255,6 +1313,7 @@ async function gameOver(g, title) {
   refreshMe();
   if (r.xp) showXp(r.xp);
   gotCoins(r.coins);
+  if (r.duel) return duelOver(r);
   if (r.levelUp) { state.daily = null; return levelUpView(r.levelUp); }
   const pct = r.total ? r.score / r.total : 0;
   haptic(pct >= 0.7 ? "success" : "warning");
@@ -1498,6 +1557,8 @@ const CRATE = `<svg viewBox="0 0 50 50" aria-hidden="true">
 
 function carGame(g) {
   const qs = g.qs;
+  const opp = g.mode === "duel" ? g.opp : null; // ⚔️ duel: raqibning yozib olingan poygasi
+  let t0 = 0, opShown = -1;
   const LANES = ["35.5%", "64.5%"];
   const rq = retryQueue(qs.length); // xato yozilgan so'zlar oxirida yana qutidan chiqadi
   let wrongs = 0, cur = 0, raf = 0, speed = 150, off = 0, last = 0, running = false, asking = false, busy = false, lane = 1, crateY = -80, dist = 0, k = 1;
@@ -1526,7 +1587,11 @@ function carGame(g) {
       <div class="flash" id="flash"></div>
       <div class="wcard" id="wcard"></div>
       <div class="rhud"><span class="pill">${ic("x")}<span id="wrongn">0</span></span><span class="pill">${ic("package")}<span><span id="boxn">0</span>/${qs.length}</span></span></div>
-      <div class="startov" id="startov"><div class="card"><h2>${esc(L.gCar.replace(/^\S+\s/, ""))}</h2><p>${esc(L.gCarD)}</p><button class="wide" id="start">${esc(L.carStart)}</button></div></div>
+      ${opp ? `<div class="dbar"><span class="tm" id="dTm">0:00</span><div class="dl"><span class="dn">${esc(L.duelYou)}</span><i><b id="dMe"></b></i><span class="dc" id="dMeN">0/${qs.length}</span></div>
+        <div class="dl op"><span class="dn">${esc(oppName(opp))}</span><i><b id="dOp"></b></i><span class="dc" id="dOpN">0/${qs.length}</span></div></div>` : ""}
+      <div class="startov" id="startov"><div class="card">${opp
+        ? `<h2>⚔️ ${esc(L.gDuel)}</h2><div class="oppline">${avatarHtml(opp.avatar, opp.frame, oppName(opp), 36)}<span>${esc(L.duelVs(oppName(opp)))}</span></div><p>${esc(L.duelHow)}</p>`
+        : `<h2>${esc(L.gCar.replace(/^\S+\s/, ""))}</h2><p>${esc(L.gCarD)}</p>`}<button class="wide" id="start">${esc(L.carStart)}</button></div></div>
     </div>
     <div class="rpanel"><input class="answer" type="text" id="ans" placeholder="${esc(L.carType)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
       <button id="go" aria-label="${esc(L.check)}">${ic("send")}</button></div></div>`;
@@ -1572,9 +1637,23 @@ function carGame(g) {
     }
     crateY = stopY - dist;
     render();
+    if (opp && t0) duelTick();
     raf = requestAnimationFrame(frame);
   }
   function drive() { running = true; last = 0; $scene.classList.add("run"); }
+  /** Duel: raqib qutilarni qachon ochgan bo'lsa, uning chizig'i shu payt o'sadi. */
+  function duelTick() {
+    const el = performance.now() - t0, n = qs.length;
+    const op = opp.times.filter((t) => t <= el).length;
+    if (op !== opShown) {
+      opShown = op;
+      document.getElementById("dOp").style.width = `${(op / n) * 100}%`;
+      document.getElementById("dOpN").textContent = `${op}/${n}`;
+    }
+    document.getElementById("dMe").style.width = `${(rq.solved / n) * 100}%`;
+    document.getElementById("dMeN").textContent = `${rq.solved}/${n}`;
+    document.getElementById("dTm").textContent = fmtTime(el);
+  }
   function spawn() {
     cur = rq.next();
     const nl = Math.random() < 0.5 ? 0 : 1;
@@ -1631,7 +1710,7 @@ function carGame(g) {
     setTimeout(() => {
       $card.classList.add("leave"); $box.classList.add("gone");
       setTimeout(() => {
-        if (rq.finished) { stop(); return gameOver(g, L.carWin); }
+        if (rq.finished) { if (opp) duelTick(); stop(); return gameOver(g, L.carWin); }
         $card.className = "wcard"; spawn(); speed *= 1.07; drive();
       }, 380);
     }, ok ? 1000 : r.answer ? 2600 : 1600);
@@ -1640,6 +1719,7 @@ function carGame(g) {
   $ans.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } };
   document.getElementById("start").onclick = () => {
     document.getElementById("startov").classList.add("hide");
+    if (opp) { t0 = performance.now(); api("POST", "", { action: "duelGo", sid: g.sid }).catch(() => {}); }
     $ans.focus({ preventScroll: true });
     spawn(); drive();
   };
@@ -1786,6 +1866,61 @@ async function leagueView() {
   document.getElementById("lgHide").onchange = async (e) => {
     try { await api("POST", "", { action: "leagueHide", hidden: e.target.checked }); haptic(); } catch { e.target.checked = !e.target.checked; showSheet(L.error); }
   };
+}
+
+// ================= ⚔️ DUEL: mashina poygasida sherik bilan (yozib olingan poyga yoki 🤖) =================
+const fmtTime = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const oppName = (o) => (o?.bot ? L.duelBot : o?.name || L.lgAnon);
+function shareDuel(link) {
+  const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(L.duelShare)}`;
+  try { tg.openTelegramLink(url); } catch { window.open(url, "_blank"); }
+}
+async function duelHub() {
+  setBack(() => practiceHub());
+  window.scrollTo(0, 0);
+  $app.innerHTML = `<p class="center hint">⏳</p>`;
+  let z = { runs: [] };
+  try { z = await api("GET", "action=duels"); } catch {}
+  if (state.tab !== "practice") return;
+  const runs = z.runs.map((r, i) => `<div class="card drun" style="margin-bottom:10px">
+      <div class="row"><b class="grow">${esc(L.duelRes(r.score, r.total))} · ${fmtTime(r.time)}</b><span class="hint">${new Date(r.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span></div>
+      ${r.plays.length ? r.plays.map((p) => `<div class="pl">${esc(L.duelPlay(p.name ?? L.lgAnon, p.outcome, p.score, r.total, fmtTime(p.time)))}</div>`).join("") : `<div class="pl hint">${esc(L.duelNoPlays)}</div>`}
+      ${r.link ? `<button class="wide btn2" data-share="${i}" style="margin-top:8px">${esc(L.duelFriend)}</button>` : ""}
+    </div>`).join("");
+  $app.innerHTML = `<h1>⚔️ ${esc(L.gDuel)}</h1>
+    <p class="hint">${esc(L.duelIntro)}</p>
+    <button class="wide" id="dFind">${esc(L.duelFind)}</button>
+    <ul class="sylist">${L.duelRules.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+    <h2 class="sec">${esc(L.duelMine)}</h2>
+    ${runs || `<p class="hint">${esc(L.duelNone)}</p>`}`;
+  document.getElementById("dFind").onclick = () => startDuel();
+  $app.querySelectorAll("[data-share]").forEach((b) => b.onclick = () => shareDuel(z.runs[Number(b.dataset.share)].link));
+}
+async function startDuel(run = null) {
+  setBack(null);
+  $app.innerHTML = `<p class="center hint">⏳</p>`;
+  let g;
+  try { g = await api("POST", "", { action: "duelStart", ...(run ? { run } : {}) }); }
+  catch (e) { showSheet(esc(L.duelErr[e.data?.error] || L.error), 5000); return duelHub(); }
+  prac.storyId = null;
+  if (g.target) prac.target = g.target;
+  carGame({ ...g, game: "car" });
+}
+function duelOver(r) {
+  const d = r.duel, o = d.outcome;
+  setBack(() => duelHub());
+  haptic(o === "win" ? "success" : o === "draw" ? "warning" : "error");
+  const w = state.me?.wallet;
+  const side = (who, av, fr, nm, sc, tm, win) => `<div class="${win ? "win" : ""}">${avatarHtml(av, fr, nm, 44)}<span class="nm">${esc(who)}</span><span class="sc">${sc}/${d.total}</span><span class="hint">${fmtTime(tm)}</span></div>`;
+  $app.innerHTML = `<div class="card endcard" style="margin-top:6vh"><div class="big">${esc(L.duelOut[o])}</div>
+    <div class="vs">${side(L.duelYou, w?.equipped?.avatar, w?.equipped?.frame, state.me?.name, d.me.score, d.me.time, o === "win")}<span class="x">VS</span>${side(oppName(d.opp), d.opp.avatar, d.opp.frame, oppName(d.opp), d.opp.score, d.opp.time, o === "lose")}</div>
+    <p class="hint">${esc(L.duelRules[0])}</p>
+    <button class="wide" id="dAgain">${esc(L.duelAgain)}</button>
+    ${d.link ? `<button class="wide btn2" id="dShare">${esc(L.duelFriend)}</button>` : ""}
+    <button class="wide btn2" id="other">${esc(L.otherGame)}</button></div>`;
+  document.getElementById("dAgain").onclick = () => startDuel();
+  document.getElementById("dShare")?.addEventListener("click", () => shareDuel(d.link));
+  document.getElementById("other").onclick = () => practiceHub();
 }
 // ================= 🧠 TUSHUNISH SAVOLLARI =================
 // Savollar o'rganilayotgan tildagi to'liq matn bo'yicha. Javobni server tekshiradi, javobdan keyin dalil-gap ko'rsatiladi.
@@ -2147,6 +2282,7 @@ applyTheme(); // birinchi chizishdan oldin — oq "chaqnash" bo'lmasin
 
   const id = params.get("story");
   if (params.get("cards")) return openTab("practice");
+  if (params.get("duel")) { state.tab = "practice"; renderTabs(); prac.target = state.me?.prefs?.target; return startDuel(params.get("duel")); } // do'st havolasi
   if (params.get("review")) return openReview(); // 🔁 Telegram eslatmasidagi "Qiyin so'zlarni takrorlash" tugmasi
   if (params.get("test")) { state.tab = "profile"; renderTabs(); return testView(); }
   const tabMap = { stats: "profile", settings: "profile" };

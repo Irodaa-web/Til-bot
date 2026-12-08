@@ -20,6 +20,8 @@ export async function getDb(): Promise<Db> {
       db.collection("wallets").createIndex({ chatId: 1 }, { unique: true }),
       db.collection("league").createIndex({ week: 1, level: 1, xp: -1 }),
       db.collection("league").createIndex({ chatId: 1, week: 1 }),
+      db.collection("duels").createIndex({ base: 1, target: 1, level: 1, createdAt: -1 }),
+      db.collection("duels").createIndex({ chatId: 1, createdAt: -1 }),
       db.collection("sessions").createIndex({ createdAt: 1 }, { expireAfterSeconds: 86400 }),
     ]);
     return client;

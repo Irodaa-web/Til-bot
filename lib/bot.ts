@@ -9,6 +9,8 @@ import {
   isCancelled, loadPrefs, loadStory, markActive, markCancelled, newId, savePrefs, saveStory,
 } from "./store.js";
 import { appLink, tg, type Keyboard } from "./telegram.js";
+import { getRun } from "./duel.js";
+import { setPendingDuel } from "./coins.js";
 import {
   DEFAULT_STEP, LANGS, LEVELS, STEPS, isLang, isLevel, parseStep,
   type Lang, type Level, type Prefs, type Story,
@@ -210,6 +212,19 @@ async function onMessage(msg: TgMessage) {
   if (!text) return;
 
   const prefs = await loadPrefs(chatId);
+  // ⚔️ do'st havolasi: /start duel_<id>
+  const dm = /^\/start duel_([\w-]{4,20})$/.exec(text);
+  if (dm) {
+    const run = await getRun(dm[1]).catch(() => null);
+    const link = run && appLink({ duel: run._id });
+    if (run && link && prefs) {
+      const tx = t(prefs.base);
+      await tg.send(chatId, tx.duelInvite(run.name ?? null, run.score, run.total), [[{ text: tx.btnDuel, web_app: { url: link } }]]);
+      return;
+    }
+    // hali sozlamalar yo'q — tillarni tanlagach shu duel ochiladi
+    if (run) await setPendingDuel(chatId, run._id).catch(() => null);
+  }
   if (text.startsWith("/start") || text.startsWith("/lang") || !prefs) {
     await tg.send(chatId, chooseLangsText(name), langPickKeyboard([]));
     return;
@@ -311,8 +326,9 @@ async function onCallback(cb: TgCallback) {
     }
     await tg.answer(cb.id, tx.toastStep(step));
     // asosiy yo'l — ilova; chatdagi o'qish zaxira (/new yoki mavzu yozish)
-    const start = appLink();
-    if (start) await tg.edit(chatId, mid, tx.ready(name), [[{ text: tx.btnStart, web_app: { url: start } }]]);
+    const duel = await setPendingDuel(chatId, null).catch(() => null);
+    const start = appLink(duel ? { duel } : {});
+    if (start) await tg.edit(chatId, mid, tx.ready(name), [[{ text: duel ? tx.btnDuel : tx.btnStart, web_app: { url: start } }]]);
     else if (hasAgent()) await tg.edit(chatId, mid, tx.topicQuestion, topicKeyboard(a, step, prefs.base));
     else await sendNewStory(chatId, next, a, step, { editMessageId: mid, name });
     return;

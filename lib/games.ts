@@ -133,6 +133,12 @@ export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
   return { game, items: picked, first: picked.map(() => null), solved: picked.map(() => false), mistakes: 0, tries: picked.map(() => 0), done: false };
 }
 
+/** Tayyor so'zlar bilan poyga (duel: raqib bilan aynan bir xil so'zlar, bir xil tartibda). */
+export function fixedCar(items: GameItem[]): GameState {
+  const picked = items.map((x) => ({ tr: x.tr, src: x.src, lemma: x.lemma, ...(x.base ? { base: x.base } : {}) }));
+  return { game: "car", items: picked, first: picked.map(() => null), solved: picked.map(() => false), mistakes: 0, tries: picked.map(() => 0), done: false };
+}
+
 /** To'ldirish uchun yordam: birinchi harf va qolgan harflar soni ("drink" → "d____", "my bag" → "m_ b__"). */
 export const letterHint = (word: string) => revealHint(word, 1);
 

@@ -1,6 +1,7 @@
 import { getDb, useMongo } from "./mongo.js";
 import { tashkentDate } from "./store.js";
 import { leaderboard, pastRows, prevWeek, prizeFor, rankOf, weekOf } from "./league.js";
+import { flip, markTold, untold, type Outcome } from "./duel.js";
 
 /**
  * 🪙 Tangalar — ⭐ balldan ALOHIDA.
@@ -13,10 +14,13 @@ import { leaderboard, pastRows, prevWeek, prizeFor, rankOf, weekOf } from "./lea
  *   - tushunish savollari (har hikoyaga bir marta) — +2;
  *   - kunlik maqsad: bir kunda 1 hikoya + 2 o'yin — +5;
  *   - har 7 kunlik streak — +20;
- *   - haftalik ligada 1–3 o'rin — 50 / 30 / 20.
+ *   - haftalik ligada 1–3 o'rin — 50 / 30 / 20;
+ *   - ⚔️ duel: g'alaba +10, durang +5, mag'lubiyat +2 (kuniga 6 ta duelgacha);
+ *     yozib olingan poygangizga qarshi o'ynagan raqib yutqazsa — sizga +3.
  */
 export const EARN = { game: 2, review: 3, story: 3, quiz: 2, goal: 5, streak7: 20, gameCap: 20 } as const;
 export const MAX_FREEZES = 2;
+export const DUEL_COINS = { win: 10, draw: 5, lose: 2, owner: 3, daily: 6 } as const;
 
 export type ItemKind = "avatar" | "frame" | "car" | "freeze";
 export interface ShopItem { id: string; kind: ItemKind; price: number; icon?: string }
@@ -59,7 +63,7 @@ export interface Wallet {
   /** Muzlatish bilan saqlangan kunlar (streakda faol hisoblanadi). */
   frozen: string[];
   /** Bugungi hisob (kunlik chegara va kunlik maqsad uchun). */
-  day: { date: string; games: number; stories: number; gameCoins: number; goal: boolean };
+  day: { date: string; games: number; stories: number; gameCoins: number; goal: boolean; duels?: number };
   /** Oxirgi 7 kunlik streak mukofoti berilgan kun. */
   streakBonus?: string;
   /** Liga sovrinlari shu haftagacha tekshirilgan. */
@@ -68,6 +72,8 @@ export interface Wallet {
   name?: string;
   /** Ligada ismini yashirish. */
   hidden?: boolean;
+  /** ⚔️ Do'st havolasi bilan kelgan, lekin hali sozlamalarni tanlamagan — tayyor bo'lgach shu duel ochiladi. */
+  pendingDuel?: string | null;
   updatedAt: Date;
 }
 
@@ -116,6 +122,18 @@ export async function earnGame(chatId: number, game: string, score: number, toda
   return { earned: n + g, balance: w.coins, goal: g > 0 };
 }
 
+/** ⚔️ Duel tugadi (kamida 1 to'g'ri javob). Kunlik o'yin hisobiga ham kiradi (kunlik maqsad). */
+export async function earnDuel(chatId: number, result: Outcome, score: number, today = tashkentDate()): Promise<Earned> {
+  const w = await getWallet(chatId, today);
+  if (score < 1) return { earned: 0, balance: w.coins, goal: false };
+  w.day.games++;
+  w.day.duels = (w.day.duels ?? 0) + 1;
+  const n = w.day.duels <= DUEL_COINS.daily ? give(w, DUEL_COINS[result]) : 0;
+  const g = goal(w);
+  await putWallet(w);
+  return { earned: n + g, balance: w.coins, goal: g > 0 };
+}
+
 /** Hikoya oxirigacha o'qildi yoki tushunish savollari yechildi (har hikoyaga bir marta — buni chaqiruvchi tekshiradi). */
 export async function earnStory(chatId: number, kind: "story" | "quiz", today = tashkentDate()): Promise<Earned> {
   const w = await getWallet(chatId, today);
@@ -154,7 +172,11 @@ export function applyFreezes(active: Set<string>, frozen: string[], freezes: str
   return { frozen: [...frozen, ...missed].sort().slice(-60), freezes: left, used: missed };
 }
 
-export interface News { kind: "streak" | "prize" | "freeze"; coins?: number; streak?: number; rank?: number; days?: number }
+export interface News {
+  kind: "streak" | "prize" | "freeze" | "duel"; coins?: number; streak?: number; rank?: number; days?: number;
+  /** duel: kim o'ynadi va natija (poyga egasi nuqtai nazaridan). */
+  name?: string | null; outcome?: Outcome;
+}
 
 /**
  * Ilova ochilganda (me): muzlatishni qo'llash, 7 kunlik streak mukofoti, o'tgan hafta liga sovrini, ism.
@@ -188,6 +210,18 @@ export async function syncWallet(
       if (prize) news.push({ kind: "prize", coins: give(w, prize), rank });
     }
     w.prizeChecked = prev; dirty = true;
+  }
+  // ⚔️ yozib olingan poygamga qarshi o'ynaganlar: natija va (yutgan bo'lsam) tanga
+  const runs = await untold(chatId).catch(() => []);
+  if (runs.length) {
+    const hidden = await profiles(runs.flatMap((r) => r.plays.filter((p) => !p.told).map((p) => p.chatId))).catch(() => new Map());
+    for (const r of runs) for (const p of r.plays.filter((x) => !x.told)) {
+      const outcome = flip(p.result);
+      const coins = outcome === "win" ? give(w, DUEL_COINS.owner) : 0;
+      if (news.filter((x) => x.kind === "duel").length < 5) news.push({ kind: "duel", name: hidden.get(p.chatId)?.hidden ? null : p.name ?? null, outcome, coins });
+    }
+    await markTold(runs).catch((e) => console.error("duel: told failed", e));
+    dirty = true;
   }
   const name = (opts.name ?? "").trim().slice(0, 32);
   if (name && name !== w.name) { w.name = name; dirty = true; }
@@ -229,6 +263,15 @@ export async function equip(chatId: number, id: unknown): Promise<{ wallet: Wall
   w.equipped = { ...w.equipped, [kind]: id.endsWith("_none") ? undefined : id };
   await putWallet(w);
   return { wallet: w };
+}
+
+export async function setPendingDuel(chatId: number, runId: string | null): Promise<string | null> {
+  const w = await getWallet(chatId);
+  const prev = w.pendingDuel ?? null;
+  if (prev === runId) return prev;
+  w.pendingDuel = runId;
+  await putWallet(w);
+  return prev;
 }
 
 export async function setHidden(chatId: number, hidden: boolean): Promise<void> {

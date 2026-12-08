@@ -15,10 +15,12 @@ import { randomOfflineStory } from "../lib/offline.js";
 import { newId, saveStory } from "../lib/store.js";
 import { itemsFromStory, itemsFromWords, mergeItems, type PracticeItem } from "../lib/practice.js";
 import { answerQuestion, bankKey, estimate, finishTest, isBankQuestion, makeTest, nextQuestion, startTest, TIME_LIMIT, withoutBad, type TestState } from "../lib/leveltest.js";
-import { baseOptions, buildGame, checkChoice, checkTyped, finishGame, gameView, isGame, usesBaseForm, type GameState } from "../lib/games.js";
+import { baseOptions, buildGame, checkChoice, checkTyped, finishGame, fixedCar, gameView, isGame, usesBaseForm, type GameState } from "../lib/games.js";
+import { addPlay, botRun, duelResult, findRun, getRun, myRuns, newRunId, oppView, saveRun, type DuelRun, type DuelState } from "../lib/duel.js";
+import { duelLink } from "../lib/telegram.js";
 import { toBaseForm } from "../lib/baseforms.js";
 import { recordWeak, weakStatus, weakWords } from "../lib/weak.js";
-import { buy, earnGame, getWallet, earnStory, equip, leagueTable, setHidden, SHOP, syncWallet, walletView, MAX_FREEZES, EARN } from "../lib/coins.js";
+import { buy, earnDuel, earnGame, getWallet, profiles, earnStory, equip, leagueTable, setHidden, SHOP, syncWallet, walletView, MAX_FREEZES, EARN } from "../lib/coins.js";
 import { myRow, PRIZE_MIN_XP, PRIZES, weekEnds, weekOf } from "../lib/league.js";
 import { createSession, loadSession, saveSession } from "../lib/sessions.js";
 import { addProgress, allowLevel, getProgress, POINTS, saveProgress, setUnlocked, unlockedLevel } from "../lib/progress.js";
@@ -32,6 +34,9 @@ import { answerExam, examStatus, examView, finishExam, makeExam, startExam, EXAM
  *   GET  ?action=history       — o'qilgan hikoyalar (oxirgi 30 ta)
  *   GET  ?action=practice[&story=id] — mashq uchun so'zlar soni (so'zlarning o'zi o'yin boshlanganda)
  *   GET  ?action=shop           — 🛍 do'kon (narxlar, hamyon); GET ?action=league — 🏆 haftalik liga (shu daraja)
+ *   ⚔️ duel (mashina poygasida, lib/duel.ts): POST {action:"duelStart", run?} — raqib (yozib olingan poyga yoki 🤖),
+ *     {action:"duelGo", sid} — "Boshlash" bosildi (vaqt serverda); gameCheck/gameEnd — oddiy poygadek, gameEnd'da `duel` natijasi;
+ *     GET ?action=duels — mening poygalarim va ularga qarshi natijalar
  *   POST {action:"buy", item} / {action:"equip", item} — sotib olish / qo'yish; {action:"leagueHide", hidden}
  *   🪙 tanga ⭐ balldan alohida: gameEnd, storyDone, quizEnd javobida `coins: {earned, balance, goal}` (lib/coins.ts)
  *
@@ -129,6 +134,18 @@ export async function GET(request: Request): Promise<Response> {
 
   if (action === "shop") {
     return json({ items: SHOP, maxFreezes: MAX_FREEZES, earn: EARN, wallet: walletView(await getWallet(user.id)) });
+  }
+
+  if (action === "duels") {
+    const runs = await myRuns(user.id, 10);
+    const ps = await profiles([...new Set(runs.flatMap((r) => r.plays.map((p) => p.chatId)))]);
+    const name = (id: number, n?: string) => (ps.get(id)?.hidden ? null : n ?? null);
+    return json({
+      runs: await Promise.all(runs.map(async (r) => ({
+        id: r._id, at: +new Date(r.createdAt), score: r.score, total: r.total, time: r.time, link: await duelLink(r._id),
+        plays: r.plays.slice(-10).reverse().map((p) => ({ name: name(p.chatId, p.name), score: p.score, time: p.time, outcome: p.result === "win" ? "lose" : p.result === "lose" ? "win" : "draw", friend: Boolean(p.friend) })),
+      }))),
+    });
   }
 
   if (action === "league") {
@@ -296,15 +313,61 @@ export async function POST(request: Request): Promise<Response> {
       ? checkChoice(s.data, Number(body.id), Number(body.choice))
       : checkTyped(s.data, Number(body.id), String(body.answer ?? ""));
     if (!r) return json({ error: "bad_request" }, 400);
+    // ⚔️ duel: quti ochilgan vaqt (server soati bilan)
+    const d = (s.data as GameState & { duel?: DuelState }).duel;
+    if (d && "result" in r && r.result !== "wrong") {
+      d.goAt ??= Date.now() - 3000;
+      d.at[Number(body.id)] = Date.now() - d.goAt;
+    }
     await saveSession(s);
     return json(r);
+  }
+
+  if (body.action === "duelStart") {
+    const prefs = await loadPrefs(user.id);
+    if (!prefs) return json({ error: "no_prefs" }, 409);
+    let run: DuelRun | null = null, friend = false;
+    if (body.run !== undefined) {
+      // do'st havolasi: aynan shu poygaga qarshi
+      run = await getRun(body.run);
+      if (!run) return json({ error: "not_found" }, 404);
+      if (run.chatId === user.id) return json({ error: "own" }, 409);
+      if (run.base !== prefs.base || run.target !== prefs.target) return json({ error: "pair", base: run.base, target: run.target }, 409);
+      if (run.plays.some((p) => p.chatId === user.id)) return json({ error: "played" }, 409);
+      friend = true;
+    } else run = await findRun(user.id, prefs.base, prefs.target, prefs.level);
+    let st: GameState | null;
+    let opp: DuelState["opp"];
+    if (run) {
+      st = fixedCar(run.items);
+      const p = (await profiles([run.chatId])).get(run.chatId);
+      opp = { ...oppView({ ...run, name: p?.hidden ? null : run.name ?? null }), avatar: p?.hidden ? null : p?.equipped?.avatar ?? null, frame: p?.hidden ? null : p?.equipped?.frame ?? null };
+    } else {
+      // raqib yo'q — 🤖 robot; so'zlar o'quvchining o'z mashq so'zlaridan (keyin bu poyga boshqalarga raqib bo'ladi)
+      let items = mergeItems(await practiceLists(user.id, prefs, null));
+      items = await toBaseForm(prefs.base, prefs.target, items, baseOptions("car"));
+      st = buildGame("car", items);
+      if (!st) return json({ error: "too_few" }, 409);
+      opp = { ...oppView({ name: null, ...botRun(st.items.length) }), bot: true };
+    }
+    const duel: DuelState = { runId: run?._id ?? null, friend, opp, goAt: null, at: st.items.map(() => null), base: prefs.base, target: prefs.target, level: prefs.level };
+    const sid = await createSession(user.id, "game", { ...st, duel });
+    return json({ sid, game: "car", mode: "duel", target: prefs.target, friend, opp, ...gameView(st) });
+  }
+
+  if (body.action === "duelGo") {
+    const s = await loadSession<GameState & { duel?: DuelState }>(user.id, "game", body.sid);
+    if (!s?.data.duel) return json({ error: "not_found" }, 404);
+    s.data.duel.goAt ??= Date.now();
+    await saveSession(s);
+    return json({ ok: true });
   }
 
   if (body.action === "gameEnd") {
     const s = await loadSession<GameState>(user.id, "game", body.sid);
     if (!s) return json({ error: "not_found" }, 404);
-    const st = s.data;
-    if (st.result) return json({ ...st.result, xp: 0, levelUp: null }); // ikkinchi marta ball berilmaydi
+    const st = s.data as GameState & { duel?: DuelState; duelOut?: unknown };
+    if (st.result) return json({ ...st.result, xp: 0, levelUp: null, duel: st.duelOut ?? null }); // ikkinchi marta ball berilmaydi
     const result = finishGame(st);
     st.done = true; st.result = result;
     await saveSession(s);
@@ -332,9 +395,34 @@ export async function POST(request: Request): Promise<Response> {
         if (levelUp) await savePrefs(user.id, { ...prefs, level: levelUp });
       }
     }
+    // ⚔️ duel natijasi: kim yutdi; poyga yozib olinadi (raqibga natija, keyingi o'quvchilarga — raqib)
+    let duel = null;
+    const dr = duelResult(st, result.score);
+    if (st.duel && dr) {
+      const d = st.duel;
+      const times = d.at.filter((x): x is number => x !== null).sort((a, b) => a - b);
+      let mine: string | null = null;
+      if (result.score >= 1 && times.length === st.items.length) {
+        mine = newRunId();
+        await saveRun({
+          _id: mine, chatId: user.id, name: (user.first_name ?? "").slice(0, 32) || undefined, base: d.base, target: d.target, level: d.level,
+          items: st.items.map((x) => ({ tr: x.tr, src: x.src, ...(x.lemma ? { lemma: x.lemma } : {}), ...(x.base ? { base: x.base } : {}) })),
+          score: dr.score, total: st.items.length, time: dr.time, times, createdAt: new Date(), plays: [],
+          ...(d.runId ? { copyOf: d.runId } : {}),
+        }).catch((e) => { console.error("duel: save failed", e); mine = null; });
+      }
+      if (d.runId) {
+        await addPlay(d.runId, { chatId: user.id, name: (user.first_name ?? "").slice(0, 32) || undefined, score: dr.score, time: dr.time, result: dr.outcome, at: new Date(), ...(d.friend ? { friend: true } : {}) })
+          .catch((e) => console.error("duel: play failed", e));
+      }
+      duel = { outcome: dr.outcome, me: { score: dr.score, time: dr.time }, opp: d.opp, total: st.items.length, runId: mine, link: mine ? await duelLink(mine) : null };
+      st.duelOut = duel;
+      await saveSession(s);
+    }
     // 🪙 tanga (balldan alohida, kunlik chegara bilan)
-    const coins = await earnGame(user.id, st.game, result.score).catch((e) => { console.error("coins: game failed", e); return null; });
-    return json({ ...result, xp, levelUp, coins });
+    const coins = await (duel ? earnDuel(user.id, duel.outcome, result.score) : earnGame(user.id, st.game, result.score))
+      .catch((e) => { console.error("coins: game failed", e); return null; });
+    return json({ ...result, xp, levelUp, coins, duel });
   }
 
   if (body.action === "storyDone") {

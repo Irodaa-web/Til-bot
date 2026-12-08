@@ -94,6 +94,9 @@ interface Texts {
   /** 🔁 Qiyin so'zlar eslatmasi: nechta so'z, bir nechtasi misol uchun, necha kunda bir. */
   reminderWeak(name: string, n: number, sample: string[], days: number): string;
   btnWeak: string;
+  /** ⚔️ Do'st duelga chaqirdi (havola orqali). */
+  duelInvite(name: string | null, score: number, total: number): string;
+  btnDuel: string;
   btnPractice: string;
   ready(name: string): string;
   btnStart: string;
@@ -165,6 +168,8 @@ const T: Record<Lang, Texts> = {
     reminderWeak: (name, n, sample, days) =>
       `🔁 ${name ? `<b>${esc(name)}</b>, mashqlarda` : "Mashqlarda"} ${n} ta so'zda qiynalyapsiz: <i>${esc(sample.join(", "))}</i>${n > sample.length ? "…" : ""}\n\n2 daqiqada shularni takrorlab olamiz — ikki xil kunda to'g'ri topsangiz, ro'yxatdan chiqadi ✅\n<i>${days === 1 ? "Hozircha har kuni" : `${days} kunda bir`} eslatib turaman.</i>`,
     btnWeak: "🔁 Qiyin so'zlarni takrorlash",
+    duelInvite: (name, score, total) => `⚔️ ${name ? `<b>${esc(name)}</b> sizni` : "Sizni"} mashina poygasida duelga chaqirdi!\n\nUning natijasi: ${total} tadan ${score} ta to'g'ri. Aynan shu so'zlar bilan poyga qiling — kim yutarkin? 🏁`,
+    btnDuel: "⚔️ Duelni boshlash",
     btnPractice: "🎮 Mashq qilish",
     ready: (name) => `🎉 ${name ? `<b>${esc(name)}</b>, hammasi` : "Hammasi"} tayyor!\n\nHikoyalar, lug'at, so'zlarni takrorlash va mashqlar — hammasi ilovada. Pastdagi tugmani bosing 👇`,
     btnStart: "📱 Boshlash",
@@ -233,6 +238,8 @@ const T: Record<Lang, Texts> = {
     reminderWeak: (name, n, sample, days) =>
       `🔁 ${name ? `<b>${esc(name)}</b>, в` : "В"} упражнениях вам трудно даются ${n} слов: <i>${esc(sample.join(", "))}</i>${n > sample.length ? "…" : ""}\n\nПовторим их за 2 минуты — если угадаете слово в два разных дня, оно уйдёт из списка ✅\n<i>${days === 1 ? "Пока буду напоминать каждый день" : `Буду напоминать раз в ${days} дня`}.</i>`,
     btnWeak: "🔁 Повторить трудные слова",
+    duelInvite: (name, score, total) => `⚔️ ${name ? `<b>${esc(name)}</b> вызывает` : "Вас вызывают"} вас на дуэль в гонке!\n\nРезультат соперника: ${score} из ${total} верно. Проедьте с теми же словами — кто победит? 🏁`,
+    btnDuel: "⚔️ Начать дуэль",
     btnPractice: "🎮 Потренироваться",
     ready: (name) => `🎉 ${name ? `<b>${esc(name)}</b>, всё` : "Всё"} готово!\n\nИстории, словарь, повторение слов и упражнения — всё в приложении. Нажмите кнопку ниже 👇`,
     btnStart: "📱 Начать",
@@ -299,6 +306,8 @@ const T: Record<Lang, Texts> = {
     reminderWeak: (name, n, sample, days) =>
       `🔁 ${name ? `<b>${esc(name)}</b>, you` : "You"} keep missing ${n} words in practice: <i>${esc(sample.join(", "))}</i>${n > sample.length ? "…" : ""}\n\nLet's review them in 2 minutes — get a word right on two different days and it leaves the list ✅\n<i>${days === 1 ? "For now I'll remind you every day" : `I'll remind you every ${days} days`}.</i>`,
     btnWeak: "🔁 Review tricky words",
+    duelInvite: (name, score, total) => `⚔️ ${name ? `<b>${esc(name)}</b> challenged you` : "You've been challenged"} to a car race duel!\n\nTheir score: ${score} of ${total} correct. Race with the same words — who'll win? 🏁`,
+    btnDuel: "⚔️ Start the duel",
     btnPractice: "🎮 Practise",
     ready: (name) => `🎉 ${name ? `<b>${esc(name)}</b>, all` : "All"} set!\n\nStories, dictionary, word review and practice — it's all in the app. Tap the button below 👇`,
     btnStart: "📱 Start",
