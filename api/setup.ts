@@ -3,6 +3,7 @@ import { allStats, isBad, MIN_N, type ItemStat } from "../lib/itemstats.js";
 import { appLink, tg, webhookSecret } from "../lib/telegram.js";
 import { lastTtsInfo, lastTtsModel, ttsUrl } from "../lib/tts.js";
 import { countWords, deleteWord, reviewWord, saveWord } from "../lib/words.js";
+import { getDb, useMongo } from "../lib/mongo.js";
 
 /** Haqiqiy bazada sinov: so'z saqlash -> takrorlash -> o'chirish (mavjud bo'lmagan foydalanuvchi -1 uchun). */
 async function checkMongo(): Promise<string> {
@@ -52,6 +53,21 @@ async function statsPage(): Promise<string> {
   }
 }
 
+/** 🗑 Haftalik liga olib tashlangan: bazadagi eski yozuvlarni o'chirish (bir marta; keyin hech narsa qilmaydi). */
+async function dropOldLeague(): Promise<string> {
+  if (!useMongo()) return "";
+  try {
+    const db = await getDb();
+    const n = await db.collection("league").countDocuments();
+    const w = await db.collection("wallets").updateMany({ prizeChecked: { $exists: true } }, { $unset: { prizeChecked: "" } });
+    if (n) await db.collection("league").drop();
+    return n || w.modifiedCount ? `<br>Eski haftalik liga: 🗑 ${n} ta yozuv o'chirildi (hamyonlardan ${w.modifiedCount} ta belgi)` : "";
+  } catch (e) {
+    console.error("league cleanup failed", e);
+    return "<br>Eski haftalik liga: ⚠️ o'chirib bo'lmadi";
+  }
+}
+
 // Bir marta oching: https://<loyiha>.vercel.app/api/setup — bot Telegram'ga ulanadi.
 export async function GET(request: Request): Promise<Response> {
   const html = (body: string) =>
@@ -77,6 +93,7 @@ export async function GET(request: Request): Promise<Response> {
     : "⚠️ GEMINI_API_KEY yo'q — bot tayyor hikoyalar bilan ishlaydi";
   const blob = process.env.BLOB_READ_WRITE_TOKEN ? "✅ ulangan" : "⚠️ ulanmagan";
   const mongo = await checkMongo();
+  const league = await dropOldLeague();
   // o'zbekcha server ovozi sinovi (birinchi marta yaratiladi, keyin saqlangani olinadi)
   const t0 = Date.now();
   const ttsTest = await ttsUrl("Salom! Bugun havo juda yaxshi.", "uz").catch(() => null);
@@ -85,6 +102,6 @@ export async function GET(request: Request): Promise<Response> {
     : "⚠️ ishlamadi (GEMINI_API_KEY yoki Blob yo'q, yoki TTS modellari band)";
   return html(
     (ok ? `✅ Bot ulandi!<br><br>Webhook: <code>${url}</code>` : "❌ Ulanmadi — token to'g'rimi?") +
-      `<br><br>Agent: ${agent}<br>Saqlash (Blob): ${blob}<br>Mini App: ${menu ? `✅ <a href="${app}">${app}</a>` : "⚠️ ulanmagan"}<br>MongoDB (so'zlar): ${mongo}<br>Server ovozi (TTS): ${tts}<br><br>Endi Telegram'da botingizga <b>/start</b> yozing.`,
+      `<br><br>Agent: ${agent}<br>Saqlash (Blob): ${blob}<br>Mini App: ${menu ? `✅ <a href="${app}">${app}</a>` : "⚠️ ulanmagan"}<br>MongoDB (so'zlar): ${mongo}${league}<br>Server ovozi (TTS): ${tts}<br><br>Endi Telegram'da botingizga <b>/start</b> yozing.`,
   );
 }
