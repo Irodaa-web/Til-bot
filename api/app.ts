@@ -9,11 +9,11 @@ import { addHistory, listHistory } from "../lib/history.js";
 import { generateStory } from "../lib/agent.js";
 import { answerQuiz, finishQuiz, getQuiz, quizKey, quizView, startQuiz, type QuizState } from "../lib/quiz.js";
 import { badKeys, recordItems, withRest } from "../lib/itemstats.js";
-import { markSeen, recordResults, storyPlan, syllabusProgress } from "../lib/vocab.js";
+import { markSeen, masteryDue, normLemma, recordResults, storyPlan, syllabusProgress } from "../lib/vocab.js";
 import { GRAMMAR_EN, hasWordList } from "../lib/syllabus.js";
 import { randomOfflineStory } from "../lib/offline.js";
 import { newId, saveStory } from "../lib/store.js";
-import { itemsFromStory, itemsFromWords, mergeItems } from "../lib/practice.js";
+import { itemsFromStory, itemsFromWords, mergeItems, type PracticeItem } from "../lib/practice.js";
 import { answerQuestion, bankKey, estimate, finishTest, isBankQuestion, makeTest, nextQuestion, startTest, TIME_LIMIT, withoutBad, type TestState } from "../lib/leveltest.js";
 import { baseOptions, buildGame, checkChoice, checkTyped, finishGame, gameView, isGame, usesBaseForm, type GameState } from "../lib/games.js";
 import { toBaseForm } from "../lib/baseforms.js";
@@ -101,7 +101,7 @@ export async function GET(request: Request): Promise<Response> {
       weak = await weakStatus(user.id, prefs.target).then(({ lastNotify: _, ...w }) => w).catch(() => null);
       const sp = await syllabusProgress(user.id, prefs.target, prefs.level).catch(() => ({ total: 0, mastered: 0, learning: 0, seen: 0 }));
       if (progress) {
-        exam = examStatus(progress, sp);
+        exam = examStatus(progress, sp); // sp.learning — "o'rganilmoqda" ham ko'rsatiladi
         unlocked = unlockedLevel(progress, prefs.target, prefs.level);
       }
       const lang = prefs.base === "en" ? "en" : prefs.base;
@@ -235,7 +235,7 @@ export async function POST(request: Request): Promise<Response> {
     if (!prefs) return json({ error: "no_prefs" }, 409);
     if (!isGame(body.game)) return json({ error: "bad_request" }, 400);
     const story = typeof body.story === "string" ? body.story : null;
-    let items;
+    let items: PracticeItem[];
     if (body.game === "review") {
       // 🔁 qiyin so'zlar: o'quvchining aniqligiga qarab 6–10 ta eng qiyin so'z
       const ws = await weakStatus(user.id, prefs.target);
@@ -243,6 +243,9 @@ export async function POST(request: Request): Promise<Response> {
     } else items = mergeItems(await practiceLists(user.id, prefs, story));
     // tarjimani top va poyga: so'zlar qo'shimchasiz, lug'at shaklida (turadi → turmoq / wake up)
     if (usesBaseForm(body.game)) items = await toBaseForm(prefs.base, prefs.target, items, baseOptions(body.game));
+    // kecha to'g'ri topilgan (o'rganilayotgan) so'zlar mashqda birinchi chiqsin — bugun ham topilsa, o'zlashtiriladi
+    const due = await masteryDue(user.id, prefs.target, items.flatMap((x) => (x.lemma ? [x.lemma] : []))).catch(() => new Set<string>());
+    if (due.size) items = items.map((x) => (x.lemma && due.has(normLemma(x.lemma)) ? { ...x, due: true } : x));
     const st = buildGame(body.game, items);
     if (!st) return json({ error: "too_few" }, 409);
     const sid = await createSession(user.id, "game", st);

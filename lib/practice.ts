@@ -21,6 +21,8 @@ export interface PracticeItem {
   saved?: boolean;
   /** Lug'at shakli (so'zni o'zlashtirish hisobi uchun). */
   lemma?: string;
+  /** O'zlashtirishga yaqin (o'rganilmoqda, bugun hali to'g'ri topilmagan) — mashqda birinchi chiqadi. */
+  due?: boolean;
   /** Juftlikning lug'at shakli (uyg'ondim — woke up → uyg'onmoq — wake up), hikoya yaratilganda AI bergan bo'lsa. */
   base?: { src: string; tr: string };
 }

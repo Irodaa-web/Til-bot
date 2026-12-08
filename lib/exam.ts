@@ -20,7 +20,8 @@ export const EXAM = { vocab: 10, grammar: 10, reading: 5, pass: 0.7, cooldownH: 
 export type Section = "vocab" | "grammar" | "reading";
 export const SECTIONS: Section[] = ["vocab", "grammar", "reading"];
 
-export interface GateItem { id: "stories" | "words" | "reading"; have: number; need: number; ok: boolean; n?: number }
+/** have/need — holat va shart; words: n — o'rganilayotgan so'zlar; reading: n — yechilgan savollar, min — kamida shuncha savol. */
+export interface GateItem { id: "stories" | "words" | "reading"; have: number; need: number; ok: boolean; n?: number; min?: number }
 export interface ExamStatus {
   level: Level;
   next: Level | null;
@@ -31,17 +32,17 @@ export interface ExamStatus {
   last: Progress["lastExam"] | null;
 }
 
-export function examStatus(p: Progress, words: { total: number; mastered: number }, now = Date.now()): ExamStatus {
+export function examStatus(p: Progress, words: { total: number; mastered: number; learning?: number }, now = Date.now()): ExamStatus {
   const items: GateItem[] = [];
   const st = p.levelStories ?? 0;
   items.push({ id: "stories", have: st, need: GATE.stories, ok: st >= GATE.stories });
   if (words.total > 0) {
     const need = Math.ceil(words.total * GATE.words);
-    items.push({ id: "words", have: words.mastered, need, ok: words.mastered >= need });
+    items.push({ id: "words", have: words.mastered, need, n: words.learning ?? 0, ok: words.mastered >= need });
   }
   const r = p.reading ?? { right: 0, total: 0 };
   const pct = r.total ? Math.round((r.right / r.total) * 100) : 0;
-  items.push({ id: "reading", have: pct, need: Math.round(GATE.reading * 100), n: r.total, ok: r.total >= GATE.readingMin && r.right / r.total >= GATE.reading });
+  items.push({ id: "reading", have: pct, need: Math.round(GATE.reading * 100), n: r.total, min: GATE.readingMin, ok: r.total >= GATE.readingMin && r.right / r.total >= GATE.reading });
   const next = nextLevel(p.level);
   const at = p.examAt ? new Date(p.examAt).getTime() + EXAM.cooldownH * 3600_000 : 0;
   const passedHere = p.lastExam?.passed && p.lastExam.level === p.level;

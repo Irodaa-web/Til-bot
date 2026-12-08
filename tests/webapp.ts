@@ -858,4 +858,36 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   assert.ok(left2.some((w) => w.key === sv.data.items[0].tr.toLowerCase()), "xato qilingani qoldi");
 }
 
+// ---- 📚 daraja so'zlari: kecha to'g'ri topilgan so'z bugun mashqda birinchi chiqadi; imtihon shartlari aniq ko'rinadi ----
+{
+  const voc = await import("../lib/vocab.js");
+  const U = 9100;
+  const yesterday = tashkentDate(1), today = tashkentDate();
+  await voc.recordResults(U, "en", [{ lemma: "apple", ok: true, typed: true }, { lemma: "milk", ok: true, typed: false }], yesterday);
+  await voc.recordResults(U, "en", [{ lemma: "bread", ok: true, typed: true }], today);
+  const due = await voc.masteryDue(U, "en", ["apple", "milk", "bread", "cat"]);
+  assert.deepEqual([...due].sort(), ["apple", "milk"], "kecha to'g'ri topilganlar — bugun birinchi; bugungisi va yangisi emas");
+  // o'yinda shu so'zlar birinchi tanlanadi
+  const { buildGame } = await import("../lib/games.js");
+  const pool = Array.from({ length: 20 }, (_, i) => ({ key: "w" + i, tr: "word" + i, src: "soz" + i, hard: i / 20, lemma: "word" + i }));
+  pool[3] = { ...pool[3], due: true } as any; pool[17] = { ...pool[17], due: true } as any;
+  for (let k = 0; k < 20; k++) {
+    for (const g of ["car", "match", "listen"] as const) {
+      const st = buildGame(g, pool as any)!;
+      assert.ok(["word3", "word17"].every((w) => st.items.some((x) => x.tr === w)), `${g}: o'zlashtirishga yaqin so'zlar o'yinda bor`);
+    }
+  }
+  // ikkinchi kun to'g'ri — o'zlashtirildi
+  await voc.recordResults(U, "en", [{ lemma: "apple", ok: true, typed: false }], today);
+  assert.ok(!(await voc.masteryDue(U, "en", ["apple"])).size);
+  const { examStatus } = await import("../lib/exam.js");
+  const { getProgress } = await import("../lib/progress.js");
+  const pr = await getProgress(U, "A1");
+  pr.reading = { right: 3, total: 3 };
+  const es = examStatus(pr, { total: 426, mastered: 1, learning: 2 });
+  const rd = es.items.find((x) => x.id === "reading")!, wd = es.items.find((x) => x.id === "words")!;
+  assert.equal(rd.have, 100); assert.equal(rd.n, 3); assert.equal(rd.min, 10); assert.equal(rd.ok, false, "3 ta savol — 100% bo'lsa ham yetarli emas");
+  assert.equal(wd.need, 341); assert.equal(wd.n, 2, "o'rganilayotganlar soni ham ko'rsatiladi");
+}
+
 console.log("✅ webapp test o'tdi");

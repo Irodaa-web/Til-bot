@@ -406,7 +406,10 @@ const T = {
     busy: "😔 AI hozir juda band. Bir daqiqadan so'ng qayta urinib ko'ring.", retry: "🔁 Qayta urinish",
     words: (c, t) => `${c}/${t} so'z almashdi`, slide: "Surib ko'ring →", tap: "So'zga bosing — tarjimasi chiqadi",
     xpTotal: (x) => `⭐ Shu darajada ${x} ball`, exTitle: (l, n) => `🎓 ${n} ga o'tish: ${l} imtihoni`,
-    exNeed: "Imtihonga kirish shartlari:", exItem: { stories: (h, n) => `Hikoyalar oxirigacha o'qilgan: ${h} / ${n}`, words: (h, n) => `Daraja so'zlari o'zlashtirilgan: ${h} / ${n}`, reading: (h, n, c) => `Tushunish savollari: ${h}% (kerak ${n}%, kamida 10 ta savol; hozir ${c})` },
+    exNeed: "Imtihonga kirish shartlari:", exItem: { stories: (h, n) => `Hikoyalar oxirigacha o'qilgan: ${h} / ${n}`,
+      words: (h, n, l) => `Daraja so'zlari o'zlashtirilgan: ${h} / ${n}${l ? ` · yana ${l} tasi o'rganilmoqda` : ""}`,
+      reading: (h, n, c, m) => c < m ? `Tushunish savollari: ${c} / ${m} ta yechildi${c ? ` · hozircha ${h}% to'g'ri` : ""} (kerak kamida ${n}%)` : `Tushunish savollari: ${h}% to'g'ri, ${c} ta savol (kerak kamida ${n}%)` },
+    exWordsHow: "So'z 2 xil kunda birinchi urinishda to'g'ri topilsa (kamida bir marta o'zingiz yozib) o'zlashtirilgan hisoblanadi. Bugun to'g'ri topganlaringiz «o'rganilmoqda»da — ertaga mashqlarda birinchi bo'lib chiqadi.",
     exStart: (l) => `🎓 ${l} imtihonini topshirish`, exRetake: (d) => `Qayta topshirish: ${d}`, exPassed: "✅ Bu darajaning imtihonidan o'tgansiz.",
     exHow: "Imtihon: so'z boyligi (10), grammatika (10), o'qib tushunish (5). Har bo'limda kamida 70%. 30 daqiqa. Yiqilsangiz — 48 soatdan keyin yangi savollar bilan.",
     exLast: (ok) => ok ? "Oxirgi imtihon: o'tdingiz ✅" : "Oxirgi imtihon: o'tmadingiz", exIntro: (l) => `${l} darajasi imtihoni`,
@@ -489,7 +492,10 @@ const T = {
     busy: "😔 ИИ сейчас перегружен. Попробуйте через минуту.", retry: "🔁 Повторить",
     words: (c, t) => `заменено ${c}/${t} слов`, slide: "Сдвиньте →", tap: "Нажмите на слово — увидите перевод",
     xpTotal: (x) => `⭐ ${x} баллов на этом уровне`, exTitle: (l, n) => `🎓 Переход на ${n}: экзамен ${l}`,
-    exNeed: "Условия допуска к экзамену:", exItem: { stories: (h, n) => `Историй прочитано до конца: ${h} / ${n}`, words: (h, n) => `Слов уровня освоено: ${h} / ${n}`, reading: (h, n, c) => `Вопросы на понимание: ${h}% (нужно ${n}%, минимум 10 вопросов; сейчас ${c})` },
+    exNeed: "Условия допуска к экзамену:", exItem: { stories: (h, n) => `Историй прочитано до конца: ${h} / ${n}`,
+      words: (h, n, l) => `Слов уровня освоено: ${h} / ${n}${l ? ` · ещё ${l} в процессе` : ""}`,
+      reading: (h, n, c, m) => c < m ? `Вопросы на понимание: решено ${c} / ${m}${c ? ` · пока ${h}% верно` : ""} (нужно от ${n}%)` : `Вопросы на понимание: ${h}% верно, ${c} вопросов (нужно от ${n}%)` },
+    exWordsHow: "Слово освоено, если вы ответили верно с первой попытки в 2 разных дня (хотя бы раз написав его сами). Сегодняшние верные слова — «в процессе»: завтра они первыми появятся в упражнениях.",
     exStart: (l) => `🎓 Сдать экзамен ${l}`, exRetake: (d) => `Пересдача: ${d}`, exPassed: "✅ Экзамен этого уровня сдан.",
     exHow: "Экзамен: лексика (10), грамматика (10), чтение (5). В каждом разделе минимум 70%. 30 минут. Если не сдали — через 48 часов с новыми вопросами.",
     exLast: (ok) => ok ? "Последний экзамен: сдан ✅" : "Последний экзамен: не сдан", exIntro: (l) => `Экзамен уровня ${l}`,
@@ -572,7 +578,10 @@ const T = {
     busy: "😔 The AI is very busy right now. Please try again in a minute.", retry: "🔁 Try again",
     words: (c, t) => `${c}/${t} words switched`, slide: "Slide →", tap: "Tap a word to see its translation",
     xpTotal: (x) => `⭐ ${x} points at this level`, exTitle: (l, n) => `🎓 Move to ${n}: ${l} exam`,
-    exNeed: "To take the exam:", exItem: { stories: (h, n) => `Stories read to the end: ${h} / ${n}`, words: (h, n) => `Level words mastered: ${h} / ${n}`, reading: (h, n, c) => `Comprehension questions: ${h}% (need ${n}%, at least 10 questions; now ${c})` },
+    exNeed: "To take the exam:", exItem: { stories: (h, n) => `Stories read to the end: ${h} / ${n}`,
+      words: (h, n, l) => `Level words mastered: ${h} / ${n}${l ? ` · ${l} more being learned` : ""}`,
+      reading: (h, n, c, m) => c < m ? `Comprehension questions: ${c} / ${m} answered${c ? ` · ${h}% correct so far` : ""} (need ${n}%+)` : `Comprehension questions: ${h}% correct, ${c} questions (need ${n}%+)` },
+    exWordsHow: "A word is mastered when you get it right on the first try on 2 different days (typing it yourself at least once). Today's correct words are \"being learned\" — tomorrow they come first in practice.",
     exStart: (l) => `🎓 Take the ${l} exam`, exRetake: (d) => `Retake: ${d}`, exPassed: "✅ You passed this level's exam.",
     exHow: "Exam: vocabulary (10), grammar (10), reading (5). At least 70% in each section. 30 minutes. If you fail — retake after 48 hours with new questions.",
     exLast: (ok) => ok ? "Last exam: passed ✅" : "Last exam: not passed", exIntro: (l) => `${l} level exam`,
@@ -1637,7 +1646,8 @@ async function profileTab() {
   const exCard = !ex?.next ? "" : `<div class="sec">
       <h2>${esc(L.exTitle(p.level, ex.next))}</h2>
       <div class="hint">${esc(L.exNeed)}</div>
-      <ul class="gate">${ex.items.map((x) => `<li>${x.ok ? "✅" : "⬜"} ${esc(x.id === "reading" ? L.exItem.reading(x.have, x.need, x.n) : L.exItem[x.id](x.have, x.need))}</li>`).join("")}</ul>
+      <ul class="gate">${ex.items.map((x) => `<li>${x.ok ? "✅" : "⬜"} ${esc(x.id === "reading" ? L.exItem.reading(x.have, x.need, x.n, x.min ?? 10) : L.exItem[x.id](x.have, x.need, x.n))}</li>`).join("")}</ul>
+      ${ex.items.some((x) => x.id === "words" && !x.ok) ? `<p class="note" style="margin-top:0">${esc(L.exWordsHow)}</p>` : ""}
       ${ex.last && ex.last.level === p.level && !passedHere ? `<div class="hint">${esc(L.exLast(false))}: ${Object.entries(ex.last.sections).map(([k, v]) => `${L.exSec[k]} ${v.score}/${v.total}`).join(" · ")}</div>` : ""}
       ${passedHere ? `<div class="hint">${esc(L.exPassed)}</div>`
         : ex.retakeAt ? `<button class="wide" disabled>${esc(L.exRetake(dt(ex.retakeAt)))}</button>`

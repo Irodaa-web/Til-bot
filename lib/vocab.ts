@@ -87,6 +87,17 @@ export async function recordResults(
   await save([...cur.values()]);
 }
 
+/**
+ * O'zlashtirishga yaqin so'zlar: o'rganilmoqda va bugun hali to'g'ri topilmagan.
+ * Mashqlarda shular birinchi chiqadi — kecha to'g'ri topilgan so'z bugun yana to'g'ri topilsa, o'zlashtiriladi.
+ */
+export async function masteryDue(chatId: number, target: Lang, lemmas: string[], today = tashkentDate()): Promise<Set<string>> {
+  const list = [...new Set(lemmas.map(normLemma).filter(Boolean))].slice(0, 200);
+  if (!list.length) return new Set();
+  const st = await load(chatId, target, list);
+  return new Set([...st.values()].filter((s) => s.status === "learning" && !s.days.includes(today)).map((s) => s.lemma));
+}
+
 /** Daraja dasturi bo'yicha holat: nechta so'z o'zlashtirilgan. */
 export async function syllabusProgress(chatId: number, target: Lang, level: Level) {
   const words = levelWords(target, level);

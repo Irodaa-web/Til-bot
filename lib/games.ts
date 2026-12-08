@@ -57,7 +57,9 @@ export function splitCloze(sentence: string, word: string): { before: string; an
   return { before: sentence.slice(0, start), answer: m[2], after: sentence.slice(start + m[2].length) };
 }
 
-const savedFirst = (a: PracticeItem, b: PracticeItem) => (b.saved ? 1 : 0) - (a.saved ? 1 : 0);
+/** Ustunlik: o'zlashtirishga yaqin so'zlar (kecha to'g'ri topilgan), keyin saqlangan (⭐) so'zlar. */
+const prio = (x: PracticeItem) => (x.due ? 2 : 0) + (x.saved ? 1 : 0);
+const savedFirst = (a: PracticeItem, b: PracticeItem) => prio(b) - prio(a);
 
 /**
  * Tarjimani top va poyga so'zlarni lug'at shaklida beradi (turadi → turmoq / wake up).
@@ -109,7 +111,7 @@ export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
     if (picked.length < 4) return null;
   } else if (game === "cloze") {
     // javob ko'pi bilan 2 so'z ("in the daytime" kabi uzun iboralarni yozish boshlovchiga og'ir)
-    picked = shuffle(items.filter((x) => x.sentence && x.tr.trim().split(/\s+/).length <= 2)).flatMap((x) => {
+    picked = shuffle(items.filter((x) => x.sentence && x.tr.trim().split(/\s+/).length <= 2)).sort(savedFirst).flatMap((x) => {
       const c = splitCloze(x.sentence!, x.tr);
       return c ? [{ tr: c.answer, src: x.src, wordId: x.wordId, lemma: x.lemma, before: c.before, after: c.after,
         ...(x.sentenceSrc ? { trans: x.sentenceSrc } : {}), ...(x.base ? { base: x.base } : {}) }] : [];
@@ -122,7 +124,7 @@ export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
   } else {
     // poyga: eng qiyin 10 ta so'z
     // lug'at shaklida ikki so'z bir xil bo'lib qolishi mumkin (went, goes → go) — takrorlanmasin
-    const pool = uniquePairs([...items].sort((a, b) => b.hard - a.hard));
+    const pool = uniquePairs([...items].sort((a, b) => prio(b) - prio(a) || b.hard - a.hard));
     picked = shuffle(pool.slice(0, 10)).map((x) => ({ tr: x.tr, src: x.src, wordId: x.wordId, lemma: x.lemma }));
     if (picked.length < 4) return null;
   }
