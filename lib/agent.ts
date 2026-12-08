@@ -43,7 +43,7 @@ const MOODS = [
  */
 const LEVEL_GUIDE: Record<Level, string> = {
   // A1 — boshlovchi: bu yerda yuqori chegara emas, eng kerakli oddiy so'zlar (o'quvchi qiynalib qolmasin)
-  A1: "Very short simple sentences (4-7 words), one idea per sentence. Use only common A1 words that a beginner meets first: family, home, food, work, school, days, time, colours, numbers, and simple verbs (go, come, eat, drink, buy, like, have, work, live). Present simple and a little past simple. No phrasal verbs, idioms or rare words.",
+  A1: "Short simple sentences (4-8 words) that together tell one small connected event. Use only common A1 words that a beginner meets first: family, home, food, work, school, days, time, colours, numbers, and simple verbs (go, come, eat, drink, buy, like, have, work, live). Present simple and a little past simple. No phrasal verbs, idioms or rare words.",
   A2: "Simple sentences (6-10 words). Use A2-B1 vocabulary: everyday words plus common collocations and a few phrasal verbs (pick up, look for, run out of), past and future forms.",
   B1: "Normal sentences (8-13 words). Use B1-B2 vocabulary: less common everyday words, phrasal verbs, linking words (although, however, unless), present perfect and conditionals.",
   B2: "Longer, varied sentences (9-15 words). Use B2-C1 vocabulary: precise verbs and adjectives, idioms and fixed expressions, passive voice and mixed tenses.",
@@ -77,6 +77,13 @@ The reader knows ${B} and is learning ${T}. ${T} words gradually replace the ${B
 
 Output rules:
 - 5-6 sentences, first person or about one character, ordinary daily life, warm and slightly interesting. Correct, natural ${script}.
+- The story MUST make sense as a whole, like a tiny real event someone would tell a friend. First decide "plot": who, what they want or need, what happens, how it ends.
+  - Sentences 1-2: the situation and a reason or goal (why the character is there / what they want).
+  - Sentences 3-4: something happens — a small problem, surprise or decision — that follows from the goal.
+  - Sentences 5-6: the result and how the character feels about it.
+  - Every sentence continues the previous one (simple links are fine: and, but, so, because, then). Never a list of unrelated facts or descriptions. Simple language is fine — nonsense is not.
+  - Good (A1): "I want tea, but there is no milk. I go to the shop. The shop is closed! My neighbour gives me milk. We drink tea together. I am happy."
+  - Bad: "I am at the market. I wait next to a grey truck. I buy a yellow banana. My banana is on a plate." (no reason, nothing happens, sentences are not connected)
 - The reader is a teenager or an adult. Characters and situations come from real adult life (work, study, family, money, friends, travel). Never childish: no fairy tales, no talking animals, no cartoon tone. Keep the LANGUAGE at the reader's level, not the content.
 - Spelling matters: double-check every ${B} word and every ${T} word (for example Uzbek "uchyapmiz", not "ucyapmiz"; words separated by spaces).
 - The ${T} translation must say exactly the same as the ${B} sentence: the same facts, the same tense, nothing added, removed or changed.
@@ -89,12 +96,15 @@ Output rules:
     - "srcLemma": the dictionary form of the ${B} word "src", lowercase: ${LEMMA_RULE[base]}. "lemma" and "srcLemma" must be exact translations of each other${base === "uz" && target === "en" ? " (sumkamni / my bag -> sumka / bag; uyg'ondim / woke up -> uyg'onmoq / wake up)" : ""}. "" if "tr" is "".
     - "tier": 1 = very easy to guess (concrete nouns, numbers, colors, pronouns, "and"), 2 = normal, 3 = hard (grammar words, idioms, auxiliary verbs).
     - "punct": punctuation that comes right after this word in the ${B} text ("", ",", ".", "!", "?"). The last word of a sentence must carry the sentence's final punctuation.
+- "plot": one short English sentence written BEFORE the story: who, what they want, what happens, how it ends.
 - "title": 2-4 ${B} words starting with one fitting emoji.`;
 }
 
 const SCHEMA = {
   type: "object",
   properties: {
+    // avval reja: AI hikoyani bog'langan voqea sifatida o'ylab olsin (saqlanmaydi)
+    plot: { type: "string" },
     title: { type: "string" },
     sentences: {
       type: "array",
@@ -124,11 +134,12 @@ const SCHEMA = {
       },
     },
   },
-  required: ["title", "sentences"],
+  required: ["plot", "title", "sentences"],
   additionalProperties: false,
 } as const;
 
 interface AgentOutput {
+  plot?: string;
   title: string;
   sentences: { tr: string; words: { src: string; tr: string; lemma?: string; srcLemma?: string; tier: number; punct: string }[] }[];
 }
@@ -179,9 +190,9 @@ function buildPrompt(level: Level, target: Lang, userTopic?: string, plan: Story
   // yosh guruhi faqat qahramonni o'zgartiradi; til darajasi yuqoridagi ko'rsatma bo'yicha qoladi
   if (plan.age) lines.push(`${AGE_GUIDE[plan.age]} This changes only WHO the story is about — keep the language exactly at ${level}.`);
   if (plan.focus?.length) {
-    lines.push(`Teaching goal: the ${T} translation must naturally use these ${T} words from the ${level} syllabus (any form, each at least once): ${plan.focus.join(", ")}. Build the story around them; do not force words that do not fit — use at least ${Math.min(plan.focus.length, 4)} of them.`);
+    lines.push(`Useful ${T} words from the ${level} syllabus: ${plan.focus.join(", ")}. Use one or two of them ONLY if they fit this story's plot naturally; skip the rest. A logical, connected story is far more important than these words — never add a sentence just to use a word.`);
   }
-  if (plan.grammar) lines.push(`Grammar to practise in the ${T} translation: ${plan.grammar} (use it in 2-3 sentences, naturally).`);
+  if (plan.grammar) lines.push(`Grammar to practise in the ${T} translation: ${plan.grammar} (in 1-2 sentences, only where it fits the story naturally).`);
   lines.push("Write the story now.");
   return lines.join("\n");
 }
@@ -425,3 +436,6 @@ export async function generateStory(
     return null;
   }
 }
+
+/** Testlar uchun: ko'rsatmalarni tekshirish. */
+export const promptsForTest = { systemPrompt, buildPrompt, SCHEMA };

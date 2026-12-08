@@ -244,7 +244,7 @@ export async function POST(request: Request): Promise<Response> {
   if (body.action === "gameCheck") {
     const s = await loadSession<GameState>(user.id, "game", body.sid);
     if (!s || s.data.done) return json({ error: "not_found" }, 404);
-    const r = s.data.game === "match"
+    const r = s.data.game === "match" || s.data.game === "listen"
       ? checkChoice(s.data, Number(body.id), Number(body.choice))
       : checkTyped(s.data, Number(body.id), String(body.answer ?? ""));
     if (!r) return json({ error: "bad_request" }, 400);
@@ -268,7 +268,7 @@ export async function POST(request: Request): Promise<Response> {
     // so'zlarni o'zlashtirish: faqat birinchi urinish; o'zi yozgan javob (to'ldirish, poyga) alohida belgilanadi
     if (prefs) {
       const res = st.items.flatMap((it, i) => it.lemma && st.first[i] !== null
-        ? [{ lemma: it.lemma, ok: st.first[i] === true, typed: st.game !== "match" }] : []);
+        ? [{ lemma: it.lemma, ok: st.first[i] === true, typed: st.game === "cloze" || st.game === "car" }] : []);
       await recordResults(user.id, prefs.target, res).catch((e) => console.error("vocab: record failed", e));
     }
     let xp = 0, levelUp = null;

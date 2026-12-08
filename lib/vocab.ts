@@ -114,6 +114,6 @@ export async function pickFocus(chatId: number, target: Lang, level: Level, n = 
 /** Keyingi hikoya rejasi: o'rgatiladigan so'zlar va grammatika mavzusi (hozircha faqat ingliz tili uchun). */
 export async function storyPlan(chatId: number, target: Lang, level: Level): Promise<{ focus?: string[]; grammar?: string }> {
   if (target !== "en") return {};
-  const focus = await pickFocus(chatId, target, level).catch(() => []);
+  const focus = await pickFocus(chatId, target, level, 4).catch(() => []);
   return { focus: focus.length ? focus : undefined, grammar: grammarFocus(level).en };
 }

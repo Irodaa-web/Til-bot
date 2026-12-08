@@ -4,7 +4,7 @@ import { LEVELS, type Lang, type Level } from "./types.js";
 /**
  * Ballar — faqat motivatsiya uchun. Daraja ball bilan EMAS, faqat daraja imtihoni (yoki daraja testi) bilan oshadi.
  */
-export const POINTS = { match: 1, cloze: 2, car: 3, story: 10, quiz: 3 } as const;
+export const POINTS = { match: 1, listen: 1, cloze: 2, car: 3, story: 10, quiz: 3 } as const;
 export type Activity = keyof typeof POINTS;
 
 export interface Progress {
@@ -37,7 +37,7 @@ export interface Progress {
 }
 
 const empty = (chatId: number, level: Level): Progress => ({
-  chatId, level, xp: 0, totals: { match: 0, cloze: 0, car: 0, story: 0, quiz: 0 }, levelStories: 0, updatedAt: new Date(),
+  chatId, level, xp: 0, totals: { match: 0, listen: 0, cloze: 0, car: 0, story: 0, quiz: 0 }, levelStories: 0, updatedAt: new Date(),
 });
 const mem = new Map<number, Progress>();
 

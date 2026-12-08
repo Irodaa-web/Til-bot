@@ -4,7 +4,7 @@ import { checkAnswer, type PracticeItem } from "./practice.js";
  * Mashq o'yinlari — serverda tekshiriladi. Ilova faqat savolni ko'radi (to'g'ri javob yo'q),
  * har bir javobni serverga yuboradi; ball va takrorlash jadvali faqat server hisobidan yoziladi.
  */
-export const GAMES = ["match", "cloze", "car"] as const;
+export const GAMES = ["match", "listen", "cloze", "car"] as const;
 export type Game = (typeof GAMES)[number];
 export const isGame = (x: unknown): x is Game => (GAMES as readonly unknown[]).includes(x);
 
@@ -16,7 +16,7 @@ export interface GameItem {
   /** cloze: gapning bo'sh joygacha va keyingi qismi. */
   before?: string;
   after?: string;
-  /** match: 5 ta variant (o'rganilayotgan tilda) va to'g'risining o'rni — faqat serverda. */
+  /** match: 5 ta variant (o'rganilayotgan tilda), listen: 4 ta variant (asosiy tilda); to'g'risining o'rni — faqat serverda. */
   options?: string[];
   answer?: number;
 }
@@ -26,7 +26,7 @@ export interface GameState {
   items: GameItem[];
   /** Har bir so'z bo'yicha birinchi urinish natijasi: true/false; yo'q — hali javob berilmagan. */
   first: (boolean | null)[];
-  /** match: to'g'ri topilgan savollar (xato topilganlari oxirida qayta so'raladi). */
+  /** To'g'ri topilgan savollar (xato topilganlari oxirida qayta so'raladi). */
   solved: boolean[];
   mistakes: number;
   done: boolean;
@@ -60,7 +60,7 @@ const savedFirst = (a: PracticeItem, b: PracticeItem) => (b.saved ? 1 : 0) - (a.
  */
 export const usesBaseForm = (game: Game) => game !== "cloze";
 export function baseOptions(game: Game) {
-  return game === "match"
+  return game === "match" || game === "listen"
     ? { min: 5, want: 12, pickForAi: (rest: PracticeItem[]) => shuffle(rest).sort(savedFirst).slice(0, 30) }
     : { min: 4, want: 12, pickForAi: (rest: PracticeItem[]) => [...rest].sort((a, b) => b.hard - a.hard).slice(0, 16) };
 }
@@ -90,6 +90,17 @@ export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
       return { tr: x.tr, src: x.src, wordId: x.wordId, lemma: x.lemma, options, answer: options.indexOf(x.tr) };
     }).filter((x) => x.options.length === 5);
     if (picked.length < 4) return null;
+  } else if (game === "listen") {
+    // so'z ovoz bilan aytiladi — 4 ta variantdan ma'nosini (asosiy tilda) topish; 8 ta savol
+    const low = (s: string) => s.toLowerCase().trim();
+    const pool = uniquePairs(shuffle(items).sort(savedFirst));
+    if (pool.length < 4) return null;
+    picked = shuffle(pool).sort(savedFirst).slice(0, 8).map((x) => {
+      const wrong = shuffle(pool.filter((y) => low(y.tr) !== low(x.tr) && low(y.src) !== low(x.src))).slice(0, 3).map((y) => y.src);
+      const options = shuffle([x.src, ...wrong]);
+      return { tr: x.tr, src: x.src, wordId: x.wordId, lemma: x.lemma, options, answer: options.indexOf(x.src) };
+    }).filter((x) => x.options.length === 4);
+    if (picked.length < 4) return null;
   } else if (game === "cloze") {
     // javob ko'pi bilan 2 so'z ("in the daytime" kabi uzun iboralarni yozish boshlovchiga og'ir)
     picked = shuffle(items.filter((x) => x.sentence && x.tr.trim().split(/\s+/).length <= 2)).flatMap((x) => {
@@ -113,6 +124,8 @@ export const letterHint = (word: string) => word.replace(/\p{L}[\p{L}']*/gu, (w)
 /** Ilovaga ko'rsatiladigan qism — to'g'ri javobsiz. */
 export function gameView(st: GameState) {
   if (st.game === "match") return { qs: st.items.map((x, i) => ({ id: i, src: x.src, options: x.options })) };
+  // tinglash: aytiladigan so'z ilovaga kerak (ovoz uchun); to'g'ri variant raqami esa yo'q
+  if (st.game === "listen") return { qs: st.items.map((x, i) => ({ id: i, say: x.tr, options: x.options })) };
   if (st.game === "cloze") return { qs: st.items.map((x, i) => ({ id: i, before: x.before, after: x.after, src: x.src, hint: letterHint(x.tr) })) };
   return { qs: st.items.map((x, i) => ({ id: i, src: x.src })) };
 }
@@ -130,21 +143,23 @@ export function checkChoice(st: GameState, id: number, choice: number): { ok: bo
   return { ok, answer: it.answer!, left: st.solved.filter((x) => !x).length };
 }
 
-/** cloze / poyga: yozilgan javobni tekshiradi. Har savolga faqat bitta javob hisoblanadi. */
-export function checkTyped(st: GameState, id: number, answer: string): { result: "ok" | "close" | "wrong"; answer: string } | null {
+/**
+ * cloze / poyga: yozilgan javobni tekshiradi. Ball faqat birinchi urinish bo'yicha.
+ * Xato yozilgan so'z oxirida qayta so'raladi; to'g'ri (yoki bitta harf xato bilan) yozilgach — yechilgan.
+ */
+export function checkTyped(st: GameState, id: number, answer: string): { result: "ok" | "close" | "wrong"; answer: string; left: number } | null {
   const it = st.items[id];
-  if (!it || typeof answer !== "string") return null;
+  if (!it || typeof answer !== "string" || st.solved[id]) return null;
   const result = checkAnswer(answer.slice(0, 100), it.tr);
-  if (st.first[id] === null) {
-    st.first[id] = result === "ok";
-    if (result !== "ok") st.mistakes++;
-  }
-  return { result, answer: it.tr };
+  if (st.first[id] === null) st.first[id] = result === "ok";
+  if (result !== "ok") st.mistakes++;
+  if (result !== "wrong") st.solved[id] = true;
+  return { result, answer: it.tr, left: st.solved.filter((x) => !x).length };
 }
 
 /** O'yin natijasi: birinchi urinishda to'g'ri topilgan so'zlar soni. */
 export function finishGame(st: GameState): { score: number; total: number; mistakes: number } {
   const answered = st.first.filter((x) => x !== null).length;
   const score = st.first.filter((x) => x === true).length;
-  return { score, total: st.game === "match" ? st.items.length : Math.max(answered, 1), mistakes: st.mistakes };
+  return { score, total: st.game === "match" || st.game === "listen" ? st.items.length : Math.max(answered, 1), mistakes: st.mistakes };
 }

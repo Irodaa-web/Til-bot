@@ -693,4 +693,58 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   }
 }
 
+// ---- 🎧 tinglab top, yozma mashqlarda xatolarni qaytarish, mantiqli hikoya ----
+{
+  const gl = await startG("listen", "o4");
+  assert.ok(gl.sid && gl.game === "listen" && gl.qs.length >= 4 && gl.qs.length <= 8);
+  assert.ok(gl.qs.every((q: any) => q.say && q.options.length === 4 && new Set(q.options).size === 4 && q.answer === undefined && q.src === undefined));
+  const sl: any = await loadSession(555, "game", gl.sid);
+  assert.ok(sl.data.items.every((x: any) => x.options[x.answer] === x.src && x.tr === gl.qs[sl.data.items.indexOf(x)].say), "aytilgan so'zning ma'nosi variantlarda");
+  const la = (i: number) => sl.data.items[i].answer;
+  const lw = await chk({ sid: gl.sid, id: 0, choice: (la(0) + 1) % 4 });
+  assert.ok(!lw.ok && lw.answer === la(0));
+  for (let i = 1; i < gl.qs.length; i++) assert.ok((await chk({ sid: gl.sid, id: i, choice: la(i) })).ok);
+  assert.equal((await chk({ sid: gl.sid, id: 0, choice: la(0) })).left, 0);
+  const le = await endG(gl.sid);
+  assert.equal(le.total, gl.qs.length); assert.equal(le.score, gl.qs.length - 1); assert.equal(le.xp, le.score);
+
+  // to'ldirish va poyga: xato yozilgan so'z qayta so'raladi, to'g'ri yozilgach yopiladi; ball — birinchi urinish
+  for (const game of ["cloze", "car"]) {
+    const gt = await startG(game, "o4");
+    const st: any = await loadSession(555, "game", gt.sid);
+    const w = await chk({ sid: gt.sid, id: 0, answer: "zzzz" });
+    assert.equal(w.result, "wrong"); assert.equal(w.left, gt.qs.length);
+    for (let i = 1; i < gt.qs.length; i++) assert.equal((await chk({ sid: gt.sid, id: i, answer: st.data.items[i].tr })).result, "ok");
+    const again = await chk({ sid: gt.sid, id: 0, answer: st.data.items[0].tr });
+    assert.equal(again.result, "ok"); assert.equal(again.left, 0, `${game}: hammasi yechildi`);
+    assert.equal((await POST(req("POST", "", { action: "gameCheck", sid: gt.sid, id: 0, answer: st.data.items[0].tr }))).status, 400, "yechilgan so'z qayta hisoblanmaydi");
+    const e = await endG(gt.sid);
+    assert.equal(e.score, gt.qs.length - 1, `${game}: qayta to'g'ri yozilgani ballga qo'shilmaydi`);
+    assert.equal(e.total, gt.qs.length);
+  }
+  // bitta harf xato — yechilgan hisoblanadi (qayta so'ralmaydi), lekin ball berilmaydi
+  const gc2 = await startG("car", "o4");
+  const sc2: any = await loadSession(555, "game", gc2.sid);
+  const long = sc2.data.items.findIndex((x: any) => x.tr.length >= 5);
+  if (long >= 0) {
+    const tr = sc2.data.items[long].tr;
+    const r = await chk({ sid: gc2.sid, id: long, answer: tr.slice(0, -1) + (tr.endsWith("q") ? "w" : "q") });
+    assert.equal(r.result, "close"); assert.equal(r.left, gc2.qs.length - 1);
+  }
+
+  // hikoya ko'rsatmasi: bog'langan voqea, reja maydoni, so'zlar majburiy emas
+  const ag = await import("../lib/agent.js");
+  const { systemPrompt, buildPrompt, SCHEMA } = ag.promptsForTest;
+  assert.match(systemPrompt("uz", "en"), /make sense as a whole/);
+  assert.match(systemPrompt("uz", "en"), /"plot"/);
+  assert.deepEqual((SCHEMA as any).required, ["plot", "title", "sentences"]);
+  const bp = buildPrompt("A1", "en", undefined, { focus: ["truck", "banana", "plate", "grey"] });
+  assert.match(bp, /ONLY if they fit/); assert.doesNotMatch(bp, /must naturally use/);
+  // reja maydoni hikoyaga yozilmaydi
+  const mk2 = (src: string, tr: string) => ({ src, tr, lemma: tr, srcLemma: src, tier: 2, punct: "" });
+  const w2 = ["men", "choy", "ichdim", "va", "uyga", "bordim"].map((x, i) => mk2(x, ["I", "tea", "drank", "and", "home", "went"][i]));
+  const st2 = ag.toStory(JSON.stringify({ plot: "I want tea...", title: "☕ Choy", sentences: [0, 1, 2].map(() => ({ tr: "I drank tea and went home.", words: w2 })) }))!;
+  assert.ok(st2 && !("plot" in st2));
+}
+
 console.log("✅ webapp test o'tdi");

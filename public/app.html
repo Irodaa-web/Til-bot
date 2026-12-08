@@ -82,7 +82,7 @@
   .row { display: flex; gap: 10px; align-items: center; }
   .grow { flex: 1; min-width: 0; }
   button { font: inherit; font-weight: 600; border: 0; border-radius: 14px; padding: 13px 16px; background: var(--accent); color: var(--on-accent); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .1s, opacity .15s, box-shadow .15s; }
-  button:not(.ghost):not(.icon):not(.btn2):not(.small):not(.dark):not(.opt):not(.tile):not(.gamecard):not(.topic):not([data-tab]):not(.sheet button) { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, #fff), var(--accent)); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 1px 2px rgba(0,0,0,.08), 0 8px 18px -8px color-mix(in srgb, var(--accent) 70%, transparent); }
+  button:not(.ghost):not(.icon):not(.btn2):not(.small):not(.dark):not(.opt):not(.tile):not(.gamecard):not(.daily):not(.topic):not([data-tab]):not(.sheet button) { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, #fff), var(--accent)); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 1px 2px rgba(0,0,0,.08), 0 8px 18px -8px color-mix(in srgb, var(--accent) 70%, transparent); }
   button:active { transform: scale(.98); }
   button.ghost { background: transparent; color: var(--accent); padding: 8px 4px; font-weight: 500; }
   button.icon { background: transparent; color: var(--hint); padding: 8px; border-radius: 12px; font-size: 18px; }
@@ -191,6 +191,19 @@
   .opt.bad:disabled { opacity: .6; }
   .mopts .opt.ok:disabled { opacity: 1; }
   .mretry { margin: 6px 0 0; color: var(--accent); font-weight: 600; }
+  .daily { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px 16px; margin: 4px 0 16px; border-radius: 18px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, var(--card)), var(--card)); color: var(--ink); border: 1.5px solid color-mix(in srgb, var(--accent) 35%, var(--stroke)); box-shadow: var(--hl), var(--sh1); }
+  .daily .gi { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--accent); color: #fff; flex: none; }
+  .daily b { display: block; font-size: 17px; }
+  .daily .hint { display: block; margin-top: 2px; font-size: 13.5px; }
+  .lq { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 18px 0 16px; }
+  .lsay { width: 96px; height: 96px; border-radius: 50%; padding: 0; display: grid; place-items: center; }
+  .lsay .ic { width: 40px; height: 40px; }
+  .lword { min-height: 28px; font-size: 15px; color: var(--hint); text-align: center; }
+  .lword.shown { font-size: 24px; font-weight: 700; color: var(--ink); }
+  .lopts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .lopts .opt { margin: 0; justify-content: center; text-align: center; min-height: 60px; }
+  .lopts .opt.ok:disabled { opacity: 1; }
   .lvl { font-size: 76px; line-height: 1; font-weight: 800; letter-spacing: -.04em; color: var(--accent); }
   .segs { display: flex; gap: 8px; margin: 18px 0 6px; }
   .segs div { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
@@ -356,14 +369,18 @@ const T = {
     levelDown: "Qiyin bo'lsa, Profil → Sozlamalar'da darajani qaytarishingiz mumkin.", ok: "👍 Zo'r",
     practiceTitle: "🎮 Mashqlar", practiceFrom: (n) => `${n} ta so'z — saqlanganlar va o'qilgan hikoyalardan`,
     practiceStory: (n) => `Shu hikoyadan ${n} ta so'z`, needMore: "Mashq uchun avval 1–2 ta hikoya o'qing yoki so'z saqlang 🙂",
-    gMatch: "🔗 Tarjimani top", gMatchD: "So'zning to'g'ri tarjimasini 5 ta variantdan toping", gCloze: "✍️ Gapni to'ldirish", gClozeD: "Tushib qolgan so'zni o'zingiz yozing",
+    gMatch: "🔗 Tarjimani top", gMatchD: "So'zning to'g'ri tarjimasini 5 ta variantdan toping",
+    dailyT: "Bugungi 5 daqiqa", dailyD: "Hikoya → mashq → takrorlash. Bitta tugma bilan", dailyAgain: "Bugun bajarildi! Yana bir marta?",
+    dailyNext: (n) => ["", "", "Davom etish: mashq ›", "Davom etish: takrorlash ›", "Yakunlash ›"][n], dailyStep: (n) => `Bugungi 5 daqiqa · ${n}/3`,
+    dailyExit: "Chiqish", dailyWin: "Bugungi 5 daqiqa bajarildi!", dailyWinText: "Hikoya o'qildi, so'zlar mashq qilindi va takrorlandi. Ertaga yana kuting!", dailyHome: "Bosh sahifa",
+    gListen: "🎧 Tinglab top", gListenD: "So'zni eshiting va ma'nosini toping — yozish shart emas", listenHint: "Eshiting va ma'nosini tanlang", gCloze: "✍️ Gapni to'ldirish", gClozeD: "Tushib qolgan so'zni o'zingiz yozing",
     gCar: "🚗 Mashina poygasi", gCarD: "Qutidagi so'zni tarjima qiling — mashina yo'lda davom etadi", allWords2: "Barcha so'zlar",
     clozeHint: "Bo'sh joyga so'zni yozing — birinchi harfi va harflar soni berilgan", meaning: "Ma'nosi:", check: "Tekshirish", nextQ: "Keyingi ›",
     correct: "✅ To'g'ri!", close: (w) => `🟠 Deyarli! To'g'ri yozilishi: ${w}`, wrongAns: (w) => `❌ To'g'ri javob: ${w}`,
     typeHere: "Shu yerga yozing...", dontKnowW: "Bilmayman", carType: "Tarjimasini yozing", carStart: "▶️ Boshlash",
     carWin: "🏁 Marra! Hamma qutidan o'tdingiz!", carOver: "💥 Mashina to'xtadi", playAgain: "🔁 Yana o'ynash", otherGame: "🎮 Boshqa mashq",
     mistakes: (n) => `Xatolar: ${n}`,
-    retryRound: (n) => `🔁 Xatolar ustida ishlaymiz — yana ${n} ta so'z`,
+    retryRound: (n) => `🔁 Xatolar ustida ishlaymiz — yana ${n} ta so'z`, willRepeat: "oxirida yana so'raladi", carRetry: "Takror — tarjimasini yozing",
     hello: (n) => `Salom${n ? ", " + n : ""}! 👋`, pickTopic: "Bugun nima haqida o'qiymiz?",
     topics: [["🛒", "Bozor", "bozorda xarid"], ["✈️", "Sayohat", "sayohat"], ["🏠", "Oila", "oila bilan bir kun"], ["⚽", "Sport", "sport"],
       ["🍲", "Ovqat", "ovqat pishirish"], ["💼", "Ish", "ishdagi kun"], ["🏫", "O'qish", "maktab yoki universitet"], ["🐱", "Hayvonlar", "uy hayvonlari"]],
@@ -431,14 +448,18 @@ const T = {
     levelDown: "Если будет трудно — уровень можно вернуть в Профиль → Настройки.", ok: "👍 Отлично",
     practiceTitle: "🎮 Упражнения", practiceFrom: (n) => `${n} слов — сохранённые и из прочитанных историй`,
     practiceStory: (n) => `${n} слов из этой истории`, needMore: "Для упражнений сначала прочитайте 1–2 истории или сохраните слова 🙂",
-    gMatch: "🔗 Найди перевод", gMatchD: "Найдите правильный перевод среди 5 вариантов", gCloze: "✍️ Вставь слово", gClozeD: "Напишите пропущенное слово сами",
+    gMatch: "🔗 Найди перевод", gMatchD: "Найдите правильный перевод среди 5 вариантов",
+    dailyT: "5 минут сегодня", dailyD: "Рассказ → упражнение → повторение. Одной кнопкой", dailyAgain: "Сегодня выполнено! Ещё раз?",
+    dailyNext: (n) => ["", "", "Дальше: упражнение ›", "Дальше: повторение ›", "Завершить ›"][n], dailyStep: (n) => `5 минут сегодня · ${n}/3`,
+    dailyExit: "Выйти", dailyWin: "5 минут сегодня — выполнено!", dailyWinText: "Рассказ прочитан, слова отработаны и повторены. Ждём завтра!", dailyHome: "На главную",
+    gListen: "🎧 Послушай и найди", gListenD: "Послушайте слово и выберите его значение — писать не нужно", listenHint: "Послушайте и выберите значение", gCloze: "✍️ Вставь слово", gClozeD: "Напишите пропущенное слово сами",
     gCar: "🚗 Гонка", gCarD: "Переведите слово из коробки — машина поедет дальше", allWords2: "Все слова",
     clozeHint: "Впишите слово — дана первая буква и число букв", meaning: "Значение:", check: "Проверить", nextQ: "Дальше ›",
     correct: "✅ Верно!", close: (w) => `🟠 Почти! Правильно: ${w}`, wrongAns: (w) => `❌ Правильный ответ: ${w}`,
     typeHere: "Напишите здесь...", dontKnowW: "Не знаю", carType: "Напишите перевод", carStart: "▶️ Старт",
     carWin: "🏁 Финиш! Все коробки пройдены!", carOver: "💥 Машина остановилась", playAgain: "🔁 Ещё раз", otherGame: "🎮 Другое упражнение",
     mistakes: (n) => `Ошибок: ${n}`,
-    retryRound: (n) => `🔁 Работа над ошибками — ещё ${n}`,
+    retryRound: (n) => `🔁 Работа над ошибками — ещё ${n}`, willRepeat: "повторим в конце", carRetry: "Повтор — напишите перевод",
     hello: (n) => `Привет${n ? ", " + n : ""}! 👋`, pickTopic: "О чём почитаем сегодня?",
     topics: [["🛒", "Рынок", "покупки на рынке"], ["✈️", "Путешествие", "путешествие"], ["🏠", "Семья", "день с семьёй"], ["⚽", "Спорт", "спорт"],
       ["🍲", "Еда", "готовим еду"], ["💼", "Работа", "день на работе"], ["🏫", "Учёба", "школа или университет"], ["🐱", "Животные", "домашние животные"]],
@@ -506,14 +527,18 @@ const T = {
     levelDown: "If it feels too hard, change the level in Profile → Settings.", ok: "👍 Great",
     practiceTitle: "🎮 Practice", practiceFrom: (n) => `${n} words — saved ones and from stories you read`,
     practiceStory: (n) => `${n} words from this story`, needMore: "Read 1–2 stories or save some words first 🙂",
-    gMatch: "🔗 Find the word", gMatchD: "Find the right translation among 5 options", gCloze: "✍️ Fill the gap", gClozeD: "Type the missing word yourself",
+    gMatch: "🔗 Find the word", gMatchD: "Find the right translation among 5 options",
+    dailyT: "Today's 5 minutes", dailyD: "Story → exercise → review. One tap", dailyAgain: "Done today! Once more?",
+    dailyNext: (n) => ["", "", "Next: exercise ›", "Next: review ›", "Finish ›"][n], dailyStep: (n) => `Today's 5 minutes · ${n}/3`,
+    dailyExit: "Exit", dailyWin: "Today's 5 minutes — done!", dailyWinText: "You read a story, practised and reviewed the words. See you tomorrow!", dailyHome: "Home",
+    gListen: "🎧 Listen and find", gListenD: "Listen to the word and pick its meaning — no typing", listenHint: "Listen and pick the meaning", gCloze: "✍️ Fill the gap", gClozeD: "Type the missing word yourself",
     gCar: "🚗 Car race", gCarD: "Translate the word in the box — the car drives on", allWords2: "All words",
     clozeHint: "Type the word — the first letter and length are given", meaning: "Meaning:", check: "Check", nextQ: "Next ›",
     correct: "✅ Correct!", close: (w) => `🟠 Almost! Correct spelling: ${w}`, wrongAns: (w) => `❌ Correct answer: ${w}`,
     typeHere: "Type here...", dontKnowW: "I don't know", carType: "Type the translation", carStart: "▶️ Start",
     carWin: "🏁 Finish! You passed every box!", carOver: "💥 The car stopped", playAgain: "🔁 Play again", otherGame: "🎮 Another exercise",
     mistakes: (n) => `Mistakes: ${n}`,
-    retryRound: (n) => `🔁 Let's fix the mistakes — ${n} left`,
+    retryRound: (n) => `🔁 Let's fix the mistakes — ${n} left`, willRepeat: "we'll ask it again at the end", carRetry: "Again — type the translation",
     hello: (n) => `Hi${n ? ", " + n : ""}! 👋`, pickTopic: "What shall we read about today?",
     topics: [["🛒", "Market", "shopping at the market"], ["✈️", "Travel", "a trip"], ["🏠", "Family", "a day with family"], ["⚽", "Sport", "sport"],
       ["🍲", "Food", "cooking"], ["💼", "Work", "a day at work"], ["🏫", "Study", "school or university"], ["🐱", "Animals", "pets"]],
@@ -570,14 +595,14 @@ const STEPS = [3, 5, 8, 12, 20];
 let L = T.uz;
 
 // ---------------- ikonkalar (Lucide, ISC litsenziyasi — https://lucide.dev) ----------------
-const ICONS = {"circle-check":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>","loader-circle":"<path d=\"M21 12a9 9 0 1 1-6.219-8.56\"/>","party-popper":"<path d=\"M5.8 11.3 2 22l10.7-3.79\"/><path d=\"M4 3h.01\"/><path d=\"M22 8h.01\"/><path d=\"M15 2h.01\"/><path d=\"M22 20h.01\"/><path d=\"m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10\"/><path d=\"m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17\"/><path d=\"m11 2 .33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7\"/><path d=\"M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z\"/>","graduation-cap":"<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>","smile":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M8 14s1.5 2 4 2 4-2 4-2\"/><line x1=\"9\" x2=\"9.01\" y1=\"9\" y2=\"9\"/><line x1=\"15\" x2=\"15.01\" y1=\"9\" y2=\"9\"/>","gamepad-2":"<line x1=\"6\" x2=\"10\" y1=\"11\" y2=\"11\"/><line x1=\"8\" x2=\"8\" y1=\"9\" y2=\"13\"/><line x1=\"15\" x2=\"15.01\" y1=\"12\" y2=\"12\"/><line x1=\"18\" x2=\"18.01\" y1=\"10\" y2=\"10\"/><path d=\"M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z\"/>","brain":"<path d=\"M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z\"/><path d=\"M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z\"/><path d=\"M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4\"/><path d=\"M17.599 6.5a3 3 0 0 0 .399-1.375\"/><path d=\"M6.003 5.125A3 3 0 0 0 6.401 6.5\"/><path d=\"M3.477 10.896a4 4 0 0 1 .585-.396\"/><path d=\"M19.938 10.5a4 4 0 0 1 .585.396\"/><path d=\"M6 18a4 4 0 0 1-1.967-.516\"/><path d=\"M19.967 17.484A4 4 0 0 1 18 18\"/>","pen-line":"<path d=\"M12 20h9\"/><path d=\"M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z\"/>","rotate-ccw":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/>","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>","flask-conical":"<path d=\"M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2\"/><path d=\"M8.5 2h7\"/><path d=\"M7 16h10\"/>","car":"<path d=\"M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2\"/><circle cx=\"7\" cy=\"17\" r=\"2\"/><path d=\"M9 17h6\"/><circle cx=\"17\" cy=\"17\" r=\"2\"/>","library":"<path d=\"m16 6 4 14\"/><path d=\"M12 6v14\"/><path d=\"M8 8v12\"/><path d=\"M4 4v16\"/>","frown":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M16 16s-1.5-2-4-2-4 2-4 2\"/><line x1=\"9\" x2=\"9.01\" y1=\"9\" y2=\"9\"/><line x1=\"15\" x2=\"15.01\" y1=\"9\" y2=\"9\"/>","book-open":"<path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/>","thumbs-up":"<path d=\"M7 10v12\"/><path d=\"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z\"/>","trophy":"<path d=\"M6 9H4.5a2.5 2.5 0 0 1 0-5H6\"/><path d=\"M18 9h1.5a2.5 2.5 0 0 0 0-5H18\"/><path d=\"M4 22h16\"/><path d=\"M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22\"/><path d=\"M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22\"/><path d=\"M18 2H6v7a6 6 0 0 0 12 0V2Z\"/>","arrow-right":"<path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/>","volume-2":"<path d=\"M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z\"/><path d=\"M16 9a5 5 0 0 1 0 6\"/><path d=\"M19.364 18.364a9 9 0 0 0 0-12.728\"/>","layers":"<path d=\"m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/>","timer":"<line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\"/><line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\"/><circle cx=\"12\" cy=\"14\" r=\"8\"/>","link":"<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"/><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"/>","flame":"<path d=\"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z\"/>","circle-x":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m15 9-6 6\"/><path d=\"m9 9 6 6\"/>","lock":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>","dices":"<rect width=\"12\" height=\"12\" x=\"2\" y=\"10\" rx=\"2\" ry=\"2\"/><path d=\"m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6\"/><path d=\"M6 18h.01\"/><path d=\"M10 14h.01\"/><path d=\"M15 6h.01\"/><path d=\"M18 9h.01\"/>","circle-alert":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\"/><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\"/>","flag":"<path d=\"M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z\"/><line x1=\"4\" x2=\"4\" y1=\"22\" y2=\"15\"/>","octagon-x":"<path d=\"m15 9-6 6\"/><path d=\"M2.586 16.726A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2h6.624a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586z\"/><path d=\"m9 9 6 6\"/>","square":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/>","alarm-clock":"<circle cx=\"12\" cy=\"13\" r=\"8\"/><path d=\"M12 9v4l2 2\"/><path d=\"M5 3 2 6\"/><path d=\"m22 6-3-3\"/><path d=\"M6.38 18.7 4 21\"/><path d=\"M17.64 18.67 20 21\"/>","file-text":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>","dumbbell":"<path d=\"M14.4 14.4 9.6 9.6\"/><path d=\"M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z\"/><path d=\"m21.5 21.5-1.4-1.4\"/><path d=\"M3.9 3.9 2.5 2.5\"/><path d=\"M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z\"/>","arrow-left":"<path d=\"m12 19-7-7 7-7\"/><path d=\"M19 12H5\"/>","settings":"<path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","volume-x":"<path d=\"M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z\"/><line x1=\"22\" x2=\"16\" y1=\"9\" y2=\"15\"/><line x1=\"16\" x2=\"22\" y1=\"9\" y2=\"15\"/>","package":"<path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\"/><path d=\"M12 22V12\"/><path d=\"m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7\"/><path d=\"m7.5 4.27 9 5.15\"/>","wind":"<path d=\"M12.8 19.6A2 2 0 1 0 14 16H2\"/><path d=\"M17.5 8a2.5 2.5 0 1 1 2 4H2\"/><path d=\"M9.8 4.4A2 2 0 1 1 11 8H2\"/>","lightbulb":"<path d=\"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5\"/><path d=\"M9 18h6\"/><path d=\"M10 22h4\"/>","trash-2":"<path d=\"M3 6h18\"/><path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/><path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/><line x1=\"10\" x2=\"10\" y1=\"11\" y2=\"17\"/><line x1=\"14\" x2=\"14\" y1=\"11\" y2=\"17\"/>","heart":"<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/>","circle":"<circle cx=\"12\" cy=\"12\" r=\"10\"/>","shopping-cart":"<circle cx=\"8\" cy=\"21\" r=\"1\"/><circle cx=\"19\" cy=\"21\" r=\"1\"/><path d=\"M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12\"/>","plane":"<path d=\"M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z\"/>","house":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>","volleyball":"<path d=\"M11.1 7.1a16.55 16.55 0 0 1 10.9 4\"/><path d=\"M12 12a12.6 12.6 0 0 1-8.7 5\"/><path d=\"M16.8 13.6a16.55 16.55 0 0 1-9 7.5\"/><path d=\"M20.7 17a12.8 12.8 0 0 0-8.7-5 13.3 13.3 0 0 1 0-10\"/><path d=\"M6.3 3.8a16.55 16.55 0 0 0 1.9 11.5\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>","cooking-pot":"<path d=\"M2 12h20\"/><path d=\"M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8\"/><path d=\"m4 8 16-4\"/><path d=\"m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8\"/>","briefcase":"<path d=\"M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16\"/><rect width=\"20\" height=\"14\" x=\"2\" y=\"6\" rx=\"2\"/>","school":"<path d=\"M14 22v-4a2 2 0 1 0-4 0v4\"/><path d=\"m18 10 3.447 1.724a1 1 0 0 1 .553.894V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7.382a1 1 0 0 1 .553-.894L6 10\"/><path d=\"M18 5v17\"/><path d=\"m4 6 7.106-3.553a2 2 0 0 1 1.788 0L20 6\"/><path d=\"M6 5v17\"/><circle cx=\"12\" cy=\"9\" r=\"2\"/>","cat":"<path d=\"M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5Z\"/><path d=\"M8 14v.5\"/><path d=\"M16 14v.5\"/><path d=\"M11.25 16.25h1.5L12 17l-.75-.75Z\"/>","handshake":"<path d=\"m11 17 2 2a1 1 0 1 0 3-3\"/><path d=\"m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4\"/><path d=\"m21 3 1 11h-2\"/><path d=\"M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3\"/><path d=\"M3 4h8\"/>","building-2":"<path d=\"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z\"/><path d=\"M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\"/><path d=\"M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2\"/><path d=\"M10 6h4\"/><path d=\"M10 10h4\"/><path d=\"M10 14h4\"/><path d=\"M10 18h4\"/>","stethoscope":"<path d=\"M11 2v2\"/><path d=\"M5 2v2\"/><path d=\"M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1\"/><path d=\"M8 15a6 6 0 0 0 12 0v-3\"/><circle cx=\"20\" cy=\"10\" r=\"2\"/>","luggage":"<path d=\"M6 20a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2\"/><path d=\"M8 18V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v14\"/><path d=\"M10 20h4\"/><circle cx=\"16\" cy=\"20\" r=\"2\"/><circle cx=\"8\" cy=\"20\" r=\"2\"/>","smartphone":"<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/><path d=\"M12 18h.01\"/>","credit-card":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"/><line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\"/>","message-circle":"<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/>","building":"<rect width=\"16\" height=\"20\" x=\"4\" y=\"2\" rx=\"2\" ry=\"2\"/><path d=\"M9 22v-4h6v4\"/><path d=\"M8 6h.01\"/><path d=\"M16 6h.01\"/><path d=\"M12 6h.01\"/><path d=\"M12 10h.01\"/><path d=\"M12 14h.01\"/><path d=\"M16 10h.01\"/><path d=\"M16 14h.01\"/><path d=\"M8 10h.01\"/><path d=\"M8 14h.01\"/>","trending-up":"<polyline points=\"22 7 13.5 15.5 8.5 10.5 2 17\"/><polyline points=\"16 7 22 7 22 13\"/>","microscope":"<path d=\"M6 18h8\"/><path d=\"M3 22h18\"/><path d=\"M14 22a7 7 0 1 0 0-14h-1\"/><path d=\"M9 14h2\"/><path d=\"M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z\"/><path d=\"M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3\"/>","globe":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/>","newspaper":"<path d=\"M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2\"/><path d=\"M18 14h-8\"/><path d=\"M15 18h-5\"/><path d=\"M10 6h8v4h-8V6Z\"/>","chart-line":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"m19 9-5 5-4-4-3 3\"/>","drama":"<path d=\"M10 11h.01\"/><path d=\"M14 6h.01\"/><path d=\"M18 6h.01\"/><path d=\"M6.5 13.1h.01\"/><path d=\"M22 5c0 9-4 12-6 12s-6-3-6-12c0-2 2-3 6-3s6 1 6 3\"/><path d=\"M17.4 9.9c-.8.8-2 .8-2.8 0\"/><path d=\"M10.1 7.1C9 7.2 7.7 7.7 6 8.6c-3.5 2-4.7 3.9-3.7 5.6 4.5 7.8 9.5 8.4 11.2 7.4.9-.5 1.9-2.1 1.9-4.7\"/><path d=\"M9.1 16.5c.3-1.1 1.4-1.7 2.4-1.4\"/>","scale":"<path d=\"m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\"/><path d=\"m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\"/><path d=\"M7 21h10\"/><path d=\"M12 3v18\"/><path d=\"M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2\"/>","book-a":"<path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/><path d=\"m8 13 4-7 4 7\"/><path d=\"M9.1 11h5.7\"/>","spell-check":"<path d=\"m6 16 6-12 6 12\"/><path d=\"M8 12h8\"/><path d=\"m16 20 2 2 4-4\"/>","book-open-text":"<path d=\"M12 7v14\"/><path d=\"M16 12h2\"/><path d=\"M16 8h2\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/><path d=\"M6 12h2\"/><path d=\"M6 8h2\"/>","chevron-right":"<path d=\"m9 18 6-6-6-6\"/>","chevron-left":"<path d=\"m15 18-6-6 6-6\"/>","minus":"<path d=\"M5 12h14\"/>","plus":"<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>","send":"<path d=\"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z\"/><path d=\"m21.854 2.147-10.94 10.939\"/>","play":"<polygon points=\"6 3 20 12 6 21 6 3\"/>","sparkles":"<path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/><path d=\"M20 3v4\"/><path d=\"M22 5h-4\"/><path d=\"M4 17v2\"/><path d=\"M5 18H3\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","x":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>"};
+const ICONS = {"circle-check":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>","loader-circle":"<path d=\"M21 12a9 9 0 1 1-6.219-8.56\"/>","party-popper":"<path d=\"M5.8 11.3 2 22l10.7-3.79\"/><path d=\"M4 3h.01\"/><path d=\"M22 8h.01\"/><path d=\"M15 2h.01\"/><path d=\"M22 20h.01\"/><path d=\"m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10\"/><path d=\"m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17\"/><path d=\"m11 2 .33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7\"/><path d=\"M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z\"/>","graduation-cap":"<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>","smile":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M8 14s1.5 2 4 2 4-2 4-2\"/><line x1=\"9\" x2=\"9.01\" y1=\"9\" y2=\"9\"/><line x1=\"15\" x2=\"15.01\" y1=\"9\" y2=\"9\"/>","gamepad-2":"<line x1=\"6\" x2=\"10\" y1=\"11\" y2=\"11\"/><line x1=\"8\" x2=\"8\" y1=\"9\" y2=\"13\"/><line x1=\"15\" x2=\"15.01\" y1=\"12\" y2=\"12\"/><line x1=\"18\" x2=\"18.01\" y1=\"10\" y2=\"10\"/><path d=\"M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z\"/>","brain":"<path d=\"M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z\"/><path d=\"M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z\"/><path d=\"M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4\"/><path d=\"M17.599 6.5a3 3 0 0 0 .399-1.375\"/><path d=\"M6.003 5.125A3 3 0 0 0 6.401 6.5\"/><path d=\"M3.477 10.896a4 4 0 0 1 .585-.396\"/><path d=\"M19.938 10.5a4 4 0 0 1 .585.396\"/><path d=\"M6 18a4 4 0 0 1-1.967-.516\"/><path d=\"M19.967 17.484A4 4 0 0 1 18 18\"/>","pen-line":"<path d=\"M12 20h9\"/><path d=\"M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z\"/>","rotate-ccw":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/>","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>","flask-conical":"<path d=\"M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2\"/><path d=\"M8.5 2h7\"/><path d=\"M7 16h10\"/>","car":"<path d=\"M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2\"/><circle cx=\"7\" cy=\"17\" r=\"2\"/><path d=\"M9 17h6\"/><circle cx=\"17\" cy=\"17\" r=\"2\"/>","library":"<path d=\"m16 6 4 14\"/><path d=\"M12 6v14\"/><path d=\"M8 8v12\"/><path d=\"M4 4v16\"/>","frown":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M16 16s-1.5-2-4-2-4 2-4 2\"/><line x1=\"9\" x2=\"9.01\" y1=\"9\" y2=\"9\"/><line x1=\"15\" x2=\"15.01\" y1=\"9\" y2=\"9\"/>","book-open":"<path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/>","thumbs-up":"<path d=\"M7 10v12\"/><path d=\"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z\"/>","trophy":"<path d=\"M6 9H4.5a2.5 2.5 0 0 1 0-5H6\"/><path d=\"M18 9h1.5a2.5 2.5 0 0 0 0-5H18\"/><path d=\"M4 22h16\"/><path d=\"M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22\"/><path d=\"M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22\"/><path d=\"M18 2H6v7a6 6 0 0 0 12 0V2Z\"/>","arrow-right":"<path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/>","volume-2":"<path d=\"M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z\"/><path d=\"M16 9a5 5 0 0 1 0 6\"/><path d=\"M19.364 18.364a9 9 0 0 0 0-12.728\"/>","layers":"<path d=\"m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/>","timer":"<line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\"/><line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\"/><circle cx=\"12\" cy=\"14\" r=\"8\"/>","link":"<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"/><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"/>","flame":"<path d=\"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z\"/>","circle-x":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m15 9-6 6\"/><path d=\"m9 9 6 6\"/>","lock":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>","dices":"<rect width=\"12\" height=\"12\" x=\"2\" y=\"10\" rx=\"2\" ry=\"2\"/><path d=\"m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6\"/><path d=\"M6 18h.01\"/><path d=\"M10 14h.01\"/><path d=\"M15 6h.01\"/><path d=\"M18 9h.01\"/>","circle-alert":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\"/><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\"/>","flag":"<path d=\"M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z\"/><line x1=\"4\" x2=\"4\" y1=\"22\" y2=\"15\"/>","octagon-x":"<path d=\"m15 9-6 6\"/><path d=\"M2.586 16.726A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2h6.624a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586z\"/><path d=\"m9 9 6 6\"/>","square":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/>","alarm-clock":"<circle cx=\"12\" cy=\"13\" r=\"8\"/><path d=\"M12 9v4l2 2\"/><path d=\"M5 3 2 6\"/><path d=\"m22 6-3-3\"/><path d=\"M6.38 18.7 4 21\"/><path d=\"M17.64 18.67 20 21\"/>","file-text":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>","dumbbell":"<path d=\"M14.4 14.4 9.6 9.6\"/><path d=\"M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z\"/><path d=\"m21.5 21.5-1.4-1.4\"/><path d=\"M3.9 3.9 2.5 2.5\"/><path d=\"M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z\"/>","arrow-left":"<path d=\"m12 19-7-7 7-7\"/><path d=\"M19 12H5\"/>","settings":"<path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","volume-x":"<path d=\"M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z\"/><line x1=\"22\" x2=\"16\" y1=\"9\" y2=\"15\"/><line x1=\"16\" x2=\"22\" y1=\"9\" y2=\"15\"/>","package":"<path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\"/><path d=\"M12 22V12\"/><path d=\"m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7\"/><path d=\"m7.5 4.27 9 5.15\"/>","wind":"<path d=\"M12.8 19.6A2 2 0 1 0 14 16H2\"/><path d=\"M17.5 8a2.5 2.5 0 1 1 2 4H2\"/><path d=\"M9.8 4.4A2 2 0 1 1 11 8H2\"/>","lightbulb":"<path d=\"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5\"/><path d=\"M9 18h6\"/><path d=\"M10 22h4\"/>","trash-2":"<path d=\"M3 6h18\"/><path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/><path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/><line x1=\"10\" x2=\"10\" y1=\"11\" y2=\"17\"/><line x1=\"14\" x2=\"14\" y1=\"11\" y2=\"17\"/>","heart":"<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/>","circle":"<circle cx=\"12\" cy=\"12\" r=\"10\"/>","shopping-cart":"<circle cx=\"8\" cy=\"21\" r=\"1\"/><circle cx=\"19\" cy=\"21\" r=\"1\"/><path d=\"M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12\"/>","plane":"<path d=\"M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z\"/>","house":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>","volleyball":"<path d=\"M11.1 7.1a16.55 16.55 0 0 1 10.9 4\"/><path d=\"M12 12a12.6 12.6 0 0 1-8.7 5\"/><path d=\"M16.8 13.6a16.55 16.55 0 0 1-9 7.5\"/><path d=\"M20.7 17a12.8 12.8 0 0 0-8.7-5 13.3 13.3 0 0 1 0-10\"/><path d=\"M6.3 3.8a16.55 16.55 0 0 0 1.9 11.5\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>","cooking-pot":"<path d=\"M2 12h20\"/><path d=\"M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8\"/><path d=\"m4 8 16-4\"/><path d=\"m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8\"/>","briefcase":"<path d=\"M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16\"/><rect width=\"20\" height=\"14\" x=\"2\" y=\"6\" rx=\"2\"/>","school":"<path d=\"M14 22v-4a2 2 0 1 0-4 0v4\"/><path d=\"m18 10 3.447 1.724a1 1 0 0 1 .553.894V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7.382a1 1 0 0 1 .553-.894L6 10\"/><path d=\"M18 5v17\"/><path d=\"m4 6 7.106-3.553a2 2 0 0 1 1.788 0L20 6\"/><path d=\"M6 5v17\"/><circle cx=\"12\" cy=\"9\" r=\"2\"/>","cat":"<path d=\"M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5Z\"/><path d=\"M8 14v.5\"/><path d=\"M16 14v.5\"/><path d=\"M11.25 16.25h1.5L12 17l-.75-.75Z\"/>","handshake":"<path d=\"m11 17 2 2a1 1 0 1 0 3-3\"/><path d=\"m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4\"/><path d=\"m21 3 1 11h-2\"/><path d=\"M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3\"/><path d=\"M3 4h8\"/>","building-2":"<path d=\"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z\"/><path d=\"M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\"/><path d=\"M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2\"/><path d=\"M10 6h4\"/><path d=\"M10 10h4\"/><path d=\"M10 14h4\"/><path d=\"M10 18h4\"/>","stethoscope":"<path d=\"M11 2v2\"/><path d=\"M5 2v2\"/><path d=\"M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1\"/><path d=\"M8 15a6 6 0 0 0 12 0v-3\"/><circle cx=\"20\" cy=\"10\" r=\"2\"/>","luggage":"<path d=\"M6 20a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2\"/><path d=\"M8 18V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v14\"/><path d=\"M10 20h4\"/><circle cx=\"16\" cy=\"20\" r=\"2\"/><circle cx=\"8\" cy=\"20\" r=\"2\"/>","smartphone":"<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/><path d=\"M12 18h.01\"/>","credit-card":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"/><line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\"/>","message-circle":"<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/>","building":"<rect width=\"16\" height=\"20\" x=\"4\" y=\"2\" rx=\"2\" ry=\"2\"/><path d=\"M9 22v-4h6v4\"/><path d=\"M8 6h.01\"/><path d=\"M16 6h.01\"/><path d=\"M12 6h.01\"/><path d=\"M12 10h.01\"/><path d=\"M12 14h.01\"/><path d=\"M16 10h.01\"/><path d=\"M16 14h.01\"/><path d=\"M8 10h.01\"/><path d=\"M8 14h.01\"/>","trending-up":"<polyline points=\"22 7 13.5 15.5 8.5 10.5 2 17\"/><polyline points=\"16 7 22 7 22 13\"/>","microscope":"<path d=\"M6 18h8\"/><path d=\"M3 22h18\"/><path d=\"M14 22a7 7 0 1 0 0-14h-1\"/><path d=\"M9 14h2\"/><path d=\"M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z\"/><path d=\"M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3\"/>","globe":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/>","newspaper":"<path d=\"M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2\"/><path d=\"M18 14h-8\"/><path d=\"M15 18h-5\"/><path d=\"M10 6h8v4h-8V6Z\"/>","chart-line":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"m19 9-5 5-4-4-3 3\"/>","drama":"<path d=\"M10 11h.01\"/><path d=\"M14 6h.01\"/><path d=\"M18 6h.01\"/><path d=\"M6.5 13.1h.01\"/><path d=\"M22 5c0 9-4 12-6 12s-6-3-6-12c0-2 2-3 6-3s6 1 6 3\"/><path d=\"M17.4 9.9c-.8.8-2 .8-2.8 0\"/><path d=\"M10.1 7.1C9 7.2 7.7 7.7 6 8.6c-3.5 2-4.7 3.9-3.7 5.6 4.5 7.8 9.5 8.4 11.2 7.4.9-.5 1.9-2.1 1.9-4.7\"/><path d=\"M9.1 16.5c.3-1.1 1.4-1.7 2.4-1.4\"/>","scale":"<path d=\"m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\"/><path d=\"m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\"/><path d=\"M7 21h10\"/><path d=\"M12 3v18\"/><path d=\"M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2\"/>","book-a":"<path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/><path d=\"m8 13 4-7 4 7\"/><path d=\"M9.1 11h5.7\"/>","spell-check":"<path d=\"m6 16 6-12 6 12\"/><path d=\"M8 12h8\"/><path d=\"m16 20 2 2 4-4\"/>","book-open-text":"<path d=\"M12 7v14\"/><path d=\"M16 12h2\"/><path d=\"M16 8h2\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/><path d=\"M6 12h2\"/><path d=\"M6 8h2\"/>","chevron-right":"<path d=\"m9 18 6-6-6-6\"/>","chevron-left":"<path d=\"m15 18-6-6 6-6\"/>","minus":"<path d=\"M5 12h14\"/>","plus":"<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>","send":"<path d=\"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z\"/><path d=\"m21.854 2.147-10.94 10.939\"/>","play":"<polygon points=\"6 3 20 12 6 21 6 3\"/>","sparkles":"<path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/><path d=\"M20 3v4\"/><path d=\"M22 5h-4\"/><path d=\"M4 17v2\"/><path d=\"M5 18H3\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","x":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>","headphones":"<path d=\"M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3\"/>"};
 const ic = (name, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
 /** Matnlardagi emojilar o'rniga chiziqli ikonka (null — emoji olib tashlanadi). */
 const EMOJI_IC = {
   "✅": ["circle-check", "c-ok"], "⭐": ["star", "c-star"], "⏳": ["spinner"], "🎉": ["party-popper"], "🎓": ["graduation-cap"],
   "🙂": null, "👋": null, "🎮": ["gamepad-2"], "🧠": ["brain"], "✍": ["pen-line"], "🔁": ["rotate-ccw"], "👤": ["user"], "🧪": ["flask-conical"],
   "🚗": ["car"], "📚": ["library"], "😔": ["frown"], "📖": ["book-open"], "👍": ["thumbs-up"], "🏆": ["trophy", "c-star"], "➡": ["arrow-right"],
-  "🔊": ["volume-2"], "🃏": ["layers"], "⏱": ["timer"], "🔗": ["link"], "🔥": ["flame", "c-fire"], "❌": ["circle-x", "c-bad"], "🔒": ["lock"],
+  "🔊": ["volume-2"], "🃏": ["layers"], "⏱": ["timer"], "🔗": ["link"], "🎧": ["headphones"], "🔥": ["flame", "c-fire"], "❌": ["circle-x", "c-bad"], "🔒": ["lock"],
   "🎲": ["dices"], "🟠": ["circle-alert", "c-warn"], "🏁": ["flag"], "💥": ["octagon-x", "c-bad"], "⏹": ["square"], "📘": ["book-a"],
   "📗": ["spell-check"], "📙": ["book-open-text"], "⏰": ["alarm-clock"], "📄": ["file-text"], "💪": ["dumbbell"], "⬅": ["arrow-left"],
   "⚙": ["settings"], "🔇": ["volume-x"], "📦": ["package"], "💨": ["wind"], "💡": ["lightbulb"], "🗑": ["trash-2"], "❤": ["heart", "c-bad fill"],
@@ -628,6 +653,7 @@ const state = {
   prefetching: false,
   gen: null,         // yozilayotgan hikoya so'rovi (To'xtatish uchun)
   done: new Set(),   // shu safar oxirigacha o'qilgan hikoyalar (ball bir marta beriladi)
+  daily: null,       // "Bugungi 5 daqiqa": { step: 1 hikoya | 2 mashq | 3 takrorlash, storyId }
 };
 
 // ---------------- yordamchilar ----------------
@@ -682,8 +708,10 @@ const audio = new Audio();
 let speakingBtn = null;
 const resetBtn = () => { if (speakingBtn) { speakingBtn.innerHTML = speakingBtn.dataset.label || ic("volume-2"); speakingBtn.disabled = false; speakingBtn = null; } };
 audio.onplaying = resetBtn;
-audio.onerror = () => { resetBtn(); showSheet(L.noVoice); };
-function speak(text, lang, btn) {
+audio.onerror = () => { resetBtn(); if (speakFail) speakFail(); else showSheet(L.noVoice); };
+let speakFail = null; // ovoz chiqmasa nima qilish (tinglash mashqida — so'z yozib ko'rsatiladi)
+function speak(text, lang, btn, auto = false, onFail = null) {
+  speakFail = onFail;
   if (!text) return;
   const v = voiceFor(lang);
   if (v && typeof SpeechSynthesisUtterance !== "undefined") {
@@ -697,7 +725,13 @@ function speak(text, lang, btn) {
   resetBtn();
   if (btn) { btn.dataset.label = btn.dataset.label || btn.innerHTML; speakingBtn = btn; btn.innerHTML = LOADER; btn.disabled = true; }
   audio.src = `/api/tts?lang=${lang}&text=${encodeURIComponent(text.slice(0, 300))}&init=${encodeURIComponent(tg.initData)}`;
-  audio.play().catch((e) => { if (e?.name !== "AbortError") { resetBtn(); showSheet(L.noVoice); } });
+  // o'zi ijro etilganda (tugma bosilmasdan) brauzer ruxsat bermasligi mumkin — unda xato ko'rsatilmaydi, tugma bor
+  audio.play().catch((e) => {
+    if (e?.name === "AbortError") return;
+    resetBtn();
+    if (auto && e?.name === "NotAllowedError") return; // tugma bosilganda ijro etiladi
+    if (speakFail) speakFail(); else showSheet(L.noVoice);
+  });
 }
 const speakBtn = (id) => `<button id="${id}" aria-label="listen">${esc(L.listen)}</button>`;
 
@@ -715,6 +749,7 @@ $tabs.onclick = (e) => {
   haptic();
   // "Hikoya" qayta bosilsa — o'qilayotgan hikoyadan mavzu tanlashga
   if (id === "story" && state.tab === "story" && state.story) { state.story = null; }
+  state.daily = null; // menyu orqali boshqa bo'limga o'tildi — "Bugungi 5 daqiqa" to'xtaydi
   openTab(id);
 };
 function openTab(id) {
@@ -754,6 +789,8 @@ async function pickerView() {
   $app.innerHTML = `
     <div class="hero"><div class="eyebrow">${ic("flame", "c-fire")}${me.streak} ${esc(L.streak)}</div>
       <h1>${esc(L.hello(me.name))}<br>${esc(L.pickTopic)}</h1></div>
+    <button class="daily" id="daily"><span class="gi">${ic(dailyDoneToday() ? "circle-check" : "timer")}</span>
+      <span class="grow"><b>${esc(L.dailyT)}</b><span class="hint">${esc(dailyDoneToday() ? L.dailyAgain : L.dailyD)}</span></span>${ic("chevron-right")}</button>
     ${cont}
     <h2>${esc(L.topicsT)}</h2>
     <div class="hscroll" id="chips">
@@ -766,6 +803,7 @@ async function pickerView() {
     <div id="recent" class="list"><p class="hint" style="text-align:center;padding:16px 0;margin:0">⏳</p></div>
     <div class="stats3"><div><b>${esc(me.prefs.level)}</b><span>${esc(L.lvlShort)}</span></div><div><b>${me.words?.total ?? 0}</b><span>${esc(L.statWords)}</span></div><div><b>${me.totalDays ?? 0}</b><span>${esc(L.statDays)}</span></div></div>`;
   document.getElementById("cont")?.addEventListener("click", () => { haptic(); readerView(); });
+  document.getElementById("daily").onclick = () => { haptic(); newStory(null, true); };
   document.getElementById("chips").onclick = (e) => {
     const b = e.target.closest("[data-i]"); if (!b) return;
     const i = Number(b.dataset.i);
@@ -818,7 +856,8 @@ async function prefetch() {
 }
 
 /** Yangi hikoya: tasodifiy bo'lsa va tayyori bo'lsa — darhol, aks holda shu yerda yoziladi. */
-async function newStory(topic) {
+async function newStory(topic, daily = false) {
+  state.daily = daily ? { step: 1, storyId: null } : null;
   if (!topic && state.next && state.next.key === prefsKey()) {
     const s = state.next.story;
     state.next = null;
@@ -843,7 +882,7 @@ async function newStory(topic) {
     if (state.tab !== "story") return;
     $app.innerHTML = `<div class="center"><p>${esc(e.status === 503 ? L.busy : L.error)}</p>
       <button id="retry">${esc(L.retry)}</button><p><button class="ghost" id="back">${esc(L.otherTopic)}</button></p></div>`;
-    document.getElementById("retry").onclick = () => newStory(topic);
+    document.getElementById("retry").onclick = () => newStory(topic, daily);
     document.getElementById("back").onclick = () => pickerView();
   }
 }
@@ -896,7 +935,8 @@ function readerView() {
     <p class="hint" style="text-align:center;margin:4px 0 0" id="slideHint">${esc(L.slide)}</p>
     <div id="end" class="done hidden">
       <div class="big">${esc(L.doneTitle)}</div><div class="hint">${esc(L.doneText)}</div>
-      <button class="wide" id="quiz" style="margin-top:16px">${esc(L.quizBtn)}</button>
+      ${state.daily?.step === 1 ? `<button class="wide" id="dnext" style="margin-top:16px">${esc(L.dailyNext(2))}</button>` : ""}
+      <button class="wide${state.daily?.step === 1 ? " btn2" : ""}" id="quiz" style="margin-top:16px">${esc(L.quizBtn)}</button>
       <button class="wide btn2" id="practice">${esc(L.practice)}</button>
       <button class="wide btn2" id="more">${esc(state.topic ? L.moreTopic : L.nextStory)}</button>
       <button class="wide btn2" id="other">${esc(L.otherTopic)}</button>
@@ -947,6 +987,7 @@ function readerView() {
   document.getElementById("minus").onclick = () => setCut(cut - step);
   document.getElementById("practice").onclick = () => { state.tab = "practice"; renderTabs(); practiceHub(story.id); };
   document.getElementById("quiz").onclick = () => quizView(story);
+  document.getElementById("dnext")?.addEventListener("click", () => { if (state.daily) { state.daily.storyId = story.id; dailyNext(); } });
   document.getElementById("more").onclick = () => newStory(state.topic);
   document.getElementById("other").onclick = () => { state.story = null; pickerView(); setBack(null); };
   $text.onclick = (e) => {
@@ -1026,9 +1067,11 @@ async function practiceHub(storyId = null) {
   $app.innerHTML = `<h1>${esc(L.practiceTitle)}</h1>
     <p class="hint">${esc(storyId ? L.practiceStory(n) : L.practiceFrom(n))}${storyId ? ` · <a href="#" id="allw">${esc(L.allWords2)}</a>` : ""}</p>
     <button class="gamecard" id="gM"><span class="gi" style="background:var(--t2)">${ic("link")}</span><span><b>${esc(L.gMatch.slice(3))}</b><span class="hint">${esc(L.gMatchD)}</span></span></button>
+    <button class="gamecard" id="gL"><span class="gi" style="background:var(--t5)">${ic("headphones")}</span><span><b>${esc(L.gListen.slice(3))}</b><span class="hint">${esc(L.gListenD)}</span></span></button>
     <button class="gamecard" id="gC"${prac.info.withSentence < 2 ? " disabled" : ""}><span class="gi" style="background:var(--t3)">${ic("pen-line")}</span><span><b>${esc(L.gCloze.slice(3))}</b><span class="hint">${esc(L.gClozeD)}</span></span></button>
     <button class="gamecard" id="gR"><span class="gi" style="background:var(--t1)">${ic("car")}</span><span><b>${esc(L.gCar.slice(3))}</b><span class="hint">${esc(L.gCarD)}</span></span></button>`;
   document.getElementById("gM").onclick = () => startGame("match");
+  document.getElementById("gL").onclick = () => startGame("listen");
   document.getElementById("gC").onclick = () => startGame("cloze");
   document.getElementById("gR").onclick = () => startGame("car");
   document.getElementById("allw")?.addEventListener("click", (e) => { e.preventDefault(); practiceHub(null); });
@@ -1039,8 +1082,12 @@ async function startGame(game) {
   $app.innerHTML = `<p class="center hint">⏳</p>`;
   let g;
   try { g = await api("POST", "", { action: "gameStart", game, story: prac.storyId }); }
-  catch (e) { showSheet(e.status === 409 ? L.tooShort : L.error); return practiceHub(prac.storyId); }
-  ({ match: matchGame, cloze: clozeGame, car: carGame })[game](g);
+  catch (e) {
+    if (state.daily) return dailyNext(); // bu mashq uchun so'z yetmadi — keyingi qadamga
+    showSheet(e.status === 409 ? L.tooShort : L.error); return practiceHub(prac.storyId);
+  }
+  if (g.target) prac.target = g.target;
+  ({ match: matchGame, listen: matchGame, cloze: clozeGame, car: carGame })[game]({ ...g, game });
 }
 const check = (g, body) => api("POST", "", { action: "gameCheck", sid: g.sid, ...body });
 
@@ -1053,44 +1100,81 @@ async function gameOver(g, title) {
   if (!r) { showSheet(L.error); return practiceHub(prac.storyId); }
   refreshMe();
   if (r.xp) showXp(r.xp);
-  if (r.levelUp) return levelUpView(r.levelUp);
+  if (r.levelUp) { state.daily = null; return levelUpView(r.levelUp); }
   const pct = r.total ? r.score / r.total : 0;
   haptic(pct >= 0.7 ? "success" : "warning");
   $app.innerHTML = `<div class="card endcard" style="margin-top:10vh"><div class="big">${esc(title || verdict(pct))}</div>
     <p style="font-size:20px">${esc(L.result(r.score, r.total))}</p>${r.mistakes ? `<p class="hint">${esc(L.mistakes(r.mistakes))}</p>` : ""}
-    <button class="wide" id="again">${esc(L.playAgain)}</button>
-    <button class="wide btn2" id="other">${esc(L.otherGame)}</button></div>`;
+    ${state.daily ? `<p class="hint">${esc(L.dailyStep(state.daily.step))}</p><button class="wide" id="dnext">${esc(L.dailyNext(state.daily.step + 1))}</button>
+      <button class="wide btn2" id="dexit">${esc(L.dailyExit)}</button></div>`
+    : `<button class="wide" id="again">${esc(L.playAgain)}</button>
+    <button class="wide btn2" id="other">${esc(L.otherGame)}</button></div>`}`;
+  if (state.daily) {
+    document.getElementById("dnext").onclick = () => dailyNext();
+    document.getElementById("dexit").onclick = () => { state.daily = null; practiceHub(prac.storyId); };
+    return;
+  }
   document.getElementById("again").onclick = () => startGame(g.game);
   document.getElementById("other").onclick = () => practiceHub(prac.storyId);
 }
 const verdict = (pct) => pct >= 0.85 ? L.great : pct >= 0.5 ? L.good : L.again;
 function speakQuiet(text) { if (voiceFor(prac.target)) speak(text, prac.target); }
 
-// ---------- 🔗 1) Tarjimani topish: chapda 1 ta so'z, o'ngda 5 ta variant ----------
+// ---------- ⏱ Bugungi 5 daqiqa: hikoya → shu hikoya so'zlari bilan mashq → takrorlash ----------
+const todayKey = () => new Date().toLocaleDateString("en-CA");
+function dailyDoneToday() { try { return localStorage.getItem("dailyDone") === todayKey(); } catch { return false; } }
+function dailyNext() {
+  const d = state.daily; if (!d) return;
+  d.step++;
+  if (d.step === 2) { state.tab = "practice"; renderTabs(); prac.storyId = d.storyId; return startGame("match"); }
+  if (d.step === 3) { prac.storyId = null; return startGame("listen"); } // saqlangan va oxirgi so'zlar, vaqti kelganlari birinchi
+  dailyDone();
+}
+async function dailyDone() {
+  state.daily = null;
+  try { localStorage.setItem("dailyDone", todayKey()); } catch {}
+  haptic("success");
+  await refreshMe();
+  setBack(null);
+  $app.innerHTML = `<div class="card endcard" style="margin-top:8vh"><div class="confetti">🎉</div>
+    <div class="big">${esc(L.dailyWin)}</div><p class="hint">${esc(L.dailyWinText)}</p>
+    ${state.me?.streak ? `<p style="font-size:18px">${ic("flame", "c-fire")} ${state.me.streak} ${esc(L.streak)}</p>` : ""}
+    <button class="wide" id="home">${esc(L.dailyHome)}</button></div>`;
+  document.getElementById("home").onclick = () => { state.story = null; openTab("story"); };
+}
+
+// ---------- 🔗 1) Tarjimani topish / 🎧 Tinglab top ----------
+// match: chapda 1 ta so'z, o'ngda 5 ta variant. listen: so'z ovoz bilan aytiladi, 4 ta variantdan ma'nosini topish.
 // Har savolga bitta urinish: xato bo'lsa — xato deyiladi, to'g'risi ko'rsatiladi va keyingi savolga o'tiladi.
 // Xato topilgan so'zlar oxirida (variantlar aralashtirilib) qayta so'raladi — hammasi to'g'ri topilgach o'yin tugaydi.
 function matchGame(g) {
   setBack(() => practiceHub(prac.storyId));
+  const listen = g.game === "listen";
   const qs = g.qs, total = qs.length;
-  const queue = qs.map((_, i) => i);
-  const missed = new Set(); // hozirgi aylanada xato topilganlar
-  let solved = 0, retry = false;
+  const rq = retryQueue(total);
   const mix = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   function ask() {
     window.scrollTo(0, 0);
-    if (!queue.length) {
-      if (!missed.size) return gameOver(g);
-      // birinchi aylana tugadi — xatolar qayta so'raladi
-      queue.push(...missed); missed.clear(); retry = true;
-    }
-    const it = qs[queue[0]];
+    const k = rq.next();
+    if (k === null) return gameOver(g);
+    const it = qs[k];
     // takrorda variantlar boshqa tartibda — javobni joyidan eslab qolib bo'lmasin (server asl tartib raqamini tekshiradi)
-    const order = retry ? mix(it.options.map((_, k) => k)) : it.options.map((_, k) => k);
-    $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.gMatch)}</h1><span class="hint">${solved}/${total}</span></div>
-      <div class="pbar"><div style="width:${(solved / total) * 100}%"></div></div>
-      ${retry ? `<p class="hint mretry">${esc(L.retryRound(queue.length))}</p>` : ""}
-      <div class="mq"><div class="mword">${esc(it.src)}</div>
-        <div class="mopts" id="opts">${order.map((k) => `<button class="opt" data-k="${k}">${esc(it.options[k])}</button>`).join("")}</div></div>`;
+    const order = rq.retry ? mix(it.options.map((_, j) => j)) : it.options.map((_, j) => j);
+    const opts = order.map((j) => `<button class="opt" data-k="${j}">${esc(it.options[j])}</button>`).join("");
+    $app.innerHTML = `<div class="row"><h1 class="grow">${esc(listen ? L.gListen : L.gMatch)}</h1><span class="hint">${rq.solved}/${total}</span></div>
+      <div class="pbar"><div style="width:${(rq.solved / total) * 100}%"></div></div>
+      ${rq.retry ? `<p class="hint mretry">${esc(L.retryRound(rq.left))}</p>` : ""}
+      ${listen
+        ? `<div class="lq"><button class="lsay" id="say" aria-label="${esc(L.listen)}">${ic("volume-2")}</button>
+            <div class="lword" id="lword">${esc(L.listenHint)}</div></div><div class="lopts" id="opts">${opts}</div>`
+        : `<div class="mq"><div class="mword">${esc(it.src)}</div><div class="mopts" id="opts">${opts}</div></div>`}`;
+    if (listen) {
+      // ovoz chiqmasa (qurilmada ovoz yo'q, server band) — mashq to'xtab qolmasin: so'z yozib ko'rsatiladi
+      const noVoice = () => { const w = document.getElementById("lword"); if (w && !w.classList.contains("shown")) { w.textContent = it.say; w.classList.add("shown"); } };
+      const say = (auto) => speak(it.say, prac.target, null, auto, noVoice);
+      document.getElementById("say").onclick = () => { haptic(); say(false); };
+      setTimeout(() => say(true), 250);
+    }
     let busy = false;
     document.getElementById("opts").onclick = async (e) => {
       const b = e.target.closest(".opt");
@@ -1100,17 +1184,17 @@ function matchGame(g) {
       try { r = await check(g, { id: it.id, choice: Number(b.dataset.k) }); } catch { busy = false; return showSheet(L.error); }
       const all = document.querySelectorAll("#opts .opt");
       all.forEach((x) => (x.disabled = true));
-      queue.shift();
+      rq.done(r.ok);
+      if (listen) { const w = document.getElementById("lword"); w.textContent = it.say; w.classList.add("shown"); }
       if (r.ok) {
-        b.classList.add("ok"); haptic("success"); speakQuiet(b.textContent);
-        solved++;
-        setTimeout(ask, 650);
+        b.classList.add("ok"); haptic("success");
+        speakQuiet(listen ? it.say : b.textContent);
+        setTimeout(ask, listen ? 1100 : 650);
       } else {
         haptic("error");
         b.classList.add("bad", "shake");
         all.forEach((x) => { if (Number(x.dataset.k) === r.answer) x.classList.add("ok"); });
-        missed.add(it.id);
-        setTimeout(ask, 1600);
+        setTimeout(ask, 1800);
       }
     };
   }
@@ -1118,16 +1202,19 @@ function matchGame(g) {
 }
 
 // ---------- ✍️ 2) Gapni to'ldirish (yozish) ----------
+// Bo'sh joyda birinchi harf va harflar soni ko'rinadi. Xato yozilgan so'zlar oxirida qayta so'raladi.
 function clozeGame(g) {
   setBack(() => practiceHub(prac.storyId));
-  const qs = g.qs;
-  let q = 0;
+  const qs = g.qs, total = qs.length;
+  const rq = retryQueue(qs.length);
   function ask() {
     window.scrollTo(0, 0);
-    if (q >= qs.length) return gameOver(g);
-    const it = qs[q];
-    $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.gCloze)}</h1><span class="hint">${q + 1}/${qs.length}</span></div>
-      <div class="pbar"><div style="width:${(q / qs.length) * 100}%"></div></div>
+    const k = rq.next();
+    if (k === null) return gameOver(g);
+    const it = qs[k];
+    $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.gCloze)}</h1><span class="hint">${rq.solved}/${total}</span></div>
+      <div class="pbar"><div style="width:${(rq.solved / total) * 100}%"></div></div>
+      ${rq.retry ? `<p class="hint mretry">${esc(L.retryRound(rq.left))}</p>` : ""}
       <div class="card"><p class="hint" style="margin-top:0">${esc(L.clozeHint)}</p>
         <div class="cloze">${esc(it.before)}<span class="blank" id="blank">${esc(it.hint || "?")}</span>${esc(it.after)}</div>
         <p style="margin-bottom:0">${esc(L.meaning)} <span class="chipw">${esc(it.src)}</span></p></div>
@@ -1137,6 +1224,7 @@ function clozeGame(g) {
     const $ans = document.getElementById("ans");
     setTimeout(() => $ans.focus(), 100);
     let state2 = "ask"; // ask -> wait -> done
+    const next = () => ask();
     const submit = async (text) => {
       if (state2 !== "ask") return; state2 = "wait";
       $ans.disabled = true;
@@ -1144,23 +1232,46 @@ function clozeGame(g) {
       try { r = await check(g, { id: it.id, answer: text }); } catch { state2 = "ask"; $ans.disabled = false; return showSheet(L.error); }
       state2 = "done";
       const ok = r.result === "ok";
+      rq.done(r.result !== "wrong");
       haptic(ok ? "success" : r.result === "close" ? "warning" : "error");
       const blank = document.getElementById("blank");
       blank.textContent = r.answer; blank.classList.add("shown");
       blank.style.color = ok ? "var(--ok)" : r.result === "close" ? "#f08c00" : "var(--bad)";
-      document.getElementById("fb").innerHTML = `<div class="fb ${r.result}">${esc(ok ? L.correct : r.result === "close" ? L.close(r.answer) : L.wrongAns(r.answer))}</div>`;
+      document.getElementById("fb").innerHTML = `<div class="fb ${r.result}">${esc(ok ? L.correct : r.result === "close" ? L.close(r.answer) : L.wrongAns(r.answer) + " · " + L.willRepeat)}</div>`;
       if (ok || r.result === "close") speakQuiet(r.answer);
       document.getElementById("skip").classList.add("hidden");
       const go = document.getElementById("go");
       go.style.gridColumn = "1 / -1"; // "Bilmayman" yashirildi — tugma butun kenglikda
-      go.textContent = L.nextQ; go.onclick = () => { q++; ask(); };
+      go.textContent = L.nextQ; go.onclick = next;
       go.focus();
     };
     document.getElementById("go").onclick = () => { if ($ans.value.trim()) submit($ans.value); };
-    $ans.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); if (state2 === "done") { q++; ask(); } else if ($ans.value.trim()) submit($ans.value); } };
+    $ans.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); if (state2 === "done") next(); else if ($ans.value.trim()) submit($ans.value); } };
     document.getElementById("skip").onclick = () => submit("");
   }
   ask();
+}
+
+/**
+ * Savollar navbati: avval hammasi bir marta, keyin xato qilinganlari (yana xato bo'lsa — yana oxiriga),
+ * hammasi to'g'ri topilgach next() null qaytaradi.
+ */
+function retryQueue(n) {
+  const queue = Array.from({ length: n }, (_, i) => i), missed = [];
+  let cur = null;
+  const q = {
+    solved: 0, retry: false,
+    get left() { return queue.length + (cur !== null ? 1 : 0); },
+    get finished() { return !queue.length && !missed.length && cur === null; },
+    next() {
+      if (!queue.length && missed.length) { queue.push(...missed.splice(0)); q.retry = true; }
+      cur = queue.length ? queue.shift() : null;
+      return cur;
+    },
+    /** Joriy savolga javob: to'g'ri bo'lsa yechildi, aks holda oxirida qaytadi. */
+    done(ok) { if (cur === null) return; if (ok) q.solved++; else missed.push(cur); cur = null; },
+  };
+  return q;
 }
 
 // ---------- 🚗 3) Mashina poygasi: eng qiyin so'zlar (yuqoridan ko'rinish) ----------
@@ -1211,7 +1322,8 @@ const CRATE = `<svg viewBox="0 0 50 50" aria-hidden="true">
 function carGame(g) {
   const qs = g.qs;
   const LANES = ["35.5%", "64.5%"];
-  let lives = 3, idx = 0, raf = 0, speed = 150, off = 0, last = 0, running = false, asking = false, busy = false, lane = 1, crateY = -80, dist = 0, k = 1;
+  const rq = retryQueue(qs.length); // xato yozilgan so'zlar oxirida yana qutidan chiqadi
+  let lives = 3, cur = 0, raf = 0, speed = 150, off = 0, last = 0, running = false, asking = false, busy = false, lane = 1, crateY = -80, dist = 0, k = 1;
   const vv = window.visualViewport;
   // Klaviatura ochilganda telefon sahifani yuqoriga suradi — o'yinni ko'rinib turgan maydonga mahkamlaymiz:
   // oyna siljimaydi, faqat kichrayadi, javob maydoni esa doim klaviatura ustida turadi.
@@ -1288,6 +1400,7 @@ function carGame(g) {
   }
   function drive() { running = true; last = 0; $scene.classList.add("run"); }
   function spawn() {
+    cur = rq.next();
     const nl = Math.random() < 0.5 ? 0 : 1;
     dist = $scene.clientHeight - 170 * k + 70;
     $box.className = "crate"; $box.innerHTML = CRATE; $box.style.left = LANES[nl];
@@ -1306,13 +1419,13 @@ function carGame(g) {
     }
   }
   function reach() {
-    const it = qs[idx];
+    const it = qs[cur];
     asking = true; haptic("warning");
     $box.classList.add("open"); chips();
     const dx = (parseFloat(LANES[lane]) - 50) / 100 * $scene.clientWidth;
     $card.style.setProperty("--dx", `${dx}px`);
     $card.className = "wcard";
-    $card.innerHTML = `<div class="caps">${ic("package")}${esc(L.carType)}</div><div class="ww">${esc(it.src)}</div><div class="wa" id="wa"></div>`;
+    $card.innerHTML = `<div class="caps">${rq.retry ? `${ic("rotate-ccw")}${esc(L.carRetry)}` : `${ic("package")}${esc(L.carType)}`}</div><div class="ww">${esc(it.src)}</div><div class="wa" id="wa"></div>`;
     void $card.offsetWidth; $card.classList.add("show");
     $ans.value = "";
     if (document.activeElement !== $ans) $ans.focus({ preventScroll: true });
@@ -1320,7 +1433,7 @@ function carGame(g) {
   async function submit() {
     if (!asking || busy || !$ans.value.trim()) return;
     busy = true;
-    const it = qs[idx];
+    const it = qs[cur];
     let r;
     try { r = await check(g, { id: it.id, answer: $ans.value }); } catch { busy = false; return showSheet(L.error); }
     busy = false; asking = false;
@@ -1334,13 +1447,13 @@ function carGame(g) {
       $car.classList.remove("bump", "steer-l", "steer-r"); void $car.offsetWidth; $car.classList.add("bump");
       const f = document.getElementById("flash"); f.classList.remove("on"); void f.offsetWidth; f.classList.add("on");
     }
-    idx++;
-    document.getElementById("boxn").textContent = idx;
+    rq.done(ok);
+    document.getElementById("boxn").textContent = rq.solved;
     setTimeout(() => {
       $card.classList.add("leave"); $box.classList.add("gone");
       setTimeout(() => {
         if (lives <= 0) { stop(); return gameOver(g, L.carOver); }
-        if (idx >= qs.length) { stop(); return gameOver(g, L.carWin); }
+        if (rq.finished) { stop(); return gameOver(g, L.carWin); }
         $card.className = "wcard"; spawn(); speed *= 1.07; drive();
       }, 380);
     }, ok ? 1000 : 1800);
