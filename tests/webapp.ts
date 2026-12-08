@@ -1157,4 +1157,22 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   assert.equal((await post({ action: "liveState", sid: mJ.sid })).status, 404, "boshqaning sessiyasi");
 }
 
+// ---- ⭐ saqlangan so'zlar takrorlashi: yordamchi so'zlar ham kirsin ----
+{
+  // "va", "I" kabi yordamchi so'zlar va tarjimasi o'zi bilan bir xil so'z ham saqlangan bo'lsa — takrorlashga kirsin
+  // (avval ular mashqdan chiqarib tashlanardi: raqam "2 ta so'z" deb turar, karta esa ochilmasdi)
+  const W = await import("../lib/words.js");
+  for (const w of await W.dueWords(555, 50)) await W.reviewWord(555, w.id, true);
+  for (const [tr, src] of [["and", "va"], ["I", "men"], ["taxi", "taxi"]]) await W.saveWord({ chatId: 555, base: "uz", target: "en", tr, src, storyId: "o5", example: "", exampleTr: "" });
+  const me3: any = await (await GET(req("GET", "action=me"))).json();
+  assert.equal(me3.words.due, 3);
+  const g3: any = await (await POST(req("POST", "", { action: "gameStart", game: "review", mode: "saved" }))).json();
+  assert.equal(g3.qs?.length, 3, "yordamchi so'zlar ham takrorlanadi");
+  const s3: any = await loadSession(555, "game", g3.sid);
+  for (let i = 0; i < g3.qs.length; i++) await chk({ sid: g3.sid, id: i, answer: s3.data.items[i].tr });
+  await endG(g3.sid);
+  const me4: any = await (await GET(req("GET", "action=me"))).json();
+  assert.equal(me4.words.due, 0, "takrorlangach raqam yo'qoladi");
+}
+
 console.log("✅ webapp test o'tdi");

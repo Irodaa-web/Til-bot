@@ -297,7 +297,7 @@ export async function POST(request: Request): Promise<Response> {
     const savedMode = body.game === "review" && body.mode === "saved";
     if (savedMode) {
       // ⭐ takrorlash vaqti kelgan saqlangan so'zlar — natija takrorlash jadvaliga yoziladi (wordId)
-      items = itemsFromWords(await dueWords(user.id, 10));
+      items = itemsFromWords(await dueWords(user.id, 10), true);
     } else if (body.game === "review") {
       // 🔁 qiyin so'zlar: o'quvchining aniqligiga qarab 6–10 ta eng qiyin so'z
       const ws = await weakStatus(user.id, prefs.target);

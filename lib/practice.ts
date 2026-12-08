@@ -80,9 +80,13 @@ export function itemsFromStory(story: Story): PracticeItem[] {
   return out;
 }
 
-export function itemsFromWords(words: Word[]): PracticeItem[] {
+/**
+ * Saqlangan so'zlardan mashq. `all` — ⭐ takrorlash: o'quvchi o'zi saqlagan har bir so'z (qisqa yoki "va", "I" kabi
+ * yordamchi so'z bo'lsa ham) takrorlanadi, aks holda u vaqti kelgan bo'lib qolaveradi va raqam hech qachon tushmaydi.
+ */
+export function itemsFromWords(words: Word[], all = false): PracticeItem[] {
   return words
-    .filter((w) => usable(w.tr, w.src))
+    .filter((w) => (all ? /\p{L}/u.test(w.tr) && /\p{L}/u.test(w.src) : usable(w.tr, w.src)))
     .map((w) => ({
       key: norm(w.tr), tr: w.tr, src: w.src, hard: 0.7, wordId: w.id, saved: true, lemma: lemmaOf(w.tr),
       sentence: w.exampleTr && containsWord(w.exampleTr, w.tr) ? w.exampleTr : undefined,
