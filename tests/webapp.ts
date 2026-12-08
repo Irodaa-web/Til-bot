@@ -1157,6 +1157,112 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   assert.equal((await post({ action: "liveState", sid: mJ.sid })).status, 404, "boshqaning sessiyasi");
 }
 
+// ---- 👋 do'st bilan jonli duel: xona (kod + havola), ikkalasi ham shu yerda bo'lganda boshlanadi, "Yana" ----
+{
+  const LV = await import("../lib/live.js");
+  const C = await import("../lib/coins.js");
+  const { saveSession } = await import("../lib/sessions.js");
+  const p555 = (await import("../lib/store.js")).loadPrefs;
+  const pr = (await p555(555))!;
+  const dil = signInit({ id: 558, first_name: "Dilnoza" }), sar = signInit({ id: 559, first_name: "Sardor" }), bek = signInit({ id: 560, first_name: "Bek" });
+  await savePrefs(558, { ...pr }); await savePrefs(559, { ...pr, base: pr.base === "uz" ? "ru" : "uz" }); await savePrefs(560, { ...pr });
+  const post = (body: object, ini = init) => POST(req("POST", "", body, ini));
+  const j = async (body: object, ini = init) => (await (await post(body, ini)).json()) as any;
+  const startNow = async (...ss: [number, string][]) => {
+    for (const [u, sid] of ss) { const x: any = await loadSession(u, "game", sid); x.data.live.startAt = Date.now() - 1000; await saveSession(x); }
+  };
+  const race = async (u: number, sid: string, ini: string, wrong = 0) => {
+    const x: any = await loadSession(u, "game", sid);
+    for (let i = 0; i < x.data.items.length; i++) {
+      if (i < wrong) await j({ action: "gameCheck", sid, id: i, answer: "zzz" }, ini);
+      await j({ action: "gameCheck", sid, id: i, answer: x.data.items[i].tr }, ini);
+    }
+    return j({ action: "gameEnd", sid }, ini);
+  };
+  assert.ok(/^[A-Z2-9]{6}$/.test(LV.newRoomCode()) && !/[01OI]/.test(LV.newRoomCode(() => 0.999)));
+  assert.equal(LV.normRoom(" ab3def "), "AB3DEF"); assert.equal(LV.normRoom("abc"), null);
+
+  // 1) Iroda xona ochadi — umumiy navbatda ko'rinmaydi
+  const rm = await j({ action: "roomCreate" });
+  assert.equal(rm.status, "waiting"); assert.ok(LV.normRoom(rm.room));
+  assert.equal((await (await GET(req("GET", "action=duels", undefined, dil))).json() as any).online, 0, "xona umumiy navbatda emas");
+  assert.equal(await LV.claimWaiting(560, pr.base, pr.target, pr.level), null, "Bek jonli raqib qidirsa — Iroda xonasiga tushmaydi");
+  const hub: any = await (await GET(req("GET", "action=duels"))).json();
+  assert.equal(hub.room?.room, rm.room, "ilovani qayta ochsa — ochiq xonasiga qaytadi");
+
+  // 2) noto'g'ri holatlar: o'z xonasi, boshqa til, yo'q kod
+  assert.equal((await j({ action: "roomJoin", room: rm.room })).error, "own");
+  const lang = await post({ action: "roomJoin", room: rm.room }, sar);
+  assert.equal(lang.status, 409); assert.equal(((await lang.json()) as any).error, "room_lang");
+  assert.equal((await j({ action: "roomJoin", room: "ZZZZZZ" }, dil)).error, "room_gone");
+
+  // 3) Iroda havolani yuborish uchun Telegram'ga chiqib ketdi (so'ramayapti) — Dilnoza kiradi va kutadi
+  const w = (await LV.getRoom(rm.room))!;
+  w.seen = Date.now() - 10_000; await LV.putWaiting({ ...w }); // test: Iroda 10 soniyadan beri ilovada emas
+  const lb = await j({ action: "roomJoin", room: rm.room.toLowerCase() }, dil);
+  assert.equal(lb.status, "lobby"); assert.equal(lb.host.name, "Iroda"); assert.equal(lb.away, true, "do'sti ilovada emas — kutadi");
+  assert.equal((await j({ action: "roomJoin", room: rm.room }, bek)).error, "room_busy", "xonaga bitta do'st");
+  assert.equal((await j({ action: "roomPoll", room: rm.room }, dil)).status, "lobby");
+  assert.equal((await j({ action: "roomPoll", room: rm.room }, bek)).status, "gone", "begona — xonada emas");
+
+  // 4) Iroda qaytdi — poyga boshlanadi; Dilnoza keyingi so'rovda o'sha poygani oladi
+  const mI = await j({ action: "livePoll" });
+  assert.equal(mI.status, "matched"); assert.equal(mI.live.friend, true); assert.equal(mI.live.opp.name, "Dilnoza");
+  assert.ok(mI.live.startAt > Date.now());
+  const mD = await j({ action: "roomPoll", room: rm.room }, dil);
+  assert.equal(mD.status, "matched"); assert.equal(mD.live.matchId, mI.live.matchId); assert.equal(mD.live.opp.name, "Iroda");
+  assert.deepEqual(mD.qs.map((q: any) => q.src), mI.qs.map((q: any) => q.src), "bir xil so'zlar (xona egasiniki)");
+  assert.equal((await j({ action: "roomJoin", room: rm.room }, dil)).status, "matched", "ilova qayta ochilsa — o'sha poyga");
+  assert.equal((await (await GET(req("GET", "action=duels"))).json() as any).room, null, "xona endi ochiq emas");
+
+  // 5) poyga: Dilnoza hammasini to'g'ri, Iroda bitta xato — Dilnoza yutadi; tanga — do'st bilan ham
+  await startNow([555, mI.sid], [558, mD.sid]);
+  const eD = await race(558, mD.sid, dil);
+  assert.equal(eD.live.status, "pending");
+  const eI = await race(555, mI.sid, init, 1);
+  assert.equal(eI.live.outcome, "lose"); assert.equal(eI.live.friend, true); assert.equal(eI.coins.earned, 3);
+  const rD = await j({ action: "liveResult", sid: mD.sid }, dil);
+  assert.equal(rD.outcome, "win"); assert.equal(rD.coins.earned, 15);
+
+  // 6) "Yana": Dilnoza birinchi bosadi — xona ochiladi; Iroda bosadi — o'sha xonaga kiradi va poyga boshlanadi
+  const r1 = await j({ action: "rematch", sid: mD.sid }, dil);
+  assert.equal(r1.rematch, true); assert.equal(r1.status, "waiting"); assert.equal(r1.opp.name, "Iroda");
+  const r2 = await j({ action: "rematch", sid: mI.sid });
+  assert.equal(r2.status, "matched", "ikkalasi ham shu yerda — darhol"); assert.equal(r2.live.opp.name, "Dilnoza");
+  const r1m = await j({ action: "livePoll" }, dil);
+  assert.equal(r1m.status, "matched"); assert.equal(r1m.live.matchId, r2.live.matchId);
+  assert.equal((await post({ action: "rematch", sid: "nope" })).status, 404);
+
+  // 7) bitta do'st bilan kuniga 3 ta duelgacha tanga (ikki akkaunt bilan tanga "ishlab olish"ning oldini olish)
+  const today = "2031-01-05";
+  const got = [];
+  for (let k = 0; k < 4; k++) got.push((await C.earnDuel(9301, "win", 5, today, LV.LIVE_COINS, 9302)).earned);
+  assert.deepEqual(got.map((x) => x > 0), [true, true, true, false]);
+  assert.ok((await C.earnDuel(9301, "win", 5, today, LV.LIVE_COINS, 9303)).earned > 0, "boshqa do'st bilan — yana tanga");
+
+  // 8) do'st kirib, keyin chiqib ketsa — xona yana bo'sh; egasi yopsa — do'st "gone"
+  const rm2 = await j({ action: "roomCreate" });
+  const w2 = (await LV.getRoom(rm2.room))!; w2.seen = Date.now() - 10_000; await LV.putWaiting({ ...w2 });
+  assert.equal((await j({ action: "roomJoin", room: rm2.room }, dil)).status, "lobby");
+  await j({ action: "roomLeave", room: rm2.room }, dil);
+  assert.equal((await LV.getRoom(rm2.room))!.status, "waiting", "do'st chiqdi — xona bo'sh");
+  assert.equal((await j({ action: "roomJoin", room: rm2.room }, dil)).status, "lobby");
+  await j({ action: "liveLeave" });
+  assert.equal((await j({ action: "roomPoll", room: rm2.room }, dil)).status, "gone", "egasi xonani yopdi");
+  assert.equal((await j({ action: "roomJoin", room: rm2.room }, dil)).error, "room_gone");
+
+  // 9) botdagi havola: /start live_<KOD> → "jonli duelga chaqiryapti" + ilovada xona ochiladi; sozlamasi yo'q — tillardan keyin
+  const rm3 = await j({ action: "roomCreate" });
+  calls.length = 0;
+  await handleUpdate({ update_id: 91, message: { message_id: 6, chat: { id: 558 }, from: { id: 558, first_name: "Dilnoza" }, text: `/start live_${rm3.room}` } });
+  const sent = calls.find((c) => c.method === "sendMessage");
+  assert.ok(sent && JSON.stringify(sent.body.reply_markup).includes(`room=${rm3.room}`), "ilovada xona ochiladi");
+  assert.ok(sent.body.text.includes("Iroda") && sent.body.text.includes("🟢"));
+  await handleUpdate({ update_id: 92, message: { message_id: 7, chat: { id: 9404 }, from: { id: 9404, first_name: "Yangi" }, text: `/start live_${rm3.room}` } });
+  assert.equal((await C.getWallet(9404)).pendingDuel, `live:${rm3.room}`, "yangi o'quvchi — sozlamalardan keyin xona ochiladi");
+  await j({ action: "liveLeave" });
+}
+
 // ---- ⭐ saqlangan so'zlar takrorlashi: yordamchi so'zlar ham kirsin ----
 {
   // "va", "I" kabi yordamchi so'zlar va tarjimasi o'zi bilan bir xil so'z ham saqlangan bo'lsa — takrorlashga kirsin

@@ -20,7 +20,7 @@ import { flip, markTold, untold, type Outcome } from "./duel.js";
  */
 export const EARN = { game: 2, review: 3, story: 3, quiz: 2, goal: 5, streak7: 20, gameCap: 20 } as const;
 export const MAX_FREEZES = 2;
-export const DUEL_COINS = { win: 10, draw: 5, lose: 2, owner: 3, daily: 6 } as const;
+export const DUEL_COINS = { win: 10, draw: 5, lose: 2, owner: 3, daily: 6, perFriend: 3 } as const;
 
 export type ItemKind = "avatar" | "frame" | "car" | "freeze";
 export interface ShopItem { id: string; kind: ItemKind; price: number; icon?: string }
@@ -63,7 +63,7 @@ export interface Wallet {
   /** Muzlatish bilan saqlangan kunlar (streakda faol hisoblanadi). */
   frozen: string[];
   /** Bugungi hisob (kunlik chegara va kunlik maqsad uchun). */
-  day: { date: string; games: number; stories: number; gameCoins: number; goal: boolean; duels?: number };
+  day: { date: string; games: number; stories: number; gameCoins: number; goal: boolean; duels?: number; vs?: Record<string, number> };
   /** Oxirgi 7 kunlik streak mukofoti berilgan kun. */
   streakBonus?: string;
   /** Liga sovrinlari shu haftagacha tekshirilgan. */
@@ -124,13 +124,20 @@ export async function earnGame(chatId: number, game: string, score: number, toda
 
 /** ⚔️ Duel tugadi (kamida 1 to'g'ri javob). Kunlik o'yin hisobiga ham kiradi (kunlik maqsad). */
 export async function earnDuel(
-  chatId: number, result: Outcome, score: number, today = tashkentDate(), table: Record<Outcome, number> = DUEL_COINS,
+  chatId: number, result: Outcome, score: number, today = tashkentDate(), table: Record<Outcome, number> = DUEL_COINS, vs?: number,
 ): Promise<Earned> {
   const w = await getWallet(chatId, today);
   if (score < 1) return { earned: 0, balance: w.coins, goal: false };
   w.day.games++;
   w.day.duels = (w.day.duels ?? 0) + 1;
-  const n = w.day.duels <= DUEL_COINS.daily ? give(w, table[result]) : 0;
+  // 👋 bir do'st bilan kuniga ko'pi bilan 3 ta duelga tanga (ikki akkaunt bilan tanga "ishlab olish"ning oldini olish)
+  let friendOk = true;
+  if (vs) {
+    w.day.vs ??= {};
+    w.day.vs[vs] = (w.day.vs[vs] ?? 0) + 1;
+    friendOk = w.day.vs[vs] <= DUEL_COINS.perFriend;
+  }
+  const n = w.day.duels <= DUEL_COINS.daily && friendOk ? give(w, table[result]) : 0;
   const g = goal(w);
   await putWallet(w);
   return { earned: n + g, balance: w.coins, goal: g > 0 };

@@ -12,7 +12,21 @@ import type { Lang, Level } from "./types.js";
  * Poyga paytida har biri raqibining nechta qutini ochganini ko'rib turadi.
  * G'olib — duel qoidasi bilan (ko'proq birinchi urinishda to'g'ri, teng bo'lsa — tezroq).
  * Raqib chiqib ketsa (20 soniya javob bermasa) yoki juda cho'zilsa — qolgan o'quvchi yutadi.
+ *
+ * 👋 Do'st bilan: o'quvchi "xona" ochadi (6 belgili kod + t.me havola) — u umumiy navbatda ko'rinmaydi.
+ * Do'st havola yoki kod bilan kiradi → xona "claimed". Poyga faqat ikkalasi ham ilovada bo'lganda boshlanadi
+ * (ikkalasi ham so'nggi 4 soniyada so'ragan): do'stini chaqirish uchun Telegram'ga chiqib ketgan o'quvchi
+ * qaytib kelguncha do'sti "kutilmoqda" oynasida turadi. Boshlashni kim birinchi ko'rsa (atomik) — o'sha yaratadi.
  */
+/** Xonaga kirgan do'st. */
+export interface LiveGuest {
+  chatId: number;
+  name: string | null; avatar: string | null; frame: string | null;
+  seen: number;
+  /** Poyga boshlangach — do'stning o'yin sessiyasi. */
+  sid?: string;
+}
+
 export interface LiveWait {
   _id: number; // chatId
   base: Lang; target: Lang; level: Level;
@@ -21,9 +35,14 @@ export interface LiveWait {
   /** Oxirgi so'rov (ms) — ilova yopilgan bo'lsa navbatdan chiqadi. */
   seen: number;
   joinedAt: number;
-  status: "waiting" | "claimed" | "matched";
+  status: "waiting" | "claimed" | "starting" | "matched";
   matchId?: string;
   sid?: string;
+  /** 👋 Do'st xonasi kodi (bo'lsa — umumiy navbatda ko'rinmaydi). */
+  room?: string;
+  guest?: LiveGuest | null;
+  /** Shu duelning qayta o'yini (ikkalasi "Yana" bosganda bitta xona). */
+  rematchOf?: string;
   expireAt: Date;
 }
 
@@ -46,6 +65,10 @@ export interface LiveMatch {
   total: number;
   startAt: number;
   players: [LivePlayer, LivePlayer];
+  /** 👋 Do'st bilan (xona orqali). */
+  friend?: boolean;
+  /** Qayta o'yin xonasi kodi (birinchi "Yana" bosgan ochadi, ikkinchisi kiradi). */
+  rematch?: string;
   expireAt: Date;
 }
 
@@ -61,6 +84,12 @@ export const START_DELAY = 5000;
 /** Poyga ko'pi bilan shuncha davom etadi (keyin tugatmagan — yutqazgan). */
 export const MAX_RACE = 6 * 60_000;
 export const LIVE_COINS = { win: 15, draw: 7, lose: 3 } as const;
+/** Xona shuncha turadi (do'st havolani ochguncha). */
+export const ROOM_TTL = 15 * 60_000;
+/** Xona egasi shuncha vaqt so'ramasa — xonani tashlab ketgan (do'st kira olmaydi). */
+export const ROOM_STALE = 3 * 60_000;
+/** Poyga boshlanishi uchun ikkalasi ham shu vaqt ichida so'ragan bo'lishi kerak. */
+export const ROOM_FRESH = 4000;
 
 const memWait = new Map<number, LiveWait>();
 const memMatch = new Map<string, LiveMatch>();
@@ -71,20 +100,20 @@ const exp = (ms: number) => new Date(Date.now() + ms);
 /** Kutayotgan raqibni egallash (bir vaqtda ikki kishi olib ketmasligi uchun — atomik). */
 export async function claimWaiting(chatId: number, base: Lang, target: Lang, level: Level, now = Date.now()): Promise<LiveWait | null> {
   if (!useMongo()) {
-    const w = [...memWait.values()].filter((x) => x._id !== chatId && x.status === "waiting" && x.base === base && x.target === target
+    const w = [...memWait.values()].filter((x) => x._id !== chatId && !x.room && x.status === "waiting" && x.base === base && x.target === target
       && x.level === level && x.seen >= now - WAIT_STALE).sort((a, b) => a.joinedAt - b.joinedAt)[0];
     if (!w) return null;
     w.status = "claimed";
     return structuredClone(w);
   }
   return (await waits()).findOneAndUpdate(
-    { _id: { $ne: chatId }, status: "waiting", base, target, level, seen: { $gte: now - WAIT_STALE } },
+    { _id: { $ne: chatId }, status: "waiting", room: { $exists: false }, base, target, level, seen: { $gte: now - WAIT_STALE } },
     { $set: { status: "claimed" } }, { sort: { joinedAt: 1 }, returnDocument: "after" },
   );
 }
 
 export async function putWaiting(w: Omit<LiveWait, "expireAt" | "status">): Promise<void> {
-  const doc: LiveWait = { ...w, status: "waiting", expireAt: exp(120_000) };
+  const doc: LiveWait = { ...w, status: "waiting", expireAt: exp(w.room ? ROOM_TTL : 120_000) };
   if (!useMongo()) { memWait.set(w._id, structuredClone(doc)); return; }
   const { _id, ...rest } = doc;
   await (await waits()).replaceOne({ _id }, { _id, ...rest } as LiveWait, { upsert: true });
@@ -98,7 +127,8 @@ export async function getWaiting(chatId: number): Promise<LiveWait | null> {
 /** Navbatda turibdi — "hali shu yerdaman". */
 export async function touchWaiting(chatId: number, now = Date.now()): Promise<void> {
   if (!useMongo()) { const w = memWait.get(chatId); if (w) w.seen = now; return; }
-  await (await waits()).updateOne({ _id: chatId }, { $set: { seen: now, expireAt: exp(120_000) } });
+  // xona uzoqroq turadi — muddatini qisqartirmaymiz ($max)
+  await (await waits()).updateOne({ _id: chatId }, { $set: { seen: now }, $max: { expireAt: exp(120_000) } });
 }
 
 export async function setMatched(chatId: number, matchId: string, sid: string): Promise<void> {
@@ -106,10 +136,14 @@ export async function setMatched(chatId: number, matchId: string, sid: string): 
   await (await waits()).updateOne({ _id: chatId }, { $set: { status: "matched", matchId, sid } });
 }
 
-/** Navbatdan chiqish (faqat hali juftlanmagan bo'lsa). */
+/** Navbatdan chiqish (faqat hali juftlanmagan bo'lsa). Xonani esa do'st kirgan bo'lsa ham yopish mumkin (poyga boshlanmagan). */
 export async function leaveWaiting(chatId: number): Promise<void> {
-  if (!useMongo()) { if (memWait.get(chatId)?.status === "waiting") memWait.delete(chatId); return; }
-  await (await waits()).deleteOne({ _id: chatId, status: "waiting" });
+  if (!useMongo()) {
+    const w = memWait.get(chatId);
+    if (w && (w.status === "waiting" || (w.room && w.status === "claimed"))) memWait.delete(chatId);
+    return;
+  }
+  await (await waits()).deleteOne({ _id: chatId, $or: [{ status: "waiting" }, { status: "claimed", room: { $exists: true } }] });
 }
 export async function dropWaiting(chatId: number): Promise<void> {
   if (!useMongo()) { memWait.delete(chatId); return; }
@@ -118,11 +152,92 @@ export async function dropWaiting(chatId: number): Promise<void> {
 
 /** Hozir shu tillarda raqib kutayotganlar soni (o'zidan tashqari). */
 export async function waitingCount(chatId: number, base: Lang, target: Lang, now = Date.now()): Promise<number> {
-  if (!useMongo()) return [...memWait.values()].filter((x) => x._id !== chatId && x.status === "waiting" && x.base === base && x.target === target && x.seen >= now - WAIT_STALE).length;
-  return (await waits()).countDocuments({ _id: { $ne: chatId }, status: "waiting", base, target, seen: { $gte: now - WAIT_STALE } });
+  if (!useMongo()) return [...memWait.values()].filter((x) => x._id !== chatId && !x.room && x.status === "waiting" && x.base === base && x.target === target && x.seen >= now - WAIT_STALE).length;
+  return (await waits()).countDocuments({ _id: { $ne: chatId }, status: "waiting", room: { $exists: false }, base, target, seen: { $gte: now - WAIT_STALE } });
 }
 
 export const newMatchId = newRunId;
+
+// ---------- 👋 do'st xonasi ----------
+const ROOM_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 0/O, 1/I adashmasin
+export function newRoomCode(rnd = Math.random): string {
+  return Array.from({ length: 6 }, () => ROOM_ABC[Math.floor(rnd() * ROOM_ABC.length)]).join("");
+}
+export const normRoom = (x: unknown): string | null => {
+  const c = typeof x === "string" ? x.trim().toUpperCase() : "";
+  return /^[A-Z0-9]{6}$/.test(c) ? c : null;
+};
+
+export async function getRoom(code: string): Promise<LiveWait | null> {
+  if (!useMongo()) { const w = [...memWait.values()].find((x) => x.room === code); return w ? structuredClone(w) : null; }
+  return (await waits()).findOne({ room: code });
+}
+
+/** Do'st xonaga kiradi (bo'sh, egasi yaqinda shu yerda bo'lgan, o'ziniki emas) — atomik. */
+export async function claimRoom(code: string, guest: LiveGuest, now = Date.now()): Promise<LiveWait | null> {
+  if (!useMongo()) {
+    const w = [...memWait.values()].find((x) => x.room === code);
+    if (!w || w._id === guest.chatId || w.status !== "waiting" || w.seen < now - ROOM_STALE) return null;
+    Object.assign(w, { status: "claimed", guest: structuredClone(guest) });
+    return structuredClone(w);
+  }
+  return (await waits()).findOneAndUpdate(
+    { room: code, _id: { $ne: guest.chatId }, status: "waiting", seen: { $gte: now - ROOM_STALE } },
+    { $set: { status: "claimed", guest } }, { returnDocument: "after" },
+  );
+}
+
+/** Do'st "kutilmoqda" oynasida — "hali shu yerdaman". */
+export async function touchGuest(code: string, chatId: number, now = Date.now()): Promise<void> {
+  if (!useMongo()) { const w = [...memWait.values()].find((x) => x.room === code); if (w?.guest?.chatId === chatId) w.guest.seen = now; return; }
+  await (await waits()).updateOne({ room: code, "guest.chatId": chatId }, { $set: { "guest.seen": now } });
+}
+
+/** Do'st chiqib ketdi (poyga hali boshlanmagan) — xona yana bo'sh. */
+export async function releaseRoom(code: string, chatId: number): Promise<void> {
+  if (!useMongo()) {
+    const w = [...memWait.values()].find((x) => x.room === code);
+    if (w && w.status === "claimed" && w.guest?.chatId === chatId) Object.assign(w, { status: "waiting", guest: null });
+    return;
+  }
+  await (await waits()).updateOne({ room: code, status: "claimed", "guest.chatId": chatId }, { $set: { status: "waiting", guest: null } });
+}
+
+/** Holatni atomik o'zgartirish (bir vaqtda ikki so'rov poygani ikki marta yaratmasin). */
+export async function transition(chatId: number, from: LiveWait["status"], to: LiveWait["status"]): Promise<LiveWait | null> {
+  if (!useMongo()) {
+    const w = memWait.get(chatId);
+    if (!w || w.status !== from) return null;
+    w.status = to;
+    return structuredClone(w);
+  }
+  return (await waits()).findOneAndUpdate({ _id: chatId, status: from }, { $set: { status: to } }, { returnDocument: "after" });
+}
+
+export async function setRoomMatched(chatId: number, matchId: string, sid: string, guestSid: string): Promise<void> {
+  if (!useMongo()) {
+    const w = memWait.get(chatId);
+    if (w) { Object.assign(w, { status: "matched", matchId, sid }); if (w.guest) w.guest.sid = guestSid; }
+    return;
+  }
+  await (await waits()).updateOne({ _id: chatId }, { $set: { status: "matched", matchId, sid, "guest.sid": guestSid } });
+}
+
+/** Xona poygaga tayyormi: do'st kirgan va ikkalasi ham hozir ilovada. */
+export const roomReady = (w: LiveWait, now = Date.now()) =>
+  w.status === "claimed" && Boolean(w.guest) && now - w.seen <= ROOM_FRESH && now - w.guest!.seen <= ROOM_FRESH;
+
+/** Qayta o'yin: birinchi "Yana" bosgan xona kodini yozadi (true), ikkinchisi tayyor kodni oladi. */
+export async function claimRematch(matchId: string, code: string): Promise<boolean> {
+  if (!useMongo()) {
+    const m = memMatch.get(matchId);
+    if (!m || m.rematch) return false;
+    m.rematch = code;
+    return true;
+  }
+  const r = await (await matches()).updateOne({ _id: matchId, rematch: { $exists: false } }, { $set: { rematch: code } });
+  return r.modifiedCount === 1;
+}
 
 export async function saveMatch(m: Omit<LiveMatch, "expireAt">): Promise<void> {
   const doc = { ...m, expireAt: exp(86400_000) };

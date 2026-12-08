@@ -11,6 +11,7 @@ import {
 import { appLink, tg, type Keyboard } from "./telegram.js";
 import { getRun } from "./duel.js";
 import { setPendingDuel } from "./coins.js";
+import { getRoom } from "./live.js";
 import {
   DEFAULT_STEP, LANGS, LEVELS, STEPS, isLang, isLevel, parseStep,
   type Lang, type Level, type Prefs, type Story,
@@ -225,6 +226,20 @@ async function onMessage(msg: TgMessage) {
     // hali sozlamalar yo'q — tillarni tanlagach shu duel ochiladi
     if (run) await setPendingDuel(chatId, run._id).catch(() => null);
   }
+  // 👋 do'st jonli duelga chaqirdi: /start live_<KOD>
+  const lm = /^\/start live_([A-Za-z0-9]{6})$/.exec(text);
+  if (lm) {
+    const code = lm[1].toUpperCase();
+    const room = await getRoom(code).catch(() => null);
+    const link = appLink({ room: code });
+    if (link && prefs) {
+      const tx = t(prefs.base);
+      await tg.send(chatId, tx.liveInvite(room?.name ?? null), [[{ text: tx.btnLive, web_app: { url: link } }]]);
+      return;
+    }
+    // hali sozlamalar yo'q — tillarni tanlagach shu xona ochiladi
+    await setPendingDuel(chatId, `live:${code}`).catch(() => null);
+  }
   if (text.startsWith("/start") || text.startsWith("/lang") || !prefs) {
     await tg.send(chatId, chooseLangsText(name), langPickKeyboard([]));
     return;
@@ -327,8 +342,9 @@ async function onCallback(cb: TgCallback) {
     await tg.answer(cb.id, tx.toastStep(step));
     // asosiy yo'l — ilova; chatdagi o'qish zaxira (/new yoki mavzu yozish)
     const duel = await setPendingDuel(chatId, null).catch(() => null);
-    const start = appLink(duel ? { duel } : {});
-    if (start) await tg.edit(chatId, mid, tx.ready(name), [[{ text: duel ? tx.btnDuel : tx.btnStart, web_app: { url: start } }]]);
+    const room = duel?.startsWith("live:") ? duel.slice(5) : null;
+    const start = appLink(room ? { room } : duel ? { duel } : {});
+    if (start) await tg.edit(chatId, mid, tx.ready(name), [[{ text: room ? tx.btnLive : duel ? tx.btnDuel : tx.btnStart, web_app: { url: start } }]]);
     else if (hasAgent()) await tg.edit(chatId, mid, tx.topicQuestion, topicKeyboard(a, step, prefs.base));
     else await sendNewStory(chatId, next, a, step, { editMessageId: mid, name });
     return;

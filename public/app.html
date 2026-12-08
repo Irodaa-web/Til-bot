@@ -397,6 +397,11 @@
   @keyframes lvp { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 45%, transparent); } 100% { box-shadow: 0 0 0 26px transparent; } }
   .livewait .tmr { font-size: 22px; font-weight: 750; font-variant-numeric: tabular-nums; }
   .race .startov .cd { font-size: 64px; font-weight: 850; line-height: 1; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
+  .rcode { font: 800 34px/1.1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 6px; margin: 6px 0 2px; padding-left: 6px; user-select: all; }
+  .codein { display: flex; gap: 8px; margin-top: 10px; }
+  .codein input { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: 3px; font-weight: 700; text-align: center; }
+  .codein input::placeholder { letter-spacing: normal; text-transform: none; font-weight: 500; }
+  .codein button { flex: none; width: auto; padding: 0 18px; }
   .liveon { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--ok); font-weight: 650; margin: 10px 0 0; }
   .liveon::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
 </style>
@@ -440,7 +445,14 @@ const T = {
     duelPlay: (n, o, sc, t, tm) => `${n}: ${sc}/${t} · ${tm} — ${o === "win" ? "siz yutdingiz ✅" : o === "lose" ? "u yutdi" : "durang"}`,
     duelRes: (s, t) => `${t} tadan ${s}`,
     duelShare: "⚔️ Men bilan mashina poygasida bellashasanmi? Kim ko'proq so'z topadi? 🏁",
-    duelErr: { own: "Bu sizning poygangiz — do'stingizga yuboring 🙂", pair: "Bu duel boshqa tillar uchun — sozlamalarda tilni o'zgartiring", played: "Bu poygaga qarshi allaqachon o'ynagansiz", not_found: "Duel topilmadi", too_few: "Duel uchun so'zlar kam — avval 1–2 hikoya o'qing" },
+    roomBtn: "👋 Do'st bilan jonli duel", roomBack: (c) => `👋 Ochiq xonangizga qaytish · ${c}`, roomTitle: "Do'stingizni chaqiring", roomCodeL: "Xona kodi",
+    roomShareBtn: "📨 Do'stga havola yuborish", roomShareText: "🟢 Keling, jonli duel qilamiz! Bir xil so'zlar, bir vaqtda — kim tezroq? 🏁",
+    roomHint: "Do'stingiz havolani bosishi (yoki kodni kiritishi) bilan poyga o'zi boshlanadi. Havolani yuborgach, shu oynaga qayting.",
+    roomGuest: (n) => `${n} kirdi — boshlanyapti…`, roomClosed: "Xona yopildi — yangisini oching", codePh: "Do'st kodi", codeGo: "Kirish",
+    roomWith: (n) => `${n} bilan jonli duel`, roomAway: (n) => `${n} hozir ilovada emas — qaytishini kutyapmiz…`, roomStarting: "Boshlanyapti…",
+    rematchBtn: "🔁 Yana shu do'st bilan", rematchWait: (n) => `${n} ham «Yana»ni bosishini kutyapmiz…`,
+    roomRule: "Do'st bilan: bitta do'st bilan kuniga 3 ta duelgacha 🪙 beriladi",
+    duelErr: { room_gone: "Bu xona yopilgan yoki eskirgan — do'stingizdan yangi havola so'rang", room_busy: "Bu xonaga boshqa o'quvchi kirib bo'lgan", room_lang: "Do'stingiz boshqa tilni o'rganyapti — jonli duel uchun tillar bir xil bo'lishi kerak", own: "Bu sizning poygangiz — do'stingizga yuboring 🙂", pair: "Bu duel boshqa tillar uchun — sozlamalarda tilni o'zgartiring", played: "Bu poygaga qarshi allaqachon o'ynagansiz", not_found: "Duel topilmadi", too_few: "Duel uchun so'zlar kam — avval 1–2 hikoya o'qing" },
     newsDuel: (n, o, c) => `⚔️ ${n} poygangizga qarshi o'ynadi — ${o === "win" ? "siz yutdingiz!" : o === "lose" ? "u yutdi" : "durang"}${c ? ` +${c} 🪙` : ""}`, shopBtn: "🛍 Do'kon", leagueBtn: "Haftalik liga",
     coinsHow: "🪙 Tanga ⭐ balldan alohida. Ball — o'qish natijangiz (haftalik liga shu bilan), u sarflanmaydi. Tanga — do'konda sarflanadi.",
     earnTitle: "Tanga qanday olinadi",
@@ -560,7 +572,14 @@ const T = {
     duelPlay: (n, o, sc, t, tm) => `${n}: ${sc}/${t} · ${tm} — ${o === "win" ? "вы победили ✅" : o === "lose" ? "победил(а) он(а)" : "ничья"}`,
     duelRes: (s, t) => `${s} из ${t}`,
     duelShare: "⚔️ Сразимся в гонке? Кто угадает больше слов? 🏁",
-    duelErr: { own: "Это ваша гонка — отправьте её другу 🙂", pair: "Эта дуэль для других языков — смените язык в настройках", played: "Вы уже играли против этой гонки", not_found: "Дуэль не найдена", too_few: "Мало слов для дуэли — сначала прочитайте 1–2 истории" },
+    roomBtn: "👋 Живая дуэль с другом", roomBack: (c) => `👋 Вернуться в свою комнату · ${c}`, roomTitle: "Позовите друга", roomCodeL: "Код комнаты",
+    roomShareBtn: "📨 Отправить ссылку другу", roomShareText: "🟢 Давай живую дуэль! Одни и те же слова, одновременно — кто быстрее? 🏁",
+    roomHint: "Гонка начнётся, как только друг откроет ссылку (или введёт код). Отправив ссылку, вернитесь в это окно.",
+    roomGuest: (n) => `${n} вошёл — начинаем…`, roomClosed: "Комната закрыта — откройте новую", codePh: "Код друга", codeGo: "Войти",
+    roomWith: (n) => `Живая дуэль с ${n}`, roomAway: (n) => `${n} сейчас не в приложении — ждём…`, roomStarting: "Начинаем…",
+    rematchBtn: "🔁 Ещё раз с этим другом", rematchWait: (n) => `Ждём, когда ${n} тоже нажмёт «Ещё»…`,
+    roomRule: "С другом: 🪙 даются за 3 дуэли в день с одним и тем же другом",
+    duelErr: { room_gone: "Комната закрыта или устарела — попросите у друга новую ссылку", room_busy: "В эту комнату уже вошёл другой ученик", room_lang: "Друг учит другой язык — для живой дуэли языки должны совпадать", own: "Это ваша гонка — отправьте её другу 🙂", pair: "Эта дуэль для других языков — смените язык в настройках", played: "Вы уже играли против этой гонки", not_found: "Дуэль не найдена", too_few: "Мало слов для дуэли — сначала прочитайте 1–2 истории" },
     newsDuel: (n, o, c) => `⚔️ ${n} сыграл(а) против вашей гонки — ${o === "win" ? "вы победили!" : o === "lose" ? "победил(а) соперник" : "ничья"}${c ? ` +${c} 🪙` : ""}`, shopBtn: "🛍 Магазин", leagueBtn: "Недельная лига",
     coinsHow: "🪙 Монеты отдельно от ⭐ баллов. Баллы — ваш результат (по ним недельная лига), они не тратятся. Монеты тратятся в магазине.",
     earnTitle: "Как получить монеты",
@@ -680,7 +699,14 @@ const T = {
     duelPlay: (n, o, sc, t, tm) => `${n}: ${sc}/${t} · ${tm} — ${o === "win" ? "you won ✅" : o === "lose" ? "they won" : "draw"}`,
     duelRes: (s, t) => `${s} of ${t}`,
     duelShare: "⚔️ Race me in a car duel? Who'll get more words? 🏁",
-    duelErr: { own: "This is your own race — send it to a friend 🙂", pair: "This duel is for other languages — change them in settings", played: "You've already raced this one", not_found: "Duel not found", too_few: "Not enough words for a duel — read 1–2 stories first" },
+    roomBtn: "👋 Live duel with a friend", roomBack: (c) => `👋 Back to your open room · ${c}`, roomTitle: "Invite a friend", roomCodeL: "Room code",
+    roomShareBtn: "📨 Send the link to a friend", roomShareText: "🟢 Let's have a live duel! Same words, same time — who's faster? 🏁",
+    roomHint: "The race starts as soon as your friend opens the link (or enters the code). After sending it, come back to this screen.",
+    roomGuest: (n) => `${n} joined — starting…`, roomClosed: "The room was closed — open a new one", codePh: "Friend's code", codeGo: "Join",
+    roomWith: (n) => `Live duel with ${n}`, roomAway: (n) => `${n} isn't in the app right now — waiting…`, roomStarting: "Starting…",
+    rematchBtn: "🔁 Again with this friend", rematchWait: (n) => `Waiting for ${n} to tap “Again” too…`,
+    roomRule: "With a friend: 🪙 for up to 3 duels a day with the same friend",
+    duelErr: { room_gone: "This room is closed or expired — ask your friend for a new link", room_busy: "Someone else has already joined this room", room_lang: "Your friend is learning another language — a live duel needs the same languages", own: "This is your own race — send it to a friend 🙂", pair: "This duel is for other languages — change them in settings", played: "You've already raced this one", not_found: "Duel not found", too_few: "Not enough words for a duel — read 1–2 stories first" },
     newsDuel: (n, o, c) => `⚔️ ${n} raced against you — ${o === "win" ? "you won!" : o === "lose" ? "they won" : "a draw"}${c ? ` +${c} 🪙` : ""}`, shopBtn: "🛍 Shop", leagueBtn: "Weekly league",
     coinsHow: "🪙 Coins are separate from ⭐ points. Points are your learning score (the weekly league uses them) and are never spent. Coins are spent in the shop.",
     earnTitle: "How to earn coins",
@@ -1943,12 +1969,19 @@ async function duelHub() {
     <p class="hint">${esc(L.duelIntro)}</p>
     <button class="wide" id="dLive">${esc(L.liveBtn)}</button>
     ${z.online ? `<div class="liveon">${esc(L.liveOnline(z.online))}</div>` : ""}
+    <button class="wide btn2" id="dRoom" style="margin-top:10px">${esc(z.room ? L.roomBack(z.room.room) : L.roomBtn)}</button>
+    <div class="codein"><input type="text" id="dCode" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="${esc(L.codePh)}"><button class="btn2" id="dCodeGo">${esc(L.codeGo)}</button></div>
     <button class="wide btn2" id="dFind" style="margin-top:10px">${esc(L.duelFind)}</button>
-    <ul class="sylist">${[...L.duelRules, L.liveRule].map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+    <ul class="sylist">${[...L.duelRules, L.liveRule, L.roomRule].map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
     <h2 class="sec">${esc(L.duelMine)}</h2>
     ${runs || `<p class="hint">${esc(L.duelNone)}</p>`}`;
   document.getElementById("dFind").onclick = () => startDuel();
   document.getElementById("dLive").onclick = () => liveView();
+  document.getElementById("dRoom").onclick = () => roomView(z.room);
+  const $code = document.getElementById("dCode");
+  const joinCode = () => { const c = $code.value.trim().toUpperCase(); if (/^[A-Z0-9]{6}$/.test(c)) roomJoinView(c); else $code.focus(); };
+  document.getElementById("dCodeGo").onclick = joinCode;
+  $code.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); joinCode(); } };
   $app.querySelectorAll("[data-share]").forEach((b) => b.onclick = () => shareDuel(z.runs[Number(b.dataset.share)].link));
 }
 async function startDuel(run = null) {
@@ -1970,10 +2003,10 @@ function duelOver(r, live = false) {
   $app.innerHTML = `<div class="card endcard" style="margin-top:6vh"><div class="big">${esc(L.duelOut[o])}</div>
     <div class="vs">${side(L.duelYou, w?.equipped?.avatar, w?.equipped?.frame, state.me?.name, d.me.score, d.me.time, o === "win")}<span class="x">VS</span>${side(oppName(d.opp), d.opp.avatar, d.opp.frame, oppName(d.opp), d.opp.score, d.opp.time, o === "lose")}</div>
     <p class="hint">${esc(d.forfeit ? L.liveForfeit : L.duelRules[0])}</p>
-    <button class="wide" id="dAgain">${esc(live ? L.liveAgain : L.duelAgain)}</button>
+    <button class="wide" id="dAgain">${esc(live ? (d.friend && d.sid ? L.rematchBtn : L.liveAgain) : L.duelAgain)}</button>
     ${d.link ? `<button class="wide btn2" id="dShare">${esc(L.duelFriend)}</button>` : ""}
     <button class="wide btn2" id="other">${esc(L.otherGame)}</button></div>`;
-  document.getElementById("dAgain").onclick = () => (live ? liveView() : startDuel());
+  document.getElementById("dAgain").onclick = () => (live ? (d.friend && d.sid ? rematchView(d.sid, oppName(d.opp)) : liveView()) : startDuel());
   document.getElementById("dShare")?.addEventListener("click", () => shareDuel(d.link));
   document.getElementById("other").onclick = () => practiceHub();
 }
@@ -2023,12 +2056,114 @@ async function liveView() {
     } catch {} finally { busy = false; }
   }, 1500);
 }
+// ================= 👋 DO'ST BILAN JONLI DUEL: xona (kod + havola) =================
+// Xona egasi shu oynada kutadi (livePoll). Do'st kirgach poyga faqat ikkalasi ham ilovada bo'lganda boshlanadi.
+async function roomView(pre = null, rematchName = null) {
+  let alive = true, timer = 0, busy = false;
+  const leave = () => { alive = false; clearInterval(timer); prac.stop = null; api("POST", "", { action: "liveLeave" }).catch(() => {}); };
+  const quit = () => { leave(); duelHub(); };
+  setBack(quit);
+  prac.stop = () => { if (alive) leave(); };
+  window.scrollTo(0, 0);
+  $app.innerHTML = `<p class="center hint">⏳</p>`;
+  let r = pre;
+  try { r ??= await api("POST", "", { action: "roomCreate" }); }
+  catch (e) { alive = false; prac.stop = null; showSheet(esc(L.duelErr[e.data?.error] || L.error), 5000); return duelHub(); }
+  if (r.error) { alive = false; prac.stop = null; showSheet(esc(L.duelErr[r.error] || L.error), 5000); return duelHub(); }
+  if (!alive) return;
+  $app.innerHTML = `<div class="card livewait"><div class="pulse">👋</div><h2>${esc(rematchName ? L.rematchWait(rematchName) : L.roomTitle)}</h2>
+    <div class="hint">${esc(L.roomCodeL)}</div><div class="rcode" id="rmCode">${esc(r.room)}</div>
+    <div class="liveon" id="rmGuest" style="display:none"></div>
+    ${r.link ? `<button class="wide" id="rmShare" style="margin-top:14px">${esc(L.roomShareBtn)}</button>` : ""}
+    <p class="hint">${esc(L.roomHint)}</p>
+    <button class="wide btn2" id="rmCancel">${esc(L.liveCancel)}</button></div>`;
+  document.getElementById("rmShare")?.addEventListener("click", () => {
+    const url = `https://t.me/share/url?url=${encodeURIComponent(r.link)}&text=${encodeURIComponent(L.roomShareText)}`;
+    try { tg.openTelegramLink(url); } catch { window.open(url, "_blank"); }
+  });
+  document.getElementById("rmCancel").onclick = quit;
+  const go = (m) => { alive = false; clearInterval(timer); prac.stop = null; haptic("success"); prac.storyId = null; if (m.target) prac.target = m.target; carGame({ ...m, game: "car" }); };
+  timer = setInterval(async () => {
+    if (!alive || state.tab !== "practice" || busy) return;
+    busy = true;
+    try {
+      const p = await api("POST", "", { action: "livePoll" });
+      if (!alive) return;
+      if (p.status === "matched") return go(p);
+      if (p.status === "gone") { alive = false; clearInterval(timer); prac.stop = null; showSheet(esc(L.roomClosed), 4000); return duelHub(); }
+      const $g = document.getElementById("rmGuest");
+      if ($g) { $g.style.display = p.guest ? "" : "none"; if (p.guest) $g.textContent = L.roomGuest(p.guest.name || L.lgAnon); }
+    } catch {} finally { busy = false; }
+  }, 1500);
+}
+
+/** Do'st xonaga kiradi (havola, kod yoki "Yana"). `retry` — do'stim xonani hozirgina ochyapti, bir oz kutib qayta urinamiz. */
+async function roomJoinView(code, first = null, retry = false) {
+  let alive = true, timer = 0, busy = false, tries = 0;
+  const leave = () => { alive = false; clearInterval(timer); prac.stop = null; api("POST", "", { action: "roomLeave", room: code }).catch(() => {}); };
+  const quit = () => { leave(); duelHub(); };
+  setBack(quit);
+  prac.stop = () => { if (alive) leave(); };
+  state.tab = "practice"; renderTabs();
+  window.scrollTo(0, 0);
+  $app.innerHTML = `<p class="center hint">⏳</p>`;
+  const fail = (err) => { alive = false; clearInterval(timer); prac.stop = null; showSheet(esc(L.duelErr[err] || L.error), 5000); duelHub(); };
+  const go = (m) => { alive = false; clearInterval(timer); prac.stop = null; haptic("success"); prac.storyId = null; if (m.target) prac.target = m.target; carGame({ ...m, game: "car" }); };
+  const draw = (r) => {
+    const nm = r.host?.name || L.lgAnon;
+    $app.innerHTML = `<div class="card livewait"><div class="pulse">🟢</div><h2>${esc(L.roomWith(nm))}</h2>
+      <div style="margin:8px 0">${avatarHtml(r.host?.avatar, r.host?.frame, nm, 52)}</div>
+      <p class="hint">${esc(r.away ? L.roomAway(nm) : L.roomStarting)}</p>
+      <button class="wide btn2" id="rjCancel" style="margin-top:8px">${esc(L.liveCancel)}</button></div>`;
+    document.getElementById("rjCancel").onclick = quit;
+  };
+  const handle = (r) => {
+    if (!alive) return true;
+    if (r.status === "matched") { go(r); return true; }
+    if (r.status === "gone") { fail("room_gone"); return true; }
+    if (r.status === "lobby") draw(r);
+    return false;
+  };
+  const join = async () => {
+    try { return await api("POST", "", { action: "roomJoin", room: code }); }
+    catch (e) { return { error: e.data?.error || "x" }; }
+  };
+  let r = first || await join();
+  // "Yana": do'stim xonani hozirgina ochyapti — 20 soniyagacha qayta urinamiz
+  while (alive && (r.status === "pending" || (retry && r.error === "room_gone")) && tries++ < 14) {
+    if (!document.querySelector(".livewait")) draw({ host: null, away: false });
+    await new Promise((ok) => setTimeout(ok, 1500));
+    if (alive) r = await join();
+  }
+  if (!alive) return;
+  if (r.error) return fail(r.error);
+  if (r.status === "pending") return fail("room_gone");
+  if (handle(r)) return;
+  timer = setInterval(async () => {
+    if (!alive || state.tab !== "practice" || busy) return;
+    busy = true;
+    try { handle(await api("POST", "", { action: "roomPoll", room: code })); } catch {} finally { busy = false; }
+  }, 1500);
+}
+
+/** "Yana shu do'st bilan": birinchi bosgan xona ochadi va kutadi, ikkinchisi o'sha xonaga kiradi. */
+async function rematchView(sid, name) {
+  $app.innerHTML = `<p class="center hint">⏳</p>`;
+  let r;
+  try { r = await api("POST", "", { action: "rematch", sid }); }
+  catch (e) { showSheet(esc(L.duelErr[e.data?.error] || L.error), 5000); return duelHub(); }
+  if (r.error) { showSheet(esc(L.duelErr[r.error] || L.error), 5000); return duelHub(); }
+  if (r.rematch) return roomView(r, name);
+  if (r.status === "matched") { prac.storyId = null; if (r.target) prac.target = r.target; return carGame({ ...r, game: "car" }); }
+  return roomJoinView(r.room, r, true);
+}
+
 /** Jonli duel tugadi: raqib hali poygada bo'lsa — kutamiz, keyin natija. */
 function liveOver(g, res) {
   setBack(() => { clearInterval(timer); duelHub(); });
   let timer = 0;
-  const done = (d) => { clearInterval(timer); prac.stop = null; if (d.coins) gotCoins(d.coins); duelOver(d, true); };
-  if (res.status === "done") return duelOver(res, true);
+  const done = (d) => { clearInterval(timer); prac.stop = null; if (d.coins) gotCoins(d.coins); duelOver({ ...d, sid: g.sid }, true); };
+  if (res.status === "done") return duelOver({ ...res, sid: g.sid }, true);
   const draw = (opp) => {
     $app.innerHTML = `<div class="card livewait"><div class="pulse">🏁</div><h2>${esc(L.liveWaitOpp)}</h2>
       <div class="dbar" style="position:static;margin-top:12px"><div class="dl op"><span class="dn">${esc(oppName(g.live.opp))}</span><i><b style="width:${(opp.solved / opp.total) * 100}%"></b></i><span class="dc">${opp.solved}/${opp.total}</span></div></div></div>`;
@@ -2403,6 +2538,7 @@ applyTheme(); // birinchi chizishdan oldin — oq "chaqnash" bo'lmasin
 
   const id = params.get("story");
   if (params.get("cards")) return openTab("practice");
+  if (params.get("room")) { prac.target = state.me?.prefs?.target; return roomJoinView(String(params.get("room")).toUpperCase()); } // do'st jonli duelga chaqirdi
   if (params.get("duel")) { state.tab = "practice"; renderTabs(); prac.target = state.me?.prefs?.target; return startDuel(params.get("duel")); } // do'st havolasi
   if (params.get("review")) return openReview(); // 🔁 Telegram eslatmasidagi "Qiyin so'zlarni takrorlash" tugmasi
   if (params.get("test")) { state.tab = "profile"; renderTabs(); return testView(); }

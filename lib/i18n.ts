@@ -97,6 +97,9 @@ interface Texts {
   /** ⚔️ Do'st duelga chaqirdi (havola orqali). */
   duelInvite(name: string | null, score: number, total: number): string;
   btnDuel: string;
+  /** 👋 Do'st jonli duelga chaqirdi (xona havolasi). */
+  liveInvite(name: string | null): string;
+  btnLive: string;
   btnPractice: string;
   ready(name: string): string;
   btnStart: string;
@@ -170,6 +173,8 @@ const T: Record<Lang, Texts> = {
     btnWeak: "🔁 Qiyin so'zlarni takrorlash",
     duelInvite: (name, score, total) => `⚔️ ${name ? `<b>${esc(name)}</b> sizni` : "Sizni"} mashina poygasida duelga chaqirdi!\n\nUning natijasi: ${total} tadan ${score} ta to'g'ri. Aynan shu so'zlar bilan poyga qiling — kim yutarkin? 🏁`,
     btnDuel: "⚔️ Duelni boshlash",
+    liveInvite: (name) => `🟢 ${name ? `<b>${esc(name)}</b> sizni` : "Sizni"} jonli duelga chaqiryapti!\n\nIkkalangiz bir vaqtda, bir xil so'zlar bilan mashina poygasi qilasiz. Tugmani bosing — do'stingiz kutyapti 🏁`,
+    btnLive: "🟢 Duelga kirish",
     btnPractice: "🎮 Mashq qilish",
     ready: (name) => `🎉 ${name ? `<b>${esc(name)}</b>, hammasi` : "Hammasi"} tayyor!\n\nHikoyalar, lug'at, so'zlarni takrorlash va mashqlar — hammasi ilovada. Pastdagi tugmani bosing 👇`,
     btnStart: "📱 Boshlash",
@@ -240,6 +245,8 @@ const T: Record<Lang, Texts> = {
     btnWeak: "🔁 Повторить трудные слова",
     duelInvite: (name, score, total) => `⚔️ ${name ? `<b>${esc(name)}</b> вызывает` : "Вас вызывают"} вас на дуэль в гонке!\n\nРезультат соперника: ${score} из ${total} верно. Проедьте с теми же словами — кто победит? 🏁`,
     btnDuel: "⚔️ Начать дуэль",
+    liveInvite: (name) => `🟢 ${name ? `<b>${esc(name)}</b> зовёт` : "Вас зовут"} вас на живую дуэль!\n\nВы одновременно проедете гонку с одинаковыми словами. Нажмите кнопку — друг ждёт 🏁`,
+    btnLive: "🟢 Войти в дуэль",
     btnPractice: "🎮 Потренироваться",
     ready: (name) => `🎉 ${name ? `<b>${esc(name)}</b>, всё` : "Всё"} готово!\n\nИстории, словарь, повторение слов и упражнения — всё в приложении. Нажмите кнопку ниже 👇`,
     btnStart: "📱 Начать",
@@ -308,6 +315,8 @@ const T: Record<Lang, Texts> = {
     btnWeak: "🔁 Review tricky words",
     duelInvite: (name, score, total) => `⚔️ ${name ? `<b>${esc(name)}</b> challenged you` : "You've been challenged"} to a car race duel!\n\nTheir score: ${score} of ${total} correct. Race with the same words — who'll win? 🏁`,
     btnDuel: "⚔️ Start the duel",
+    liveInvite: (name) => `🟢 ${name ? `<b>${esc(name)}</b> invites` : "You're invited"} you to a live duel!\n\nYou'll race at the same time with the same words. Tap the button — your friend is waiting 🏁`,
+    btnLive: "🟢 Join the duel",
     btnPractice: "🎮 Practise",
     ready: (name) => `🎉 ${name ? `<b>${esc(name)}</b>, all` : "All"} set!\n\nStories, dictionary, word review and practice — it's all in the app. Tap the button below 👇`,
     btnStart: "📱 Start",
