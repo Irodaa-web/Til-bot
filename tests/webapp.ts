@@ -890,4 +890,24 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   assert.equal(wd.need, 341); assert.equal(wd.n, 2, "o'rganilayotganlar soni ham ko'rsatiladi");
 }
 
+// ---- ⭐ pastki menyudagi raqam: takrorlash vaqti kelgan saqlangan so'zlar — mashqlarda alohida o'yin ----
+{
+  const me0: any = await (await GET(req("GET", "action=me"))).json();
+  const story = (await import("../lib/offline.js")).offlineStory(5)!;
+  const idx = story.segments.map((x, i) => (x.rank > 0 ? i : -1)).filter((i) => i >= 0).slice(0, 2);
+  for (const i of idx) await POST(req("POST", "", { action: "save", storyId: "o5", i }));
+  const me1: any = await (await GET(req("GET", "action=me"))).json();
+  assert.ok(me1.words.due >= 2 && me1.words.due > me0.words.due - 1);
+  const gs = await startG("review", "o5");
+  assert.equal(gs.mode, null, "rejimsiz — qiyin so'zlar");
+  const g2: any = await (await POST(req("POST", "", { action: "gameStart", game: "review", mode: "saved" }))).json();
+  assert.equal(g2.mode, "saved"); assert.ok(g2.qs.length >= 2 && g2.qs.every((q: any) => q.src && q.hint && q.tr === undefined));
+  const s2: any = await loadSession(555, "game", g2.sid);
+  assert.ok(s2.data.items.every((x: any) => x.wordId), "saqlangan so'zlar — natija takrorlash jadvaliga yoziladi");
+  for (let i = 0; i < g2.qs.length; i++) await chk({ sid: g2.sid, id: i, answer: s2.data.items[i].tr });
+  await endG(g2.sid);
+  const me2: any = await (await GET(req("GET", "action=me"))).json();
+  assert.equal(me2.words.due, Math.max(0, me1.words.due - g2.qs.length), "takrorlangan so'zlar raqamdan chiqdi");
+}
+
 console.log("✅ webapp test o'tdi");

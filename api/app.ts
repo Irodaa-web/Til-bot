@@ -32,7 +32,8 @@ import { answerExam, examStatus, examView, finishExam, makeExam, startExam, EXAM
  *
  *   Haqqoniylik: to'g'ri javoblar faqat serverda (sessiyada) turadi, ilovaga yuborilmaydi.
  *   POST {action:"gameStart", game, story?} — o'yin (match/listen/cloze/car/review): savollar javobsiz
- *     review — 🔁 qiyin so'zlar: shu o'quvchi ko'p xato qilgan so'zlar (lib/weak.ts)
+ *     review — 🔁 qiyin so'zlar: shu o'quvchi ko'p xato qilgan so'zlar (lib/weak.ts);
+ *     review + mode:"saved" — ⭐ saqlangan so'zlardan takrorlash vaqti kelganlari (pastki menyudagi raqam shular)
  *   POST {action:"gameCheck", sid, id, choice} | {sid, id, answer} — bitta javobni tekshirish
  *   POST {action:"gameEnd", sid} — natija, ball va takrorlash jadvali (server hisobidan)
  *   POST {action:"testStart"} / {action:"testNext", sid} — daraja testi: keyingi savol (javobsiz, vaqt bilan)
@@ -236,7 +237,11 @@ export async function POST(request: Request): Promise<Response> {
     if (!isGame(body.game)) return json({ error: "bad_request" }, 400);
     const story = typeof body.story === "string" ? body.story : null;
     let items: PracticeItem[];
-    if (body.game === "review") {
+    const savedMode = body.game === "review" && body.mode === "saved";
+    if (savedMode) {
+      // ⭐ takrorlash vaqti kelgan saqlangan so'zlar — natija takrorlash jadvaliga yoziladi (wordId)
+      items = itemsFromWords(await dueWords(user.id, 10));
+    } else if (body.game === "review") {
       // 🔁 qiyin so'zlar: o'quvchining aniqligiga qarab 6–10 ta eng qiyin so'z
       const ws = await weakStatus(user.id, prefs.target);
       items = (await weakWords(user.id, prefs.target, ws.size)).map((w) => ({ key: w.key, tr: w.tr, src: w.src, hard: 1 }));
@@ -248,8 +253,9 @@ export async function POST(request: Request): Promise<Response> {
     if (due.size) items = items.map((x) => (x.lemma && due.has(normLemma(x.lemma)) ? { ...x, due: true } : x));
     const st = buildGame(body.game, items);
     if (!st) return json({ error: "too_few" }, 409);
+    if (savedMode) st.mode = "saved";
     const sid = await createSession(user.id, "game", st);
-    return json({ sid, game: st.game, target: prefs.target, ...gameView(st) });
+    return json({ sid, game: st.game, mode: st.mode ?? null, target: prefs.target, ...gameView(st) });
   }
 
   if (body.action === "gameCheck") {
@@ -284,7 +290,7 @@ export async function POST(request: Request): Promise<Response> {
       // 🔁 qiyin so'zlar: xato topilganlari ro'yxatga, ikki xil kunda to'g'ri topilganlari — ro'yxatdan chiqadi
       const weak = st.items.flatMap((it, i) => st.first[i] !== null
         ? [{ tr: it.base?.tr ?? it.tr, src: it.base?.src ?? it.src, ok: st.first[i] === true }] : []);
-      await recordWeak(user.id, prefs.target, weak, { review: st.game === "review" }).catch((e) => console.error("weak: record failed", e));
+      await recordWeak(user.id, prefs.target, weak, { review: st.game === "review" && st.mode !== "saved" }).catch((e) => console.error("weak: record failed", e));
     }
     let xp = 0, levelUp = null;
     if (prefs && result.score > 0) {

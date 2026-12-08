@@ -181,6 +181,10 @@
   .gamecard .gi { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; flex-shrink: 0; }
   .gamecard .gi .ic { width: 26px; height: 26px; }
   .gamecard b { display: block; font-size: 17px; font-weight: 700; }
+  .gamecard .gbadge { flex: none; font-size: 13px; line-height: 22px; min-width: 24px; text-align: center; border-radius: 12px; }
+  .duebox { margin: 0 0 18px; padding: 12px 12px 0; border-radius: 22px; background: color-mix(in srgb, var(--bad) 7%, transparent); border: 1px solid color-mix(in srgb, var(--bad) 22%, transparent); }
+  .duebox .caps { display: flex; align-items: center; gap: 6px; margin: 0 4px 10px; color: var(--bad); font-weight: 700; }
+  .duebox .caps .ic { width: 15px; height: 15px; margin: 0; }
   .mq { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; align-items: center; margin-top: 8px; }
   .mword { background: var(--card); border: 1px solid var(--stroke); box-shadow: var(--hl), var(--sh2); border-radius: 20px; padding: 26px 10px; text-align: center; font-size: 21px; font-weight: 700; word-break: break-word; }
   .mopts .opt { margin-bottom: 8px; padding: 12px 14px; font-size: 16px; text-align: center; justify-content: center; }
@@ -391,6 +395,7 @@ const T = {
     mistakes: (n) => `Xatolar: ${n}`,
     retryRound: (n) => `🔁 Xatolar ustida ishlaymiz — yana ${n} ta so'z`, willRepeat: "oxirida yana so'raladi", carRetry: "Takror — tarjimasini yozing",
     wrongLater: "Xato — oxirida yana so'raladi", showAnswer: "oxirida yana yozasiz", translate: "Tarjimasi",
+    gSaved: "Saqlangan so'zlar", gSavedD: (n) => `${n} ta so'zni takrorlash vaqti keldi — tarjimasini yozasiz`, savedWin: "⭐ Saqlangan so'zlar takrorlandi!", dueNow: "Takrorlash vaqti keldi",
     gReview: "🔁 Qiyin so'zlar", reviewHint: "Tarjimasini yozing — birinchi harflari berilgan", reviewWin: "🎉 Qiyin so'zlar takrorlandi!",
     gReviewD: (n, acc, days) => `${n} ta so'z${acc !== null ? ` · aniqlik ${acc}%` : ""} · ${days === 1 ? "har kuni" : `${days} kunda bir`} takrorlaymiz`,
     reviewDue: (n) => `${n} ta so'zda qiynalyapsiz — takrorlash vaqti keldi`,
@@ -477,6 +482,7 @@ const T = {
     mistakes: (n) => `Ошибок: ${n}`,
     retryRound: (n) => `🔁 Работа над ошибками — ещё ${n}`, willRepeat: "повторим в конце", carRetry: "Повтор — напишите перевод",
     wrongLater: "Неверно — спросим ещё раз в конце", showAnswer: "напишете ещё раз в конце", translate: "Перевод",
+    gSaved: "Сохранённые слова", gSavedD: (n) => `Пора повторить ${n} — напишите перевод`, savedWin: "⭐ Сохранённые слова повторены!", dueNow: "Пора повторить",
     gReview: "🔁 Трудные слова", reviewHint: "Напишите перевод — даны первые буквы", reviewWin: "🎉 Трудные слова повторены!",
     gReviewD: (n, acc, days) => `${n} слов${acc !== null ? ` · точность ${acc}%` : ""} · повторяем ${days === 1 ? "каждый день" : `раз в ${days} дня`}`,
     reviewDue: (n) => `${n} слов даются трудно — пора повторить`,
@@ -563,6 +569,7 @@ const T = {
     mistakes: (n) => `Mistakes: ${n}`,
     retryRound: (n) => `🔁 Let's fix the mistakes — ${n} left`, willRepeat: "we'll ask it again at the end", carRetry: "Again — type the translation",
     wrongLater: "Wrong — we'll ask it again at the end", showAnswer: "you'll type it again at the end", translate: "Translation",
+    gSaved: "Saved words", gSavedD: (n) => `${n} due for review — type the translation`, savedWin: "⭐ Saved words reviewed!", dueNow: "Due for review",
     gReview: "🔁 Tricky words", reviewHint: "Type the translation — the first letters are given", reviewWin: "🎉 Tricky words reviewed!",
     gReviewD: (n, acc, days) => `${n} words${acc !== null ? ` · ${acc}% accuracy` : ""} · review ${days === 1 ? "every day" : `every ${days} days`}`,
     reviewDue: (n) => `${n} words keep tripping you up — time to review`,
@@ -766,8 +773,15 @@ function speak(text, lang, btn, auto = false, onFail = null) {
 const speakBtn = (id) => `<button id="${id}" aria-label="listen">${esc(L.listen)}</button>`;
 
 // ---------------- pastki menyu ----------------
+/** Mashqda kutayotganlar: takrorlash vaqti kelgan ⭐ so'zlar + (vaqti kelgan bo'lsa) qiyin so'zlar. Mashqlar sahifasida ikkalasi ham alohida karta bo'lib turadi. */
+function dueCounts() {
+  const saved = state.me?.words?.due ?? 0;
+  const wk = state.me?.weak;
+  const weak = wk?.due ? Math.min(wk.count, wk.size || wk.count) : 0;
+  return { saved, weak, total: saved + weak };
+}
 function renderTabs() {
-  const due = state.me?.words?.due ?? 0;
+  const due = dueCounts().total;
   const items = [["story", "book-open"], ["words", "star"], ["practice", "gamepad-2"], ["profile", "user"]];
   $tabs.innerHTML = items.map(([id, icon]) =>
     `<button data-tab="${id}" class="${state.tab === id ? "on" : ""}">${ic(icon)}<span>${esc(L.tabs[id])}${id === "practice" && due ? `<span class="badge">${due}</span>` : ""}</span></button>`).join("");
@@ -1097,32 +1111,41 @@ async function practiceHub(storyId = null) {
   if (state.tab !== "practice") return;
   const n = prac.info.count;
   const wk = state.me?.weak;
-  const revCard = !storyId && wk && wk.count >= 3 ? `<button class="gamecard" id="gV"><span class="gi" style="background:var(--t6)">${ic("rotate-ccw")}</span><span><b>${esc(L.gReview.slice(3))}</b><span class="hint">${esc(L.gReviewD(wk.count, wk.accuracy, wk.days))}</span></span></button>` : "";
-  if (n < 4) {
-    $app.innerHTML = `<h1>${esc(L.practiceTitle)}</h1><div class="card">${esc(L.needMore)}</div>${revCard}`;
+  const dc = dueCounts();
+  const cnt = (k) => (k ? `<span class="badge gbadge">${k}</span>` : "");
+  const revCard = !storyId && wk && wk.count >= 3 ? `<button class="gamecard" id="gV"><span class="gi" style="background:var(--t6)">${ic("rotate-ccw")}</span><span class="grow"><b>${esc(L.gReview.slice(3))}</b><span class="hint">${esc(L.gReviewD(wk.count, wk.accuracy, wk.days))}</span></span>${cnt(dc.weak)}</button>` : "";
+  const savedCard = !storyId && dc.saved ? `<button class="gamecard" id="gS"><span class="gi" style="background:var(--t7)">${ic("star", "c-star")}</span><span class="grow"><b>${esc(L.gSaved)}</b><span class="hint">${esc(L.gSavedD(dc.saved))}</span></span>${cnt(dc.saved)}</button>` : "";
+  // pastki menyudagi raqam qayerdan kelgani darhol ko'rinsin: vaqti kelgan takrorlashlar — eng tepada
+  const dueNow = savedCard || dc.weak ? `<div class="duebox"><div class="caps">${ic("alarm-clock")}${esc(L.dueNow)}</div>${savedCard}${dc.weak ? revCard : ""}</div>` : "";
+  const restRev = dc.weak ? "" : revCard;
+  const bind = () => {
     document.getElementById("gV")?.addEventListener("click", () => startGame("review"));
-    return;
+    document.getElementById("gS")?.addEventListener("click", () => startGame("review", "saved"));
+  };
+  if (n < 4) {
+    $app.innerHTML = `<h1>${esc(L.practiceTitle)}</h1>${dueNow}<div class="card">${esc(L.needMore)}</div>${restRev}`;
+    return bind();
   }
-  $app.innerHTML = `<h1>${esc(L.practiceTitle)}</h1>
+  $app.innerHTML = `<h1>${esc(L.practiceTitle)}</h1>${dueNow}
     <p class="hint">${esc(storyId ? L.practiceStory(n) : L.practiceFrom(n))}${storyId ? ` · <a href="#" id="allw">${esc(L.allWords2)}</a>` : ""}</p>
     <button class="gamecard" id="gM"><span class="gi" style="background:var(--t2)">${ic("link")}</span><span><b>${esc(L.gMatch.slice(3))}</b><span class="hint">${esc(L.gMatchD)}</span></span></button>
     <button class="gamecard" id="gL"><span class="gi" style="background:var(--t5)">${ic("headphones")}</span><span><b>${esc(L.gListen.slice(3))}</b><span class="hint">${esc(L.gListenD)}</span></span></button>
     <button class="gamecard" id="gC"${prac.info.withSentence < 2 ? " disabled" : ""}><span class="gi" style="background:var(--t3)">${ic("pen-line")}</span><span><b>${esc(L.gCloze.slice(3))}</b><span class="hint">${esc(L.gClozeD)}</span></span></button>
     <button class="gamecard" id="gR"><span class="gi" style="background:var(--t1)">${ic("car")}</span><span><b>${esc(L.gCar.slice(3))}</b><span class="hint">${esc(L.gCarD)}</span></span></button>
-    ${revCard}`;
+    ${restRev}`;
+  bind();
   document.getElementById("gM").onclick = () => startGame("match");
   document.getElementById("gL").onclick = () => startGame("listen");
   document.getElementById("gC").onclick = () => startGame("cloze");
   document.getElementById("gR").onclick = () => startGame("car");
-  document.getElementById("gV")?.addEventListener("click", () => startGame("review"));
   document.getElementById("allw")?.addEventListener("click", (e) => { e.preventDefault(); practiceHub(null); });
 }
 
 /** Serverda yangi o'yin ochadi (savollar javobsiz keladi). */
-async function startGame(game) {
+async function startGame(game, mode = null) {
   $app.innerHTML = `<p class="center hint">⏳</p>`;
   let g;
-  try { g = await api("POST", "", { action: "gameStart", game, story: prac.storyId }); }
+  try { g = await api("POST", "", { action: "gameStart", game, mode, story: prac.storyId }); }
   catch (e) {
     if (state.daily) return dailyNext(); // bu mashq uchun so'z yetmadi — keyingi qadamga
     showSheet(e.status === 409 ? L.tooShort : L.error); return practiceHub(prac.storyId);
@@ -1150,7 +1173,7 @@ async function gameOver(g, title) {
   if (r.levelUp) { state.daily = null; return levelUpView(r.levelUp); }
   const pct = r.total ? r.score / r.total : 0;
   haptic(pct >= 0.7 ? "success" : "warning");
-  if (!title && g.game === "review") title = L.reviewWin;
+  if (!title && g.game === "review") title = g.mode === "saved" ? L.savedWin : L.reviewWin;
   $app.innerHTML = `<div class="card endcard" style="margin-top:10vh"><div class="big">${esc(title || verdict(pct))}</div>
     <p style="font-size:20px">${esc(L.result(r.score, r.total))}</p>${r.mistakes ? `<p class="hint">${esc(L.mistakes(r.mistakes))}</p>` : ""}
     ${state.daily ? `<p class="hint">${esc(L.dailyStep(state.daily.step))}</p><button class="wide" id="dnext">${esc(L.dailyNext(state.daily.step + 1))}</button>
@@ -1162,7 +1185,8 @@ async function gameOver(g, title) {
     document.getElementById("dexit").onclick = () => { state.daily = null; practiceHub(prac.storyId); };
     return;
   }
-  document.getElementById("again").onclick = () => startGame(g.game);
+  // saqlangan so'zlar takrorlandi — vaqti kelgani qolmadi, "Yana" mashqlar sahifasiga qaytaradi
+  document.getElementById("again").onclick = () => (g.mode === "saved" ? practiceHub(prac.storyId) : startGame(g.game, g.mode));
   document.getElementById("other").onclick = () => practiceHub(prac.storyId);
 }
 const verdict = (pct) => pct >= 0.85 ? L.great : pct >= 0.5 ? L.good : L.again;
@@ -1258,7 +1282,7 @@ function matchGame(g) {
 // Bo'sh joyda birinchi harf va harflar soni ko'rinadi. Xato yozilgan so'zlar oxirida qayta so'raladi.
 function clozeGame(g) {
   setBack(() => practiceHub(prac.storyId));
-  const review = g.game === "review"; // 🔁 qiyin so'zlar: gapsiz, faqat so'z va yordam harflari
+  const review = g.game === "review"; // 🔁 qiyin so'zlar / ⭐ saqlangan so'zlar: gapsiz, faqat so'z va yordam harflari
   const qs = g.qs, total = qs.length;
   const rq = retryQueue(qs.length);
   function ask() {
@@ -1266,7 +1290,7 @@ function clozeGame(g) {
     const k = rq.next();
     if (k === null) return gameOver(g);
     const it = qs[k];
-    $app.innerHTML = `<div class="row"><h1 class="grow">${esc(review ? L.gReview : L.gCloze)}</h1><span class="hint">${rq.solved}/${total}</span></div>
+    $app.innerHTML = `<div class="row"><h1 class="grow">${esc(review ? (g.mode === "saved" ? "⭐ " + L.gSaved : L.gReview) : L.gCloze)}</h1><span class="hint">${rq.solved}/${total}</span></div>
       <div class="pbar"><div style="width:${(rq.solved / total) * 100}%"></div></div>
       ${rq.retry ? `<p class="hint mretry">${esc(L.retryRound(rq.left))}</p>` : ""}
       ${review

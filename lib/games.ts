@@ -33,6 +33,8 @@ export interface GameState {
   /** To'g'ri topilgan savollar (xato topilganlari oxirida qayta so'raladi). */
   solved: boolean[];
   mistakes: number;
+  /** review: "saved" — ⭐ saqlangan so'zlar takrorlashi (aks holda — qiyin so'zlar). */
+  mode?: "saved";
   /** Har savolda nechta xato urinish (poyga va takrorlashda yordam harflari shunga qarab ochiladi). */
   tries?: number[];
   done: boolean;
@@ -120,7 +122,7 @@ export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
   } else if (game === "review") {
     // qiyin so'zlar takrorlashi: ro'yxat serverda tanlangan (eng ko'p xato qilinganlari birinchi)
     picked = shuffle(uniquePairs(items)).map((x) => ({ tr: x.tr, src: x.src, wordId: x.wordId, lemma: x.lemma }));
-    if (picked.length < 2) return null;
+    if (picked.length < 1) return null;
   } else {
     // poyga: eng qiyin 10 ta so'z
     // lug'at shaklida ikki so'z bir xil bo'lib qolishi mumkin (went, goes → go) — takrorlanmasin
