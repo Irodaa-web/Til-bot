@@ -910,4 +910,111 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   assert.equal(me2.words.due, Math.max(0, me1.words.due - g2.qs.length), "takrorlangan so'zlar raqamdan chiqdi");
 }
 
+// ---- 🪙 tangalar (balldan alohida), 🛍 do'kon, 🏆 haftalik liga ----
+{
+  const C = await import("../lib/coins.js");
+  const LG = await import("../lib/league.js");
+  // hafta: dushanba (Toshkent vaqti)
+  assert.equal(LG.weekOf(Date.parse("2026-12-09T10:00:00Z")), "2026-12-07"); // chorshanba
+  assert.equal(LG.weekOf(Date.parse("2026-12-06T19:30:00Z")), "2026-12-07"); // Toshkentda dushanba 00:30
+  assert.equal(LG.weekOf(Date.parse("2026-12-06T18:30:00Z")), "2026-11-30"); // Toshkentda hali yakshanba
+  assert.equal(LG.weekEnds("2026-12-07"), Date.parse("2026-12-13T19:00:00Z"));
+  assert.equal(LG.prizeFor(1, 25), 50); assert.equal(LG.prizeFor(3, 20), 20); assert.equal(LG.prizeFor(4, 99), 0); assert.equal(LG.prizeFor(1, 19), 0);
+
+  // 🧊 muzlatish: kecha o'tkazib yuborildi, muzlatish undan oldin sotib olingan — streak saqlanadi
+  const act = new Set(["2026-12-05", "2026-12-06"]);
+  let f = C.applyFreezes(act, [], ["2026-12-06"], "2026-12-08");
+  assert.deepEqual(f.used, ["2026-12-07"]); assert.deepEqual(f.freezes, []); assert.ok(f.frozen.includes("2026-12-07"));
+  assert.equal(streak(new Set([...act, ...f.frozen]), "2026-12-08"), 3);
+  // orqaga qarab sotib olib bo'lmaydi: o'tkazib yuborilgan kuni yoki undan keyin sotib olingan muzlatish ishlamaydi
+  assert.deepEqual(C.applyFreezes(act, [], ["2026-12-07"], "2026-12-08").used, []);
+  assert.deepEqual(C.applyFreezes(act, [], ["2026-12-08"], "2026-12-08").used, []);
+  // 2 kun o'tkazib yuborildi, muzlatish 1 ta — yetmaydi, sarflanmaydi
+  f = C.applyFreezes(new Set(["2026-12-05"]), [], ["2026-12-01"], "2026-12-08");
+  assert.deepEqual(f.used, []); assert.deepEqual(f.freezes, ["2026-12-01"]);
+  // 2 ta bilan — ikkala kun saqlanadi
+  assert.deepEqual(C.applyFreezes(new Set(["2026-12-05"]), [], ["2026-12-01", "2026-12-02"], "2026-12-08").used, ["2026-12-07", "2026-12-06"]);
+  // kecha faol — hech narsa sarflanmaydi
+  assert.deepEqual(C.applyFreezes(new Set(["2026-12-07"]), [], ["2026-12-01"], "2026-12-08").used, []);
+
+  // o'yin tangasi: kamida 1 to'g'ri javob, kuniga 20 tagacha; kunlik maqsad 1 hikoya + 2 o'yin = +5
+  const W = 9001, day = "2026-12-08";
+  assert.equal((await C.earnGame(W, "match", 0, day)).earned, 0, "0 to'g'ri — tanga yo'q");
+  assert.equal((await C.earnGame(W, "match", 3, day)).earned, 2);
+  assert.equal((await C.earnGame(W, "review", 3, day)).earned, 3);
+  const sg = await C.earnStory(W, "story", day);
+  assert.equal(sg.earned, 3 + 5); assert.ok(sg.goal, "kunlik maqsad bajarildi");
+  assert.equal((await C.earnStory(W, "quiz", day)).earned, 2, "maqsad ikkinchi marta berilmaydi");
+  let got = 0;
+  for (let i = 0; i < 12; i++) got += (await C.earnGame(W, "car", 5, day)).earned;
+  assert.equal(got, 20 - 5, "o'yinlardan kuniga ko'pi bilan 20");
+  assert.equal((await C.earnGame(W, "car", 5, "2026-12-09")).earned, 2, "ertasi kuni yana");
+  let w = await C.getWallet(W, "2026-12-09");
+  assert.equal(w.coins, 2 + 3 + 8 + 2 + 15 + 2);
+  // do'kon
+  assert.deepEqual(await C.buy(W, "car_red"), { error: "bad_item" }, "bepul narsani sotib olib bo'lmaydi");
+  assert.deepEqual(await C.buy(W, "nimadir"), { error: "bad_item" });
+  assert.deepEqual(await C.buy(W, "car_gold"), { error: "poor" });
+  let b: any = await C.buy(W, "av_fox");
+  assert.equal(b.wallet.coins, w.coins - 30); assert.equal(b.wallet.equipped.avatar, "av_fox", "sotib olingani darhol qo'yiladi");
+  assert.deepEqual(await C.buy(W, "av_fox"), { error: "owned" });
+  assert.deepEqual(await C.equip(W, "av_lion"), { error: "not_owned" });
+  b = await C.equip(W, "av_none"); assert.equal(b.wallet.equipped.avatar, undefined);
+  b = await C.equip(W, "av_fox"); assert.equal(b.wallet.equipped.avatar, "av_fox");
+  b = await C.equip(W, "car_red"); assert.equal(b.wallet.equipped.car, "car_red");
+  for (const d of ["2026-12-10", "2026-12-11", "2026-12-12"]) for (let i = 0; i < 10; i++) await C.earnGame(W, "car", 5, d); // +60
+  b = await C.buy(W, "freeze", "2026-12-09"); assert.equal(b.wallet.freezes.length, 1);
+  assert.deepEqual(await C.buy(W, "freeze", "2026-12-09"), { error: "poor" });
+
+  // 🏆 liga: ball shu haftaga yoziladi, o'tgan hafta 1–3 o'rin sovrin oladi (keyingi kirishda, bir marta)
+  const lastWeek = Date.parse("2026-11-25T10:00:00Z"), thisWeek = Date.parse("2026-12-02T10:00:00Z");
+  await LG.addLeagueXp(9101, "A1", 40, lastWeek);
+  await LG.addLeagueXp(9102, "A1", 30, lastWeek);
+  await LG.addLeagueXp(9103, "A1", 25, lastWeek);
+  await LG.addLeagueXp(9104, "A1", 22, lastWeek);
+  await LG.addLeagueXp(9105, "A2", 10, lastWeek); // boshqa liga
+  await LG.addLeagueXp(9102, "A1", 15, lastWeek); // 45 — birinchi o'rin
+  const tab = await C.leagueTable(9102, "A1", LG.weekOf(lastWeek));
+  assert.deepEqual(tab.map((r) => r.xp), [45, 40, 25, 22]); assert.ok(tab[0].me); assert.equal(tab[0].rank, 1);
+  const sync = (id: number) => C.syncWallet(id, { active: new Set(), today: "2026-12-02", streakOf: () => 0, now: thisWeek, name: "Ali" });
+  let r = await sync(9102);
+  assert.deepEqual(r.news, [{ kind: "prize", coins: 50, rank: 1 }]); assert.equal(r.wallet.coins, 50); assert.equal(r.wallet.name, "Ali");
+  assert.deepEqual((await sync(9102)).news, [], "sovrin bir marta");
+  assert.equal((await sync(9103)).news[0].coins, 20);
+  assert.deepEqual((await sync(9104)).news, [], "4-o'rin — sovrinsiz");
+  // ismini yashirgan — boshqalarga nomsiz ko'rinadi
+  await C.setHidden(9101, true); await sync(9101);
+  const t2 = await C.leagueTable(9102, "A1", LG.weekOf(lastWeek));
+  assert.equal(t2[1].name, null); assert.equal(t2[0].name, "Ali");
+  // 🔥 7 kunlik streak — +20 (kuniga bir marta)
+  const a7 = new Set(Array.from({ length: 7 }, (_, i) => tashkentDate(i)));
+  const s7 = await C.syncWallet(9201, { active: a7, streakOf: (d) => streak(d, tashkentDate()) });
+  assert.equal(s7.streak, 7); assert.deepEqual(s7.news.filter((n) => n.kind === "streak"), [{ kind: "streak", coins: 20, streak: 7 }]);
+  assert.equal((await C.syncWallet(9201, { active: a7, streakOf: (d) => streak(d, tashkentDate()) })).news.length, 0);
+
+  // API: ball va tanga alohida qaytadi; do'kon, liga
+  const gs = await startG("match");
+  const sess: any = await loadSession(555, "game", gs.sid);
+  for (let i = 0; i < gs.qs.length; i++) await chk({ sid: gs.sid, id: i, choice: sess.data.items[i].answer });
+  const end = await endG(gs.sid);
+  assert.ok(end.xp > 0 && end.coins.earned >= 2, "o'yin: ball ham, tanga ham");
+  assert.equal(typeof end.coins.balance, "number");
+  assert.equal((await endG(gs.sid)).coins, undefined, "qayta yakunlansa tanga yo'q");
+  const me: any = await (await GET(req("GET", "action=me"))).json();
+  assert.equal(me.wallet.coins, end.coins.balance); assert.ok(Array.isArray(me.news));
+  assert.ok(me.last14.every((d: any) => typeof d.frozen === "boolean"));
+  const shop: any = await (await GET(req("GET", "action=shop"))).json();
+  assert.ok(shop.items.some((x: any) => x.id === "freeze") && shop.maxFreezes === 2);
+  const poor = await POST(req("POST", "", { action: "buy", item: "car_gold" }));
+  assert.equal(poor.status, 409); assert.equal(((await poor.json()) as any).error, "poor");
+  const eq: any = await (await POST(req("POST", "", { action: "equip", item: "car_red" }))).json();
+  assert.equal(eq.wallet.equipped.car, "car_red");
+  const lg: any = await (await GET(req("GET", "action=league"))).json();
+  assert.ok(lg.me.xp > 0 && lg.me.rank >= 1 && lg.rows.some((x: any) => x.me), "o'yin bali haftalik ligaga yozildi");
+  assert.ok(lg.endsAt > Date.now()); assert.deepEqual(lg.prizes, [50, 30, 20]);
+  const hid: any = await (await POST(req("POST", "", { action: "leagueHide", hidden: true }))).json();
+  assert.equal(hid.hidden, true);
+  assert.equal(((await (await GET(req("GET", "action=league"))).json()) as any).rows.find((x: any) => x.me).name, "Iroda", "o'zi o'z ismini ko'radi");
+}
+
 console.log("✅ webapp test o'tdi");

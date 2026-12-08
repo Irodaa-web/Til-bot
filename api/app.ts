@@ -18,6 +18,8 @@ import { answerQuestion, bankKey, estimate, finishTest, isBankQuestion, makeTest
 import { baseOptions, buildGame, checkChoice, checkTyped, finishGame, gameView, isGame, usesBaseForm, type GameState } from "../lib/games.js";
 import { toBaseForm } from "../lib/baseforms.js";
 import { recordWeak, weakStatus, weakWords } from "../lib/weak.js";
+import { buy, earnGame, getWallet, earnStory, equip, leagueTable, setHidden, SHOP, syncWallet, walletView, MAX_FREEZES, EARN } from "../lib/coins.js";
+import { myRow, PRIZE_MIN_XP, PRIZES, weekEnds, weekOf } from "../lib/league.js";
 import { createSession, loadSession, saveSession } from "../lib/sessions.js";
 import { addProgress, allowLevel, getProgress, POINTS, saveProgress, setUnlocked, unlockedLevel } from "../lib/progress.js";
 import { answerExam, examStatus, examView, finishExam, makeExam, startExam, EXAM, type ExamState } from "../lib/exam.js";
@@ -29,6 +31,9 @@ import { answerExam, examStatus, examView, finishExam, makeExam, startExam, EXAM
  *   GET  ?action=words         — bugungi kartochkalar va barcha saqlangan so'zlar
  *   GET  ?action=history       — o'qilgan hikoyalar (oxirgi 30 ta)
  *   GET  ?action=practice[&story=id] — mashq uchun so'zlar soni (so'zlarning o'zi o'yin boshlanganda)
+ *   GET  ?action=shop           — 🛍 do'kon (narxlar, hamyon); GET ?action=league — 🏆 haftalik liga (shu daraja)
+ *   POST {action:"buy", item} / {action:"equip", item} — sotib olish / qo'yish; {action:"leagueHide", hidden}
+ *   🪙 tanga ⭐ balldan alohida: gameEnd, storyDone, quizEnd javobida `coins: {earned, balance, goal}` (lib/coins.ts)
  *
  *   Haqqoniylik: to'g'ri javoblar faqat serverda (sessiyada) turadi, ilovaga yuborilmaydi.
  *   POST {action:"gameStart", game, story?} — o'yin (match/listen/cloze/car/review): savollar javobsiz
@@ -89,9 +94,14 @@ export async function GET(request: Request): Promise<Response> {
     ]);
     const today = tashkentDate();
     const set = new Set(dates);
+    // 🪙 hamyon: streak muzlatish, 7 kunlik streak mukofoti, o'tgan hafta liga sovrini
+    const sync = await syncWallet(user.id, { active: set, today, name: user.first_name, streakOf: (d) => streak(d, today) }).catch((e) => {
+      console.error("coins: sync failed", e); return null;
+    });
+    const frozen = new Set(sync?.wallet.frozen ?? []);
     const last14 = Array.from({ length: 14 }, (_, i) => {
       const d = tashkentDate(13 - i);
-      return { date: d, active: set.has(d) };
+      return { date: d, active: set.has(d), frozen: !set.has(d) && frozen.has(d) };
     });
     const progress = prefs ? await getProgress(user.id, prefs.level).catch(() => null) : null;
     const level = progress
@@ -111,7 +121,28 @@ export async function GET(request: Request): Promise<Response> {
         grammar: prefs.target === "en" ? GRAMMAR_EN[prefs.level].map((g) => g[lang]) : [],
       };
     }
-    return json({ name: user.first_name ?? "", prefs, streak: streak(dates, today), totalDays: set.size, last14, words, level, syllabus, exam, unlocked, weak });
+    return json({
+      name: user.first_name ?? "", prefs, streak: sync?.streak ?? streak(dates, today), totalDays: set.size, last14, words, level, syllabus, exam, unlocked, weak,
+      wallet: sync ? walletView(sync.wallet) : null, news: sync?.news ?? [],
+    });
+  }
+
+  if (action === "shop") {
+    return json({ items: SHOP, maxFreezes: MAX_FREEZES, earn: EARN, wallet: walletView(await getWallet(user.id)) });
+  }
+
+  if (action === "league") {
+    const prefs = await loadPrefs(user.id);
+    if (!prefs) return json({ error: "no_prefs" }, 409);
+    const week = weekOf();
+    const mine = await myRow(user.id, week);
+    const level = mine?.level ?? prefs.level; // hafta o'rtasida daraja o'zgarsa — shu haftada eski ligada
+    const rows = await leagueTable(user.id, level, week);
+    const meRow = rows.find((r) => r.me);
+    return json({
+      week, level, endsAt: weekEnds(week), prizes: PRIZES, minXp: PRIZE_MIN_XP, rows,
+      me: { xp: mine?.xp ?? 0, rank: meRow?.rank ?? null }, hidden: Boolean((await getWallet(user.id)).hidden),
+    });
   }
 
   if (action === "story") {
@@ -301,7 +332,9 @@ export async function POST(request: Request): Promise<Response> {
         if (levelUp) await savePrefs(user.id, { ...prefs, level: levelUp });
       }
     }
-    return json({ ...result, xp, levelUp });
+    // 🪙 tanga (balldan alohida, kunlik chegara bilan)
+    const coins = await earnGame(user.id, st.game, result.score).catch((e) => { console.error("coins: game failed", e); return null; });
+    return json({ ...result, xp, levelUp, coins });
   }
 
   if (body.action === "storyDone") {
@@ -314,9 +347,10 @@ export async function POST(request: Request): Promise<Response> {
       const lemmas = story.segments.flatMap((s) => (s.rank > 0 && s.lm ? [s.lm] : []));
       await markSeen(user.id, story.target ?? prefs.target, lemmas).catch((e) => console.error("vocab: seen failed", e));
     }
-    if (!r) return json({ ok: true, xp: 0, levelUp: null });
+    if (!r) return json({ ok: true, xp: 0, levelUp: null, coins: null });
     if (r.levelUp) await savePrefs(user.id, { ...prefs, level: r.levelUp });
-    return json({ ok: true, xp: POINTS.story, levelUp: r.levelUp });
+    const coins = await earnStory(user.id, "story").catch((e) => { console.error("coins: story failed", e); return null; });
+    return json({ ok: true, xp: POINTS.story, levelUp: r.levelUp, coins });
   }
 
   // ---------- 🧠 tushunish savollari (hikoya oxirigacha o'qilgandan keyin) ----------
@@ -363,9 +397,10 @@ export async function POST(request: Request): Promise<Response> {
     st.done = true; st.result = result;
     await saveSession(s);
     const prefs = await loadPrefs(user.id);
-    let xp = 0, levelUp = null;
+    let xp = 0, levelUp = null, coins = null;
     if (prefs) {
       const r = await addProgress(user.id, prefs.level, "quiz", result.score, st.storyId, result.total);
+      if (r && result.score > 0) coins = await earnStory(user.id, "quiz").catch(() => null);
       // savollar statistikasi — faqat birinchi urinish va faqat saqlanadigan savollar
       if (r && st.source === "ai") {
         const items = st.questions.flatMap((q, i) => st.first[i] === null || q.oi === undefined ? []
@@ -379,7 +414,19 @@ export async function POST(request: Request): Promise<Response> {
       }
     }
     void markActive(user.id).catch(() => {});
-    return json({ ...result, xp, levelUp });
+    return json({ ...result, xp, levelUp, coins });
+  }
+
+  // ---------- 🛍 do'kon va 🏆 liga ----------
+  if (body.action === "buy" || body.action === "equip") {
+    const r = body.action === "buy" ? await buy(user.id, body.item) : await equip(user.id, body.item);
+    if ("error" in r) return json({ error: r.error }, 409);
+    return json({ ok: true, wallet: walletView(r.wallet) });
+  }
+
+  if (body.action === "leagueHide") {
+    await setHidden(user.id, body.hidden === true);
+    return json({ ok: true, hidden: body.hidden === true });
   }
 
   // ---------- 🎓 daraja imtihoni ----------

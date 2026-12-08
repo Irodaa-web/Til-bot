@@ -82,7 +82,7 @@
   .row { display: flex; gap: 10px; align-items: center; }
   .grow { flex: 1; min-width: 0; }
   button { font: inherit; font-weight: 600; border: 0; border-radius: 14px; padding: 13px 16px; background: var(--accent); color: var(--on-accent); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .1s, opacity .15s, box-shadow .15s; }
-  button:not(.ghost):not(.icon):not(.btn2):not(.small):not(.dark):not(.opt):not(.tile):not(.gamecard):not(.daily):not(.topic):not([data-tab]):not(.sheet button) { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, #fff), var(--accent)); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 1px 2px rgba(0,0,0,.08), 0 8px 18px -8px color-mix(in srgb, var(--accent) 70%, transparent); }
+  button:not(.ghost):not(.icon):not(.btn2):not(.small):not(.dark):not(.opt):not(.tile):not(.gamecard):not(.sitem):not(.daily):not(.topic):not([data-tab]):not(.sheet button) { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, #fff), var(--accent)); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 1px 2px rgba(0,0,0,.08), 0 8px 18px -8px color-mix(in srgb, var(--accent) 70%, transparent); }
   button:active { transform: scale(.98); }
   button.ghost { background: transparent; color: var(--accent); padding: 8px 4px; font-weight: 500; }
   button.icon { background: transparent; color: var(--hint); padding: 8px; border-radius: 12px; font-size: 18px; }
@@ -346,6 +346,33 @@
   .streak .ic { width: 30px; height: 30px; }
   .ic { margin-right: .3em; }
   button .ic, .topic .ic, .gi .ic, .tabs .ic, .confetti .ic, .pen .ic, .box .ic, .streak .ic, .li > .ic:last-child { margin-right: 0; }
+  /* 🪙 hamyon, do'kon, liga */
+  .day.frz { background: #74c0fc; border-color: transparent; }
+  .ava { --s: 44px; width: var(--s); height: var(--s); flex: none; border-radius: 50%; display: inline-grid; place-items: center; font-size: calc(var(--s) * .5); font-weight: 750; line-height: 1;
+    color: var(--accent); background: var(--accent-soft); border: 2px solid var(--stroke); }
+  .ava.e { background: var(--t8); font-size: calc(var(--s) * .56); }
+  .ava.fr-gold { border: 3px solid #f5b301; box-shadow: 0 0 0 2px color-mix(in srgb, #f5b301 25%, transparent); }
+  .ava.fr-fire { border: 3px solid #f76707; box-shadow: 0 0 12px 1px color-mix(in srgb, #ff8a1f 70%, transparent); }
+  .ava.fr-rainbow { border: 3px solid transparent; background: linear-gradient(var(--t8), var(--t8)) padding-box, conic-gradient(#ff4d4d, #ffb02e, #ffe14d, #4cc27f, #4dabf7, #9775fa, #ff4d4d) border-box; }
+  .wallet { display: flex; align-items: center; gap: 14px; }
+  .wallet .nm { font-weight: 700; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .coin { display: inline-flex; align-items: center; gap: 4px; font-weight: 750; padding: 4px 11px; border-radius: 20px; background: var(--t7); color: var(--ink); font-size: 15px; white-space: nowrap; }
+  .wbtns { display: flex; gap: 10px; margin-top: 14px; }
+  .wbtns button { flex: 1; padding: 11px 8px; }
+  .goal { margin-top: 12px; font-size: 14px; color: var(--text2); }
+  .shopgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .sitem { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 6px; border-radius: 18px; background: var(--card); border: 1px solid var(--stroke); box-shadow: var(--hl), var(--sh1); color: var(--ink); font-weight: 600; font-size: 13px; min-width: 0; }
+  .sitem.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+  .sitem .pv { height: 74px; display: grid; place-items: center; }
+  .sitem .pv svg { height: 74px; width: auto; }
+  .sitem .st { color: var(--hint); font-weight: 600; }
+  .sitem.on .st { color: var(--accent); }
+  .lrow { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+  .lrow .rk { width: 28px; text-align: center; font-weight: 750; color: var(--hint); flex: none; }
+  .lrow.me { background: var(--accent-soft); margin: 0 -16px; padding: 10px 16px; }
+  .lrow .xpv { font-weight: 700; white-space: nowrap; }
+  .tgl { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; color: var(--text2); }
+  .tgl input { width: 20px; height: 20px; accent-color: var(--accent); }
 </style>
 </head>
 <body>
@@ -371,6 +398,22 @@ const T = {
     syNotReady: "Bu til uchun so'zlar ro'yxati hali tayyor emas — hikoyalar darajangizga mos so'zlarni AI tanlaydi.",
     syGrammar: "Shu darajadagi grammatika:",
     pointsHow: "Ball (motivatsiya uchun): tarjima +1 · to'ldirish +2 · poyga +3 · hikoya oxirigacha +10 · savol +3", plus: (n) => `+${n} ball`,
+    coinPlus: (n) => `+${n} 🪙`, shopBtn: "🛍 Do'kon", leagueBtn: "Haftalik liga",
+    coinsHow: "🪙 Tanga ⭐ balldan alohida. Ball — o'qish natijangiz (haftalik liga shu bilan), u sarflanmaydi. Tanga — do'konda sarflanadi.",
+    earnTitle: "Tanga qanday olinadi",
+    earnList: ["O'yin tugadi — +2, qiyin so'zlar — +3 (o'yinlardan kuniga 20 tagacha)", "Hikoya oxirigacha o'qildi — +3", "Tushunish savollari — +2", "Kunlik maqsad: 1 hikoya + 2 o'yin — +5", "Har 7 kunlik streak — +20", "Haftalik ligada 1–3 o'rin — 50 / 30 / 20"],
+    goalLine: (s, g, done) => done ? "✅ Bugungi maqsad bajarildi" : `🎯 Bugungi maqsad: hikoya ${Math.min(s, 1)}/1 · o'yin ${Math.min(g, 2)}/2 → +5 🪙`,
+    shFreeze: "🧊 Streak muzlatish", shFreezeD: (n, m) => `Bir kun kirmay qolsangiz ham streak uzilmaydi (sotib olingan kundan keyingi kunlar uchun). Sizda: ${n}/${m}`,
+    shAvatar: "Avatar", shFrame: "Ramka", shCar: "Poyga mashinasi", shNoAva: "Harf", shNoFrame: "Yo'q",
+    shOn: "✓ Qo'yilgan", shPut: "Qo'yish", shFree: "Bepul", bought: "Sotib olindi ✅",
+    poor: (n) => `Tanga yetmaydi — yana ${n} 🪙 kerak`, maxFreeze: "Ko'pi bilan 2 ta muzlatish saqlanadi",
+    lgTitle: (l) => `${l} ligasi`, lgEnds: (d, h) => `Hafta tugashiga ${d ? `${d} kun ` : ""}${h} soat`,
+    lgPrizes: (p, m) => `Hafta oxirida: 🥇 ${p[0]} · 🥈 ${p[1]} · 🥉 ${p[2]} 🪙 (kamida ${m} ball)`,
+    lgHow: "Shu haftada to'plangan ⭐ ball hisoblanadi: hikoya, o'yinlar, savollar. Har dushanba yangi hafta boshlanadi.",
+    lgEmpty: "Bu hafta hali hech kim ball to'plamagan — birinchi bo'ling!", lgAnon: "Yashirin o'quvchi", lgHide: "Ismimni ligada yashirish",
+    lgMe: (r, x) => r ? `Sizning o'rningiz: ${r} · ${x} ball` : "Bu hafta hali ball to'plamadingiz", lgPts: (x) => `${x} ball`,
+    newsStreak: (s, c) => `🔥 ${s} kunlik streak! +${c} 🪙`, newsPrize: (r, c) => `🏆 O'tgan hafta ligada ${r}-o'rin! +${c} 🪙`,
+    newsFreeze: (d) => `🧊 Muzlatish streakingizni saqlab qoldi (${d} kun)`, goalDone: "🎯 Bugungi maqsad bajarildi!",
     testBtn: "🧪 Darajani test bilan aniqlash", testTitle: "🧪 Daraja testi",
     testIntro: "12–20 ta savol. Test javoblaringizga moslashadi: to'g'ri topsangiz qiyinlashadi, xato qilsangiz osonlashadi. Bilmasangiz «Bilmayman»ni bosing — taxmin qilmasangiz natija aniqroq chiqadi.",
     testTime: "Har savolga 60 soniya. Javoblarni server tekshiradi — natija haqqoniy.", timeUp: "⏱ Vaqt tugadi",
@@ -458,6 +501,22 @@ const T = {
     syNotReady: "Список слов для этого языка пока не готов — слова по уровню подбирает ИИ.",
     syGrammar: "Грамматика этого уровня:",
     pointsHow: "Баллы (для мотивации): перевод +1 · вставь слово +2 · гонка +3 · история до конца +10 · вопрос +3", plus: (n) => `+${n} баллов`,
+    coinPlus: (n) => `+${n} 🪙`, shopBtn: "🛍 Магазин", leagueBtn: "Недельная лига",
+    coinsHow: "🪙 Монеты отдельно от ⭐ баллов. Баллы — ваш результат (по ним недельная лига), они не тратятся. Монеты тратятся в магазине.",
+    earnTitle: "Как получить монеты",
+    earnList: ["Игра завершена — +2, трудные слова — +3 (до 20 в день за игры)", "История дочитана — +3", "Вопросы на понимание — +2", "Цель дня: 1 история + 2 игры — +5", "Каждые 7 дней подряд — +20", "1–3 место в недельной лиге — 50 / 30 / 20"],
+    goalLine: (s, g, done) => done ? "✅ Цель дня выполнена" : `🎯 Цель дня: история ${Math.min(s, 1)}/1 · игры ${Math.min(g, 2)}/2 → +5 🪙`,
+    shFreeze: "🧊 Заморозка серии", shFreezeD: (n, m) => `Пропустите день — серия не прервётся (для дней после покупки). У вас: ${n}/${m}`,
+    shAvatar: "Аватар", shFrame: "Рамка", shCar: "Машина для гонки", shNoAva: "Буква", shNoFrame: "Нет",
+    shOn: "✓ Выбрано", shPut: "Выбрать", shFree: "Бесплатно", bought: "Куплено ✅",
+    poor: (n) => `Не хватает монет — нужно ещё ${n} 🪙`, maxFreeze: "Можно хранить не больше 2 заморозок",
+    lgTitle: (l) => `Лига ${l}`, lgEnds: (d, h) => `До конца недели ${d ? `${d} дн. ` : ""}${h} ч`,
+    lgPrizes: (p, m) => `В конце недели: 🥇 ${p[0]} · 🥈 ${p[1]} · 🥉 ${p[2]} 🪙 (минимум ${m} баллов)`,
+    lgHow: "Считаются ⭐ баллы за эту неделю: истории, игры, вопросы. Каждый понедельник — новая неделя.",
+    lgEmpty: "На этой неделе ещё никто не набрал баллов — будьте первым!", lgAnon: "Скрытый ученик", lgHide: "Скрыть моё имя в лиге",
+    lgMe: (r, x) => r ? `Ваше место: ${r} · ${x} баллов` : "На этой неделе у вас ещё нет баллов", lgPts: (x) => `${x} б.`,
+    newsStreak: (s, c) => `🔥 ${s} дней подряд! +${c} 🪙`, newsPrize: (r, c) => `🏆 ${r}-е место в лиге на прошлой неделе! +${c} 🪙`,
+    newsFreeze: (d) => `🧊 Заморозка сохранила вашу серию (${d} дн.)`, goalDone: "🎯 Цель дня выполнена!",
     testBtn: "🧪 Определить уровень тестом", testTitle: "🧪 Тест на уровень",
     testIntro: "12–20 вопросов. Тест подстраивается под вас: отвечаете верно — вопросы сложнее, ошибаетесь — проще. Если не знаете — жмите «Не знаю»: без угадывания результат точнее.",
     testTime: "На каждый вопрос 60 секунд. Ответы проверяет сервер — результат честный.", timeUp: "⏱ Время вышло",
@@ -545,6 +604,22 @@ const T = {
     syNotReady: "The word list for this language isn't ready yet — the AI picks level-appropriate words.",
     syGrammar: "Grammar at this level:",
     pointsHow: "Points (for motivation): find the word +1 · fill the gap +2 · car race +3 · finished story +10 · question +3", plus: (n) => `+${n} points`,
+    coinPlus: (n) => `+${n} 🪙`, shopBtn: "🛍 Shop", leagueBtn: "Weekly league",
+    coinsHow: "🪙 Coins are separate from ⭐ points. Points are your learning score (the weekly league uses them) and are never spent. Coins are spent in the shop.",
+    earnTitle: "How to earn coins",
+    earnList: ["Finish a game — +2, tricky words — +3 (up to 20 a day from games)", "Read a story to the end — +3", "Comprehension questions — +2", "Daily goal: 1 story + 2 games — +5", "Every 7-day streak — +20", "Top 3 in the weekly league — 50 / 30 / 20"],
+    goalLine: (s, g, done) => done ? "✅ Daily goal done" : `🎯 Daily goal: story ${Math.min(s, 1)}/1 · games ${Math.min(g, 2)}/2 → +5 🪙`,
+    shFreeze: "🧊 Streak freeze", shFreezeD: (n, m) => `Miss a day and your streak survives (for days after you buy it). You have: ${n}/${m}`,
+    shAvatar: "Avatar", shFrame: "Frame", shCar: "Race car", shNoAva: "Letter", shNoFrame: "None",
+    shOn: "✓ Equipped", shPut: "Use", shFree: "Free", bought: "Bought ✅",
+    poor: (n) => `Not enough coins — ${n} 🪙 more needed`, maxFreeze: "You can hold at most 2 freezes",
+    lgTitle: (l) => `${l} league`, lgEnds: (d, h) => `Week ends in ${d ? `${d}d ` : ""}${h}h`,
+    lgPrizes: (p, m) => `At week's end: 🥇 ${p[0]} · 🥈 ${p[1]} · 🥉 ${p[2]} 🪙 (at least ${m} points)`,
+    lgHow: "⭐ points earned this week count: stories, games, questions. A new week starts every Monday.",
+    lgEmpty: "Nobody has points this week yet — be the first!", lgAnon: "Hidden learner", lgHide: "Hide my name in the league",
+    lgMe: (r, x) => r ? `Your place: ${r} · ${x} points` : "No points this week yet", lgPts: (x) => `${x} pts`,
+    newsStreak: (s, c) => `🔥 ${s}-day streak! +${c} 🪙`, newsPrize: (r, c) => `🏆 #${r} in last week's league! +${c} 🪙`,
+    newsFreeze: (d) => `🧊 A freeze saved your streak (${d} day${d > 1 ? "s" : ""})`, goalDone: "🎯 Daily goal done!",
     testBtn: "🧪 Find my level with a test", testTitle: "🧪 Level test",
     testIntro: "12–20 questions. The test adapts to you: right answers make it harder, mistakes make it easier. If you don't know, tap “I don't know” — no guessing gives a more accurate result.",
     testTime: "60 seconds per question. Answers are checked on the server, so the result is fair.", timeUp: "⏱ Time is up",
@@ -810,6 +885,15 @@ async function refreshMe() {
   try { state.me = await api("GET", "action=me"); } catch {}
   L = T[state.me?.prefs?.base] || L;
   renderTabs();
+  showNews(state.me?.news);
+}
+/** Ilova ochilganda berilgan mukofotlar (streak, liga sovrini) va ishlatilgan muzlatish. */
+function showNews(news) {
+  if (!news?.length) return;
+  const text = news.map((n) => n.kind === "streak" ? L.newsStreak(n.streak, n.coins) : n.kind === "prize" ? L.newsPrize(n.rank, n.coins) : L.newsFreeze(n.days)).join("<br>");
+  state.me.news = [];
+  haptic("success");
+  setTimeout(() => showSheet(text, 6000), 600);
 }
 
 // ================= 📖 HIKOYA =================
@@ -1170,6 +1254,7 @@ async function gameOver(g, title) {
   if (!r) { showSheet(L.error); return practiceHub(prac.storyId); }
   refreshMe();
   if (r.xp) showXp(r.xp);
+  gotCoins(r.coins);
   if (r.levelUp) { state.daily = null; return levelUpView(r.levelUp); }
   const pct = r.total ? r.score / r.total : 0;
   haptic(pct >= 0.7 ? "success" : "warning");
@@ -1437,7 +1522,7 @@ function carGame(g) {
   $app.innerHTML = `<div class="racewrap" id="rw"><div class="race" id="scene">
       <div class="lawn"></div><div class="road"></div><div id="trees"></div>
       <div class="crate" id="box" style="left:${LANES[1]};transform:translateY(-90px)">${CRATE}</div>
-      <div class="car" id="car" style="left:${LANES[1]}"><div class="beam"></div>${MUSTANG}</div>
+      <div class="car" id="car" style="left:${LANES[1]}"><div class="beam"></div>${carSvg(state.me?.wallet?.equipped?.car)}</div>
       <div class="flash" id="flash"></div>
       <div class="wcard" id="wcard"></div>
       <div class="rhud"><span class="pill">${ic("x")}<span id="wrongn">0</span></span><span class="pill">${ic("package")}<span><span id="boxn">0</span>/${qs.length}</span></span></div>
@@ -1563,18 +1648,144 @@ function carGame(g) {
 }
 
 // ================= ⭐ BALL VA DARAJA =================
-function showXp(n) {
-  const el = document.createElement("div");
-  el.className = "xp"; el.textContent = L.plus(n);
-  document.body.appendChild(el); setTimeout(() => el.remove(), 1700);
+function toast(text, delay = 0) {
+  setTimeout(() => {
+    const el = document.createElement("div");
+    el.className = "xp"; el.textContent = text;
+    el.style.top = `${14 + 46 * document.querySelectorAll(".xp").length}px`; // bir nechtasi bo'lsa — ustma-ust emas, pastma-past
+    document.body.appendChild(el); setTimeout(() => el.remove(), 1700);
+  }, delay);
+}
+const showXp = (n) => toast(L.plus(n));
+/** 🪙 tanga keldi (ballardan alohida ko'rsatiladi). */
+function gotCoins(c) {
+  if (!c?.earned) return;
+  toast(L.coinPlus(c.earned), 250);
+  if (c.goal) setTimeout(() => showSheet(esc(L.goalDone)), 900);
+  if (state.me?.wallet) state.me.wallet.coins = c.balance;
 }
 /** Hikoya oxirigacha o'qildi — ballni server beradi (har hikoyaga bir marta). */
 async function storyDone(storyId) {
   try {
     const r = await api("POST", "", { action: "storyDone", storyId });
     if (r.xp) showXp(r.xp);
+    gotCoins(r.coins);
     if (r.levelUp) { if (state.me?.prefs) state.me.prefs.level = r.levelUp; state.next = null; setTimeout(() => levelUpView(r.levelUp), 1200); }
   } catch {}
+}
+
+// ================= 🪙 TANGA: hamyon, 🛍 do'kon, 🏆 haftalik liga =================
+// Tanga ⭐ balldan alohida: ball — o'qish natijasi (liga), tanga — do'konda sarflanadi. Narx va hisob serverda (lib/coins.ts).
+const AVATARS = { av_fox: "🦊", av_panda: "🐼", av_frog: "🐸", av_lion: "🦁", av_tiger: "🐯", av_octopus: "🐙", av_unicorn: "🦄", av_rocket: "🚀", av_crown: "👑" };
+const CAR_SKINS = {
+  car_blue: ["#061a4a", "#0e3591", "#2f6fe0", "#1f55c4", "#0e3487", "#06184a"],
+  car_green: ["#04331a", "#0b6a35", "#2fb36a", "#1f9554", "#0c5f30", "#04301a"],
+  car_black: ["#050506", "#16181c", "#3a3f47", "#2a2e34", "#141619", "#040405"],
+  car_white: ["#9aa3ad", "#d5dbe1", "#ffffff", "#eef1f4", "#c9d0d7", "#8d96a0"],
+  car_gold: ["#5a3d00", "#a77400", "#f5c542", "#e0a915", "#9c6c00", "#563a00"],
+};
+/** Poyga mashinasi tanlangan rangda (har rang — o'z gradienti, sahifada bir nechtasi bo'lsa ham aralashmaydi). */
+function carSvg(skin) {
+  const c = CAR_SKINS[skin];
+  if (!c) return MUSTANG;
+  const id = `mgB_${skin}`;
+  const grad = `<linearGradient id="${id}" x1="0" x2="1">${[0, .13, .38, .56, .86, 1].map((o, i) => `<stop offset="${o}" stop-color="${c[i]}"/>`).join("")}</linearGradient>`;
+  return MUSTANG.replace(/<linearGradient id="mgB"[\s\S]*?<\/linearGradient>/, grad).replace("url(#mgB)", `url(#${id})`);
+}
+function avatarHtml(av, frame, name, size = 44) {
+  const e = AVATARS[av];
+  const letter = (String(name || "").trim()[0] || "?").toUpperCase();
+  return `<span class="ava${e ? " e" : ""}${frame ? ` fr-${frame.slice(3)}` : ""}" style="--s:${size}px">${e ?? esc(letter)}</span>`;
+}
+const coinPill = (n) => `<span class="coin">🪙 ${n}</span>`;
+
+function walletCard(me) {
+  const w = me.wallet;
+  if (!w) return "";
+  return `<div class="card">
+    <div class="wallet">${avatarHtml(w.equipped.avatar, w.equipped.frame, me.name, 52)}
+      <div class="grow"><div class="nm">${esc(me.name || "")}</div><div class="hint">${ic("flame", "c-fire")} ${me.streak} ${esc(L.streak)}</div></div>
+      ${coinPill(w.coins)}</div>
+    <div class="goal">${esc(L.goalLine(w.goal.stories, w.goal.games, w.goal.done))}</div>
+    <div class="wbtns"><button class="btn2" id="wLeague">${ic("trophy", "c-star")} ${esc(L.leagueBtn)}</button><button class="btn2" id="wShop">${esc(L.shopBtn)}</button></div>
+  </div>`;
+}
+
+async function shopView() {
+  const back = () => openTab("profile");
+  setBack(back);
+  window.scrollTo(0, 0);
+  $app.innerHTML = `<p class="center hint">⏳</p>`;
+  let z;
+  try { z = await api("GET", "action=shop"); } catch { showSheet(L.error); return back(); }
+  render();
+  function render() {
+    const w = z.wallet, me = state.me;
+    if (me?.wallet) me.wallet = w;
+    const has = (id) => w.owned.includes(id);
+    const card = (it, kind, preview) => {
+      const free = it.price === 0 || it.id.endsWith("_none");
+      const on = kind === "car" ? (w.equipped.car ?? "car_red") === it.id : (w.equipped[kind] ?? `${kind === "avatar" ? "av" : "fr"}_none`) === it.id;
+      const st = on ? L.shOn : free || has(it.id) ? L.shPut : `🪙 ${it.price}`;
+      return `<button class="sitem${on ? " on" : ""}" data-id="${it.id}" data-buy="${!free && !has(it.id) ? 1 : ""}"><span class="pv">${preview}</span><span class="st">${esc(st)}</span></button>`;
+    };
+    const items = (kind) => z.items.filter((x) => x.kind === kind);
+    const fz = z.items.find((x) => x.kind === "freeze");
+    $app.innerHTML = `<div class="row" style="justify-content:space-between"><h1 style="margin:4px 0">${esc(L.shopBtn)}</h1>${coinPill(w.coins)}</div>
+      <p class="note">${esc(L.coinsHow)}</p>
+      <div class="card"><div class="row"><span style="font-size:30px">🧊</span><div class="grow"><b>${esc(L.shFreeze)}</b><div class="hint">${esc(L.shFreezeD(w.freezes, z.maxFreezes))}</div></div></div>
+        <button class="wide" id="bFreeze" style="margin-top:12px"${w.freezes >= z.maxFreezes ? " disabled" : ""}>🪙 ${fz.price}</button></div>
+      <h2 class="sec">${esc(L.shAvatar)}</h2>
+      <div class="shopgrid">${card({ id: "av_none", price: 0 }, "avatar", avatarHtml(null, w.equipped.frame, me?.name, 56))}${items("avatar").map((it) => card(it, "avatar", avatarHtml(it.id, w.equipped.frame, "", 56))).join("")}</div>
+      <h2 class="sec">${esc(L.shFrame)}</h2>
+      <div class="shopgrid">${card({ id: "fr_none", price: 0 }, "frame", avatarHtml(w.equipped.avatar, null, me?.name, 56))}${items("frame").map((it) => card(it, "frame", avatarHtml(w.equipped.avatar, it.id, me?.name, 56))).join("")}</div>
+      <h2 class="sec">${esc(L.shCar)}</h2>
+      <div class="shopgrid">${items("car").map((it) => card(it, "car", carSvg(it.id))).join("")}</div>
+      <h2 class="sec">${esc(L.earnTitle)}</h2>
+      <ul class="sylist">${L.earnList.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+    document.getElementById("bFreeze").onclick = (e) => act("buy", "freeze", e.currentTarget);
+    $app.querySelectorAll(".sitem").forEach((b) => b.onclick = () => {
+      if (b.classList.contains("on")) return;
+      act(b.dataset.buy ? "buy" : "equip", b.dataset.id, b);
+    });
+  }
+  async function act(action, item, btn) {
+    const it = z.items.find((x) => x.id === item);
+    if (action === "buy" && it && z.wallet.coins < it.price) { haptic("warning"); return showSheet(esc(L.poor(it.price - z.wallet.coins))); }
+    btn.disabled = true;
+    try {
+      const r = await api("POST", "", { action, item });
+      z.wallet = r.wallet;
+      haptic("success");
+      if (action === "buy") showSheet(esc(L.bought));
+    } catch (e) {
+      const err = e.data?.error;
+      showSheet(esc(err === "max" ? L.maxFreeze : err === "poor" && it ? L.poor(it.price - z.wallet.coins) : L.error));
+    }
+    render();
+  }
+}
+
+async function leagueView() {
+  const back = () => openTab("profile");
+  setBack(back);
+  window.scrollTo(0, 0);
+  $app.innerHTML = `<p class="center hint">⏳</p>`;
+  let z;
+  try { z = await api("GET", "action=league"); } catch { showSheet(L.error); return back(); }
+  const left = Math.max(0, z.endsAt - Date.now());
+  const medal = (r) => (r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : r);
+  $app.innerHTML = `<h1>${ic("trophy", "c-star")} ${esc(L.lgTitle(z.level))}</h1>
+    <div class="hint">${esc(L.lgEnds(Math.floor(left / 86400_000), Math.floor((left % 86400_000) / 3600_000)))}</div>
+    <div class="card" style="margin-top:14px"><b>${esc(L.lgMe(z.me.rank, z.me.xp))}</b><div class="hint" style="margin-top:4px">${esc(L.lgPrizes(z.prizes, z.minXp))}</div></div>
+    <div class="list sec">${z.rows.length ? z.rows.map((r) => `<div class="lrow${r.me ? " me" : ""}"><span class="rk">${medal(r.rank)}</span>
+      ${avatarHtml(r.avatar, r.frame, r.name ?? "?", 36)}<span class="grow">${esc(r.name ?? L.lgAnon)}</span><span class="xpv">${esc(L.lgPts(r.xp))}</span></div>`).join("")
+      : `<div class="li hint">${esc(L.lgEmpty)}</div>`}</div>
+    <label class="tgl"><input type="checkbox" id="lgHide"${z.hidden ? " checked" : ""}/> ${esc(L.lgHide)}</label>
+    <p class="note">${esc(L.lgHow)}</p>`;
+  document.getElementById("lgHide").onchange = async (e) => {
+    try { await api("POST", "", { action: "leagueHide", hidden: e.target.checked }); haptic(); } catch { e.target.checked = !e.target.checked; showSheet(L.error); }
+  };
 }
 // ================= 🧠 TUSHUNISH SAVOLLARI =================
 // Savollar o'rganilayotgan tildagi to'liq matn bo'yicha. Javobni server tekshiradi, javobdan keyin dalil-gap ko'rsatiladi.
@@ -1623,6 +1834,7 @@ async function quizView(story) {
     try { r = await api("POST", "", { action: "quizEnd", sid: z.sid }); } catch { showSheet(L.error); return back(); }
     refreshMe();
     if (r.xp) showXp(r.xp);
+    gotCoins(r.coins);
     if (r.levelUp) { if (state.me?.prefs) state.me.prefs.level = r.levelUp; state.next = null; return levelUpView(r.levelUp); }
     const pct = r.total ? r.score / r.total : 0;
     haptic(pct >= 0.7 ? "success" : "warning");
@@ -1690,14 +1902,15 @@ async function profileTab() {
     </div>`;
   const opt = (list, cur, label = (x) => x) => list.map((x) => `<option value="${x}"${x == cur ? " selected" : ""}>${esc(label(x))}</option>`).join("");
   $app.innerHTML = `
-    ${levelCard}
+    ${walletCard(me)}
+    <div class="sec">${levelCard}</div>
     ${exCard}
     ${syCard}
     <div class="sec">
       <div class="streak">${ic("flame", "c-fire")}${me.streak}<span class="hint" style="font-size:15px;font-weight:500;letter-spacing:0">${esc(L.streak)}</span></div>
       ${me.streak ? "" : `<div class="hint">${esc(L.noStreak)}</div>`}
       <div class="hint" style="margin-top:12px">${esc(L.last14)}</div>
-      <div class="days">${me.last14.map((d, i) => `<div class="day${d.active ? " on" : ""}${i === me.last14.length - 1 ? " today" : ""}" title="${d.date}"></div>`).join("")}</div>
+      <div class="days">${me.last14.map((d, i) => `<div class="day${d.active ? " on" : d.frozen ? " frz" : ""}${i === me.last14.length - 1 ? " today" : ""}" title="${d.date}${d.frozen ? " 🧊" : ""}"></div>`).join("")}</div>
       <div class="stats3"><div><b>${me.totalDays}</b><span>${esc(L.statDays)}</span></div><div><b>${me.words?.total ?? 0}</b><span>${esc(L.statWords)}</span></div><div><b id="nStories">…</b><span>${esc(L.statStories)}</span></div></div>
     </div>
     <h2 class="sec" style="margin-bottom:0">${esc(L.settings)}</h2>
@@ -1714,6 +1927,8 @@ async function profileTab() {
       <button class="wide" id="save" style="margin-top:16px">${esc(L.saveSettings)}</button>
     </div>`;
   document.getElementById("test").onclick = () => testView();
+  document.getElementById("wShop").onclick = () => shopView();
+  document.getElementById("wLeague").onclick = () => leagueView();
   const $exam = document.getElementById("exam");
   if ($exam && ex?.ready) $exam.onclick = () => examView();
   document.getElementById("save").onclick = async (e) => {
