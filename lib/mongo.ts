@@ -24,6 +24,8 @@ export async function getDb(): Promise<Db> {
       db.collection("livewait").createIndex({ base: 1, target: 1, level: 1, status: 1, joinedAt: 1 }),
       db.collection("livewait").createIndex({ room: 1 }, { sparse: true }),
       db.collection("livematch").createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
+      db.collection("presence").createIndex({ base: 1, target: 1, seen: -1 }),
+      db.collection("presence").createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
       db.collection("sessions").createIndex({ createdAt: 1 }, { expireAfterSeconds: 86400 }),
     ]);
     return client;

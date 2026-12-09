@@ -43,6 +43,9 @@ export interface LiveWait {
   guest?: LiveGuest | null;
   /** Shu duelning qayta o'yini (ikkalasi "Yana" bosganda bitta xona). */
   rematchOf?: string;
+  /** 🟢 Bot orqali yuborilgan takliflar: havoladagi belgi va yuborilgan xabarlar (poyga boshlansa — yopiladi). */
+  invite?: string;
+  invites?: { c: number; m: number }[];
   expireAt: Date;
 }
 
@@ -154,6 +157,48 @@ export async function dropWaiting(chatId: number): Promise<void> {
 export async function waitingCount(chatId: number, base: Lang, target: Lang, now = Date.now()): Promise<number> {
   if (!useMongo()) return [...memWait.values()].filter((x) => x._id !== chatId && !x.room && x.status === "waiting" && x.base === base && x.target === target && x.seen >= now - WAIT_STALE).length;
   return (await waits()).countDocuments({ _id: { $ne: chatId }, status: "waiting", room: { $exists: false }, base, target, seen: { $gte: now - WAIT_STALE } });
+}
+
+/** 🟢 Taklif havolasi orqali kelgan o'quvchi aynan shu kutayotganni egallaydi (darajasi boshqa bo'lsa ham). */
+export async function claimInvite(token: string, chatId: number, base: Lang, target: Lang, now = Date.now()): Promise<LiveWait | null> {
+  if (!useMongo()) {
+    const w = [...memWait.values()].find((x) => x.invite === token);
+    if (!w || w._id === chatId || w.room || w.status !== "waiting" || w.base !== base || w.target !== target || w.seen < now - WAIT_STALE) return null;
+    w.status = "claimed";
+    return structuredClone(w);
+  }
+  return (await waits()).findOneAndUpdate(
+    { invite: token, _id: { $ne: chatId }, room: { $exists: false }, status: "waiting", base, target, seen: { $gte: now - WAIT_STALE } },
+    { $set: { status: "claimed" } }, { returnDocument: "after" },
+  );
+}
+
+/** Yuborilgan taklif xabarlarini yozib qo'yamiz. false — kutish allaqachon tugagan (xabarlarni darhol yopish kerak). */
+export async function setInvites(chatId: number, token: string, invites: { c: number; m: number }[]): Promise<boolean> {
+  if (!useMongo()) {
+    const w = memWait.get(chatId);
+    if (!w || w.invite !== token || w.status !== "waiting") return false;
+    w.invites = structuredClone(invites);
+    return true;
+  }
+  const r = await (await waits()).updateOne({ _id: chatId, invite: token, status: "waiting" }, { $set: { invites } });
+  return r.modifiedCount === 1;
+}
+
+/** Hozir navbatda, xonada yoki jonli poygada turganlar (ularga taklif yubormaymiz). */
+export async function busyIds(ids: number[], now = Date.now()): Promise<Set<number>> {
+  const since = now - 6 * 60_000; // poyga shundan uzoq cho'zilmaydi
+  if (!useMongo()) {
+    const racing = [...memMatch.values()].filter((m) => m.startAt >= since).flatMap((m) => m.players.map((p) => p.chatId));
+    return new Set(ids.filter((id) => memWait.has(id) || racing.includes(id)));
+  }
+  const [w, m] = await Promise.all([
+    (await waits()).find({ _id: { $in: ids } }, { projection: { _id: 1 } }).toArray(),
+    (await matches()).find({ "players.chatId": { $in: ids }, startAt: { $gte: since } }, { projection: { players: 1 } }).toArray(),
+  ]);
+  const out = new Set(w.map((x) => x._id));
+  for (const x of m) for (const p of x.players) if (ids.includes(p.chatId)) out.add(p.chatId);
+  return out;
 }
 
 export const newMatchId = newRunId;

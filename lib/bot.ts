@@ -12,6 +12,7 @@ import { appLink, tg, type Keyboard } from "./telegram.js";
 import { getRun } from "./duel.js";
 import { setPendingDuel } from "./coins.js";
 import { getRoom } from "./live.js";
+import { setInviteOff, touchPresence } from "./invite.js";
 import {
   DEFAULT_STEP, LANGS, LEVELS, STEPS, isLang, isLevel, parseStep,
   type Lang, type Level, type Prefs, type Story,
@@ -27,6 +28,7 @@ import {
  *   x:<LVL>:<n>         to'xtatish         t:<LVL>:<n>  mavzu bo'yicha qayta urinish
  *   w:<LVL>:<id>:<n>    yangi hikoya       n:<id>:<bosqich>:<LVL>:<n>  keyingi bosqich
  *   d:<id>:<bosqich>:<LVL>:<n>:<0|1>  lug'at    c  daraja    k:<LVL>  so'z soni    L  til
+ *   io                  🔕 jonli duel takliflarini o'chirish
  */
 
 const DEFAULT_LEVEL: Level = "A2";
@@ -301,6 +303,13 @@ async function onCallback(cb: TgCallback) {
     await tg.edit(chatId, mid, `${tx.intro(name, target)}\n\n${tx.levelQuestion(target)}`, levelKeyboard(base));
     return;
   }
+  if (kind === "io") {
+    await setInviteOff(chatId, true).catch((e) => console.error("invite: off failed", e));
+    const ui = (await loadPrefs(chatId))?.base ?? "uz";
+    await tg.answer(cb.id);
+    await tg.edit(chatId, mid, t(ui).inviteOffDone);
+    return;
+  }
   if (kind === "L") {
     await tg.answer(cb.id);
     await tg.clearButtons(chatId, mid);
@@ -450,6 +459,9 @@ export async function handleUpdate(update: TgUpdate): Promise<void> {
   try {
     if (update.callback_query) await onCallback(update.callback_query);
     else if (update.message) await onMessage(update.message);
+    // 🟢 "onlayn" belgisi — jonli duel takliflari uchun (lib/invite.ts)
+    const chatId = update.message?.chat.id ?? update.callback_query?.message?.chat.id;
+    if (chatId) await touchPresence(chatId).catch((e) => console.error("presence failed", e));
   } catch (e) {
     console.error("bot: handleUpdate error", e);
   }

@@ -428,6 +428,7 @@ const T = {
     coinPlus: (n) => `+${n} 🪙`,
     gDuel: "Duel",
     liveBtn: "🟢 Jonli raqib", liveOnline: (n) => `Hozir ${n} kishi raqib kutyapti`, liveTitle: "🟢 Jonli duel",
+    liveInvited: (n) => `📨 Hozir onlayn ${n} ta o'quvchiga taklif yuborildi — kimdir kirsa, poyga boshlanadi`, inviteGone: "Bu raqib allaqachon ketgan — siz navbatdasiz, yangi raqib qidirilmoqda", invToggle: "Kimdir jonli duelga raqib qidirsa, menga bot orqali taklif kelsin",
     liveSearching: "Raqib qidirilmoqda…", liveHint: "Darajangizdagi o'quvchi ham «Jonli raqib»ni bossa — darhol juftlanasiz va bir vaqtda poyga qilasiz. Do'stingizni ham chaqiring!",
     liveAlt: "Hozircha hech kim yo'q. Kutib turing yoki yozib olingan poyga bilan o'ynang.", liveAltBtn: "⚔️ Yozib olingan poyga bilan", liveCancel: "Bekor qilish",
     liveReady: "Tayyorlaning!", liveWaitOpp: "Raqib tugatishini kutyapmiz…", liveGone: "Raqib chiqib ketdi — poygani tugating, g'alaba sizniki 🏁",
@@ -551,6 +552,7 @@ const T = {
     coinPlus: (n) => `+${n} 🪙`,
     gDuel: "Дуэль",
     liveBtn: "🟢 Живой соперник", liveOnline: (n) => `Сейчас соперника ждут: ${n}`, liveTitle: "🟢 Живая дуэль",
+    liveInvited: (n) => `📨 Приглашение отправлено ученикам онлайн: ${n} — как только кто-то войдёт, начнётся гонка`, inviteGone: "Этот соперник уже ушёл — вы в очереди, ищем нового", invToggle: "Присылать мне приглашение в боте, когда кто-то ищет соперника для живой дуэли",
     liveSearching: "Ищем соперника…", liveHint: "Если ученик вашего уровня тоже нажмёт «Живой соперник», вас сразу соединят, и вы поедете одновременно. Позовите и друга!",
     liveAlt: "Пока никого нет. Подождите или сыграйте с записанной гонкой.", liveAltBtn: "⚔️ С записанной гонкой", liveCancel: "Отмена",
     liveReady: "Приготовьтесь!", liveWaitOpp: "Ждём, пока соперник финиширует…", liveGone: "Соперник вышел — доедьте до конца, победа ваша 🏁",
@@ -674,6 +676,7 @@ const T = {
     coinPlus: (n) => `+${n} 🪙`,
     gDuel: "Duel",
     liveBtn: "🟢 Live rival", liveOnline: (n) => `${n} waiting for a rival right now`, liveTitle: "🟢 Live duel",
+    liveInvited: (n) => `📨 Invitation sent to ${n} learners online — the race starts as soon as someone joins`, inviteGone: "That rival has already left — you're in the queue, looking for a new one", invToggle: "Send me a bot invitation when someone is looking for a live duel rival",
     liveSearching: "Looking for a rival…", liveHint: "When a learner at your level also taps «Live rival», you're paired instantly and race at the same time. Invite a friend too!",
     liveAlt: "Nobody's here yet. Keep waiting or race a recorded run.", liveAltBtn: "⚔️ Race a recorded run", liveCancel: "Cancel",
     liveReady: "Get ready!", liveWaitOpp: "Waiting for your rival to finish…", liveGone: "Your rival left — finish the race, the win is yours 🏁",
@@ -1954,10 +1957,14 @@ async function duelHub() {
     <button class="wide btn2" id="dFind" style="margin-top:10px">${esc(L.duelFind)}</button>
     <ul class="sylist">${[...L.duelRules, L.liveRule, L.roomRule].map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
     <label class="tgl"><input type="checkbox" id="dHide"${z.hidden ? " checked" : ""}/> ${esc(L.lgHide)}</label>
+    <label class="tgl"><input type="checkbox" id="dInv"${z.invOff ? "" : " checked"}/> ${esc(L.invToggle)}</label>
     <h2 class="sec">${esc(L.duelMine)}</h2>
     ${runs || `<p class="hint">${esc(L.duelNone)}</p>`}`;
   document.getElementById("dHide").onchange = async (e) => {
     try { await api("POST", "", { action: "hideName", hidden: e.target.checked }); haptic(); } catch { e.target.checked = !e.target.checked; showSheet(L.error); }
+  };
+  document.getElementById("dInv").onchange = async (e) => {
+    try { await api("POST", "", { action: "inviteOff", off: !e.target.checked }); haptic(); } catch { e.target.checked = !e.target.checked; showSheet(L.error); }
   };
   document.getElementById("dFind").onclick = () => startDuel();
   document.getElementById("dLive").onclick = () => liveView();
@@ -1997,7 +2004,7 @@ function duelOver(r, live = false) {
 
 // ================= 🟢 JONLI DUEL: navbat → juftlash → bir vaqtda poyga =================
 // WebSocket'siz: ilova har 1.5 soniyada serverdan so'raydi (lib/live.ts).
-async function liveView() {
+async function liveView(invite = null) { // invite — bot taklifidagi havola (o'sha kutayotgan bilan juftlanadi)
   let alive = true, timer = 0, busy = false;
   const t0 = Date.now();
   const leave = () => { alive = false; clearInterval(timer); prac.stop = null; api("POST", "", { action: "liveLeave" }).catch(() => {}); };
@@ -2005,7 +2012,7 @@ async function liveView() {
   prac.stop = () => { if (alive) leave(); }; // boshqa bo'limga o'tilsa — navbatdan chiqadi
   window.scrollTo(0, 0);
   $app.innerHTML = `<div class="card livewait"><div class="pulse">⚔️</div><h2>${esc(L.liveSearching)}</h2>
-    <div class="tmr" id="lvT">0:00</div><div class="liveon" id="lvOn" style="display:none"></div>
+    <div class="tmr" id="lvT">0:00</div><div class="liveon" id="lvOn" style="display:none"></div><p class="hint" id="lvInv" style="display:none"></p>
     <p class="hint">${esc(L.liveHint)}</p><div id="lvAlt"></div>
     <button class="wide btn2" id="lvCancel" style="margin-top:8px">${esc(L.liveCancel)}</button></div>`;
   document.getElementById("lvCancel").onclick = () => { leave(); duelHub(); };
@@ -2015,10 +2022,12 @@ async function liveView() {
     if (on) { on.style.display = r.online ? "" : "none"; on.textContent = L.liveOnline(r.online); }
   };
   let r;
-  try { r = await api("POST", "", { action: "liveJoin" }); }
+  try { r = await api("POST", "", { action: "liveJoin", ...(invite ? { invite } : {}) }); }
   catch (e) { alive = false; prac.stop = null; showSheet(esc(L.duelErr[e.data?.error] || L.error), 5000); return duelHub(); }
   if (!alive) return;
   if (r.status === "matched") return go(r);
+  if (r.inviteGone) showSheet(esc(L.inviteGone), 5000);
+  if (r.invited) { const $i = document.getElementById("lvInv"); if ($i) { $i.textContent = L.liveInvited(r.invited); $i.style.display = ""; } }
   show(r);
   timer = setInterval(async () => {
     if (!alive || state.tab !== "practice") return;
@@ -2033,7 +2042,7 @@ async function liveView() {
     busy = true;
     try {
       let p = await api("POST", "", { action: "livePoll" });
-      if (p.status === "gone") p = await api("POST", "", { action: "liveJoin" }); // navbat eskirgan — qaytadan
+      if (p.status === "gone") p = await api("POST", "", { action: "liveJoin", again: true }); // navbat eskirgan — qaytadan (takliflar qayta yuborilmaydi)
       if (!alive) return;
       if (p.status === "matched") return go(p);
       show(p);
@@ -2522,6 +2531,7 @@ applyTheme(); // birinchi chizishdan oldin — oq "chaqnash" bo'lmasin
   const id = params.get("story");
   if (params.get("cards")) return openTab("practice");
   if (params.get("room")) { prac.target = state.me?.prefs?.target; return roomJoinView(String(params.get("room")).toUpperCase()); } // do'st jonli duelga chaqirdi
+  if (params.get("live")) { state.tab = "practice"; renderTabs(); prac.target = state.me?.prefs?.target; return liveView(String(params.get("live"))); } // 🟢 bot taklifi: kimdir raqib kutyapti
   if (params.get("duel")) { state.tab = "practice"; renderTabs(); prac.target = state.me?.prefs?.target; return startDuel(params.get("duel")); } // do'st havolasi
   if (params.get("review")) return openReview(); // 🔁 Telegram eslatmasidagi "Qiyin so'zlarni takrorlash" tugmasi
   if (params.get("test")) { state.tab = "profile"; renderTabs(); return testView(); }

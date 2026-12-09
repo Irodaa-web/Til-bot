@@ -18,6 +18,8 @@ globalThis.fetch = (async (url: string, init: any) => {
 const { verifyInitData, streak } = await import("../lib/webapp.js");
 const { GET, POST } = await import("../api/app.js");
 const { handleUpdate } = await import("../lib/bot.js");
+// 🟢 jonli duel takliflari faqat o'z blokida sinaladi (boshqa testlarga ortiqcha xabar aralashmasin)
+(await import("../lib/invite.js")).inviteSettings.enabled = false;
 const { savePrefs, markActive, tashkentDate } = await import("../lib/store.js");
 
 /** Telegram'dagidek imzolangan initData yasaydi. */
@@ -1253,6 +1255,105 @@ assert.ok(kb.some((b: any) => b.text === tx("uz").btnTest && b.web_app?.url.incl
   await endG(g3.sid);
   const me4: any = await (await GET(req("GET", "action=me"))).json();
   assert.equal(me4.words.due, 0, "takrorlangach raqam yo'qoladi");
+}
+
+// ---- 🟢 jonli duelga taklif: raqib kutilayotganda onlayn o'quvchilarga bot xabari ----
+{
+  const INV = await import("../lib/invite.js");
+  INV.inviteSettings.enabled = true; INV.inviteSettings.quietHours = false;
+  INV._resetPresence();
+  const post = (body: object, ini = init) => POST(req("POST", "", body, ini));
+  const j = async (body: object, ini = init) => (await (await post(body, ini)).json()) as any;
+  const tick = () => new Promise((r) => setTimeout(r, 30));
+  const now = Date.now();
+  const mk = async (id: number, pair: [string, string], level: string, seenAgo: number) => {
+    await savePrefs(id, { base: pair[0], target: pair[1], level, step: 5 } as any);
+    await INV.touchPresence(id, now - seenAgo);
+  };
+  await mk(601, ["uz", "en"], "A1", 2 * 60_000);   // Aziz — onlayn
+  await mk(602, ["uz", "en"], "B1", 5 * 60_000);   // Kamola — onlayn, boshqa daraja
+  await mk(603, ["ru", "en"], "A1", 60_000);       // boshqa tillar — taklif yo'q
+  await mk(604, ["uz", "en"], "A1", 60 * 60_000);  // 1 soat oldin — onlayn emas
+  await mk(605, ["uz", "en"], "A1", 60_000);       // takliflarni o'chiradi
+  // 🔕 xabardagi tugma
+  calls.length = 0;
+  await handleUpdate({ update_id: 95, callback_query: { id: "cb95", data: "io", from: { id: 605, first_name: "Nodir" }, message: { message_id: 50, chat: { id: 605 } } } } as any);
+  assert.equal(await INV.inviteOff(605), true);
+  assert.ok(calls.find((c) => c.method === "editMessageText")?.body.text.includes("🔕"));
+
+  // Iroda navbatga turadi — onlayn 2 kishiga taklif boradi
+  calls.length = 0;
+  const w = await j({ action: "liveJoin" });
+  assert.equal(w.status, "waiting"); assert.equal(w.invited, 2, "faqat onlayn, shu tillardagi, o'chirmaganlar");
+  await tick();
+  const sends = calls.filter((c) => c.method === "sendMessage");
+  assert.deepEqual(sends.map((c) => c.body.chat_id).sort(), [601, 602]);
+  assert.ok(sends[0].body.text.includes("Iroda") && sends[0].body.text.includes("⚔️"));
+  const url = JSON.stringify(sends[0].body.reply_markup).match(/live=([\w-]{8})/);
+  assert.ok(url, "tugma ilovada aynan shu duelni ochadi");
+  assert.ok(JSON.stringify(sends[0].body.reply_markup).includes('"io"'), "o'chirish tugmasi bor");
+  const token = url![1];
+
+  // Kamola (B1) taklif orqali kiradi — darajasi boshqa bo'lsa ham Iroda bilan juftlanadi
+  calls.length = 0;
+  const kam = signInit({ id: 602, first_name: "Kamola" });
+  const mK = await j({ action: "liveJoin", invite: token }, kam);
+  assert.equal(mK.status, "matched"); assert.equal(mK.live.opp.name, "Iroda");
+  await tick();
+  const edits = calls.filter((c) => c.method === "editMessageText");
+  assert.deepEqual(edits.map((c) => c.body.chat_id), [601], "Azizdagi taklif yopiladi, Kamolanikiga tegilmaydi");
+  assert.ok(edits[0].body.text.includes("⌛"));
+  assert.equal((await j({ action: "livePoll" })).status, "matched");
+
+  // Aziz eski taklifni bosadi — raqib ketgan, o'zi navbatga turadi (va unga hech kim taklif olmaydi: hamma limitda/band)
+  const az = signInit({ id: 601, first_name: "Aziz" });
+  const W2 = await import("../lib/words.js");
+  for (const [tr, src] of [["apple", "olma"], ["bread", "non"], ["water", "suv"], ["house", "uy"], ["book", "kitob"], ["street", "ko'cha"], ["friend", "do'st"], ["school", "maktab"]])
+    await W2.saveWord({ chatId: 601, base: "uz", target: "en", tr, src, storyId: "o5", example: "", exampleTr: "" });
+  const gA = await j({ action: "liveJoin", invite: token }, az);
+  assert.equal(gA.status, "waiting"); assert.equal(gA.inviteGone, true); assert.equal(gA.invited, undefined);
+  await j({ action: "liveLeave" }, az);
+
+  // bitta o'quvchiga tez-tez taklif bormaydi: Aziz 3 soat ichida qayta olmaydi
+  await mk(606, ["uz", "en"], "A1", 30_000);       // yangi onlayn o'quvchi
+  calls.length = 0;
+  const w2 = await j({ action: "liveJoin" });
+  assert.equal(w2.invited, 1, "faqat yangi o'quvchiga (Aziz yaqinda taklif olgan)");
+  await tick();
+  assert.deepEqual(calls.filter((c) => c.method === "sendMessage").map((c) => c.body.chat_id), [606]);
+  // Iroda chiqib ketadi — taklif xabari yopiladi
+  calls.length = 0;
+  await j({ action: "liveLeave" });
+  await tick();
+  assert.deepEqual(calls.filter((c) => c.method === "editMessageText").map((c) => c.body.chat_id), [606]);
+
+  // qayta ulanish (again) — takliflar qayta yuborilmaydi
+  await mk(607, ["uz", "en"], "A1", 30_000);
+  assert.equal((await j({ action: "liveJoin", again: true })).invited, undefined);
+  await j({ action: "liveLeave" });
+
+  // tarqatuvchi ham kuniga ko'pi bilan 3 marta
+  await mk(608, ["uz", "en"], "A1", 30_000);
+  const busy = async () => new Set<number>();
+  assert.equal((await INV.pickInvitees(555, "uz", "en", busy)).length, 2, "3-marta: 607 va 608");
+  await mk(609, ["uz", "en"], "A1", 30_000);
+  assert.equal((await INV.pickInvitees(555, "uz", "en", busy)).length, 0, "4-marta — yo'q");
+
+  // tunda (Toshkent 23:00–08:00) yuborilmaydi
+  assert.equal(INV.quietNow(Date.UTC(2026, 0, 1, 20, 0)), true, "01:00");
+  assert.equal(INV.quietNow(Date.UTC(2026, 0, 1, 7, 0)), false, "12:00");
+  assert.equal(INV.quietNow(Date.UTC(2026, 0, 1, 2, 59)), true, "07:59");
+  assert.equal(INV.quietNow(Date.UTC(2026, 0, 1, 3, 0)), false, "08:00");
+  assert.equal(INV.quietNow(Date.UTC(2026, 0, 1, 17, 59)), false, "22:59");
+  assert.equal(INV.quietNow(Date.UTC(2026, 0, 1, 18, 0)), true, "23:00");
+
+  // ilovadagi belgi: takliflarni o'chirish / yoqish
+  assert.equal((await (await GET(req("GET", "action=duels"))).json() as any).invOff, false);
+  await j({ action: "inviteOff", off: true });
+  assert.equal((await (await GET(req("GET", "action=duels"))).json() as any).invOff, true);
+  await j({ action: "inviteOff", off: false });
+  assert.equal((await (await GET(req("GET", "action=duels"))).json() as any).invOff, false);
+  INV.inviteSettings.enabled = false;
 }
 
 console.log("✅ webapp test o'tdi");

@@ -100,6 +100,12 @@ interface Texts {
   /** 👋 Do'st jonli duelga chaqirdi (xona havolasi). */
   liveInvite(name: string | null): string;
   btnLive: string;
+  /** 🟢 Kimdir hozir jonli duelga raqib kutyapti (onlayn o'quvchilarga taklif). */
+  duelCall(name: string | null): string;
+  btnDuelCall: string;
+  btnInviteOff: string;
+  inviteOver: string;
+  inviteOffDone: string;
   btnPractice: string;
   ready(name: string): string;
   btnStart: string;
@@ -175,6 +181,11 @@ const T: Record<Lang, Texts> = {
     btnDuel: "⚔️ Duelni boshlash",
     liveInvite: (name) => `🟢 ${name ? `<b>${esc(name)}</b> sizni` : "Sizni"} jonli duelga chaqiryapti!\n\nIkkalangiz bir vaqtda, bir xil so'zlar bilan mashina poygasi qilasiz. Tugmani bosing — do'stingiz kutyapti 🏁`,
     btnLive: "🟢 Duelga kirish",
+    duelCall: (name) => `⚔️ ${name ? `<b>${esc(name)}</b> hozir` : "Bir o'quvchi hozir"} jonli duelga raqib qidiryapti!\n\nBir xil so'zlar bilan bir vaqtda mashina poygasi — g'olibga +15 🪙. O'ynaysizmi? 👇`,
+    btnDuelCall: "🟢 Hozir o'ynayman",
+    btnInviteOff: "🔕 Bunday takliflar kelmasin",
+    inviteOver: "⌛ Bu duel taklifi yopildi — raqib allaqachon topildi yoki chiqib ketdi.\n\nJonli duel: ilovada Mashq → Duel → 🟢 Jonli raqib",
+    inviteOffDone: "🔕 Endi duel takliflari kelmaydi.\nQayta yoqish: ilovada Mashq → Duel bo'limidagi belgi.",
     btnPractice: "🎮 Mashq qilish",
     ready: (name) => `🎉 ${name ? `<b>${esc(name)}</b>, hammasi` : "Hammasi"} tayyor!\n\nHikoyalar, lug'at, so'zlarni takrorlash va mashqlar — hammasi ilovada. Pastdagi tugmani bosing 👇`,
     btnStart: "📱 Boshlash",
@@ -247,6 +258,11 @@ const T: Record<Lang, Texts> = {
     btnDuel: "⚔️ Начать дуэль",
     liveInvite: (name) => `🟢 ${name ? `<b>${esc(name)}</b> зовёт` : "Вас зовут"} вас на живую дуэль!\n\nВы одновременно проедете гонку с одинаковыми словами. Нажмите кнопку — друг ждёт 🏁`,
     btnLive: "🟢 Войти в дуэль",
+    duelCall: (name) => `⚔️ ${name ? `<b>${esc(name)}</b> сейчас` : "Ученик сейчас"} ищет соперника для живой дуэли!\n\nГонка с одинаковыми словами в одно время — победителю +15 🪙. Сыграете? 👇`,
+    btnDuelCall: "🟢 Играю сейчас",
+    btnInviteOff: "🔕 Не присылать такие приглашения",
+    inviteOver: "⌛ Это приглашение закрыто — соперник уже найден или вышел.\n\nЖивая дуэль: в приложении Тренировка → Дуэль → 🟢 Живой соперник",
+    inviteOffDone: "🔕 Приглашения на дуэль больше не придут.\nВключить снова: в приложении, раздел Тренировка → Дуэль.",
     btnPractice: "🎮 Потренироваться",
     ready: (name) => `🎉 ${name ? `<b>${esc(name)}</b>, всё` : "Всё"} готово!\n\nИстории, словарь, повторение слов и упражнения — всё в приложении. Нажмите кнопку ниже 👇`,
     btnStart: "📱 Начать",
@@ -317,6 +333,11 @@ const T: Record<Lang, Texts> = {
     btnDuel: "⚔️ Start the duel",
     liveInvite: (name) => `🟢 ${name ? `<b>${esc(name)}</b> invites` : "You're invited"} you to a live duel!\n\nYou'll race at the same time with the same words. Tap the button — your friend is waiting 🏁`,
     btnLive: "🟢 Join the duel",
+    duelCall: (name) => `⚔️ ${name ? `<b>${esc(name)}</b> is` : "A learner is"} looking for a live duel opponent right now!\n\nA car race with the same words at the same time — the winner gets +15 🪙. Want to play? 👇`,
+    btnDuelCall: "🟢 Play now",
+    btnInviteOff: "🔕 Stop these invitations",
+    inviteOver: "⌛ This invitation is closed — an opponent was already found or left.\n\nLive duel: in the app, Practice → Duel → 🟢 Live rival",
+    inviteOffDone: "🔕 You won't get duel invitations anymore.\nTurn them back on: in the app, Practice → Duel.",
     btnPractice: "🎮 Practise",
     ready: (name) => `🎉 ${name ? `<b>${esc(name)}</b>, all` : "All"} set!\n\nStories, dictionary, word review and practice — it's all in the app. Tap the button below 👇`,
     btnStart: "📱 Start",

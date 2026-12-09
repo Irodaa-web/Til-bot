@@ -2,7 +2,7 @@ import { waitUntil } from "@vercel/functions";
 import { sendStoryFromApp } from "../lib/bot.js";
 import { offlineStory } from "../lib/offline.js";
 import { activeDates, loadPrefs, loadStory, markActive, savePrefs, tashkentDate } from "../lib/store.js";
-import { DEFAULT_STEP, isAge, isLang, isLevel, LEVELS, parseStep, type Level, type Prefs, type Story } from "../lib/types.js";
+import { DEFAULT_STEP, isAge, isLang, isLevel, LEVELS, parseStep, type Lang, type Level, type Prefs, type Story } from "../lib/types.js";
 import { streak, verifyInitData } from "../lib/webapp.js";
 import { countWords, deleteWord, dueWords, listWords, reviewWord, saveWord } from "../lib/words.js";
 import { addHistory, listHistory } from "../lib/history.js";
@@ -17,9 +17,11 @@ import { itemsFromStory, itemsFromWords, mergeItems, type PracticeItem } from ".
 import { answerQuestion, bankKey, estimate, finishTest, isBankQuestion, makeTest, nextQuestion, startTest, TIME_LIMIT, withoutBad, type TestState } from "../lib/leveltest.js";
 import { baseOptions, buildGame, checkChoice, checkTyped, finishGame, fixedCar, gameView, isGame, usesBaseForm, type GameState } from "../lib/games.js";
 import { addPlay, botRun, duelResult, findRun, getRun, myRuns, newRunId, oppView, saveRun, type DuelRun, type DuelState } from "../lib/duel.js";
-import { botUsername, duelLink } from "../lib/telegram.js";
+import { appLink, botUsername, duelLink, tg } from "../lib/telegram.js";
+import { t } from "../lib/i18n.js";
+import { inviteOff, pickInvitees, setInviteOff, touchPresence } from "../lib/invite.js";
 import {
-  claimPay, claimRematch, claimRoom, claimWaiting, dropWaiting, getMatch, getRoom, getWaiting, leaveWaiting, LIVE_COINS, newMatchId, newRoomCode,
+  busyIds, claimInvite, claimPay, claimRematch, claimRoom, claimWaiting, setInvites, dropWaiting, getMatch, getRoom, getWaiting, leaveWaiting, LIVE_COINS, newMatchId, newRoomCode,
   normRoom, oppLive, putWaiting, releaseRoom, resolve, roomReady, saveMatch, setMatched, setRoomMatched, START_DELAY, touchGuest, touchWaiting,
   ROOM_FRESH, ROOM_STALE, transition, updatePlayer, waitingCount, type LiveMatch, type LiveState, type LiveWait,
 } from "../lib/live.js";
@@ -45,7 +47,7 @@ import { answerExam, examStatus, examView, finishExam, makeExam, startExam, EXAM
  *     {action:"liveLeave"}; {action:"liveState", sid} — raqib nechta qutini ochdi; {action:"liveResult", sid} — natija (ikkalasi tugatgach)
  *   👋 do'st bilan jonli: {action:"roomCreate"} — xona (kod + havola), egasi livePoll bilan kutadi; {action:"roomJoin", room} — do'st kiradi;
  *     {action:"roomPoll", room} — do'st kutmoqda (egasi ilovaga qaytguncha); {action:"roomLeave", room}; {action:"rematch", sid} — "Yana" (shu do'st bilan)
- *   POST {action:"buy", item} / {action:"equip", item} — sotib olish / qo'yish; {action:"hideName", hidden} — duelda ismimni yashirish
+ *   POST {action:"buy", item} / {action:"equip", item} — sotib olish / qo'yish; {action:"hideName", hidden} — duelda ismimni yashirish; {action:"inviteOff", off} — 🟢 jonli duel takliflari (lib/invite.ts)
  *   🪙 tanga ⭐ balldan alohida: gameEnd, storyDone, quizEnd javobida `coins: {earned, balance, goal}` (lib/coins.ts)
  *
  *   Haqqoniylik: to'g'ri javoblar faqat serverda (sessiyada) turadi, ilovaga yuborilmaydi.
@@ -101,6 +103,7 @@ async function practiceLists(userId: number, prefs: Prefs, only: string | null) 
 export async function GET(request: Request): Promise<Response> {
   const user = auth(request);
   if (!user) return json({ error: "unauthorized" }, 401);
+  waitUntil(touchPresence(user.id).catch((e) => console.error("presence failed", e))); // 🟢 "onlayn" belgisi
   const url = new URL(request.url);
   const action = url.searchParams.get("action");
   if (action === "ver") return json({ v: APP_V });
@@ -159,7 +162,7 @@ export async function GET(request: Request): Promise<Response> {
     const room = w?.room && (w.status === "waiting" || w.status === "claimed") && Date.now() - w.seen < ROOM_STALE
       ? { status: "waiting", room: w.room, link: await roomLink(w.room) } : null;
     return json({
-      online, room, hidden: Boolean((await getWallet(user.id)).hidden),
+      online, room, hidden: Boolean((await getWallet(user.id)).hidden), invOff: await inviteOff(user.id).catch(() => false),
       runs: await Promise.all(runs.map(async (r) => ({
         id: r._id, at: +new Date(r.createdAt), score: r.score, total: r.total, time: r.time, link: await duelLink(r._id),
         plays: r.plays.slice(-10).reverse().map((p) => ({ name: name(p.chatId, p.name), score: p.score, time: p.time, outcome: p.result === "win" ? "lose" : p.result === "lose" ? "win" : "draw", friend: Boolean(p.friend) })),
@@ -207,6 +210,7 @@ async function getStory(id: string): Promise<Story | null> {
 export async function POST(request: Request): Promise<Response> {
   const user = auth(request);
   if (!user) return json({ error: "unauthorized" }, 401);
+  waitUntil(touchPresence(user.id).catch((e) => console.error("presence failed", e))); // 🟢 "onlayn" belgisi
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
 
   if (body.action === "prefs") {
@@ -374,19 +378,31 @@ export async function POST(request: Request): Promise<Response> {
     const prefs = await loadPrefs(user.id);
     if (!prefs) return json({ error: "no_prefs" }, 409);
     const meInfo = await liveMe(user);
-    const opp = await claimWaiting(user.id, prefs.base, prefs.target, prefs.level);
+    // 🟢 bot taklifi orqali keldi — aynan o'sha kutayotgan bilan (darajasi boshqa bo'lsa ham)
+    const token = typeof body.invite === "string" && /^[\w-]{8}$/.test(body.invite) ? body.invite : null;
+    let opp = token ? await claimInvite(token, user.id, prefs.base, prefs.target) : null;
+    const inviteGone = Boolean(token && !opp);
+    opp ??= await claimWaiting(user.id, prefs.base, prefs.target, prefs.level);
     if (opp) {
       // kutayotgan bor — uning so'zlari bilan, ikkalasiga bir xil boshlanish vaqti
       const { m, sids } = await startMatch(opp, { chatId: user.id, ...meInfo }, false);
       await setMatched(opp._id, m._id, sids[0]);
       await dropWaiting(user.id).catch(() => {});
+      if (opp.invites?.length) waitUntil(closeInvites(opp.base, opp.invites, user.id));
       return json(liveMatched(m, 1, sids[1], prefs.target, fixedCar(opp.items)));
     }
     // hech kim yo'q — o'z so'zlari bilan navbatga
     const items = await liveItems(user.id, prefs);
     if (!items) return json({ error: "too_few" }, 409);
-    await putWaiting({ _id: user.id, base: prefs.base, target: prefs.target, level: prefs.level, ...meInfo, items, seen: Date.now(), joinedAt: Date.now() });
-    return json({ status: "waiting", online: await waitingCount(user.id, prefs.base, prefs.target) });
+    const invite = newRunId();
+    await putWaiting({ _id: user.id, base: prefs.base, target: prefs.target, level: prefs.level, ...meInfo, items, seen: Date.now(), joinedAt: Date.now(), invite });
+    // 🟢 hozir onlayn o'quvchilarga bot orqali taklif (qayta ulanishda — yo'q)
+    const invitees = body.again === true ? [] : await pickInvitees(user.id, prefs.base, prefs.target, busyIds).catch((e) => { console.error("invite: pick failed", e); return [] as number[]; });
+    if (invitees.length) waitUntil(sendInvites(user.id, meInfo.name, prefs.base, invite, invitees));
+    return json({
+      status: "waiting", online: await waitingCount(user.id, prefs.base, prefs.target),
+      ...(invitees.length ? { invited: invitees.length } : {}), ...(inviteGone ? { inviteGone: true } : {}),
+    });
   }
 
   // 👋 do'st bilan jonli: xona ochish (umumiy navbatda ko'rinmaydi)
@@ -473,8 +489,15 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   if (body.action === "liveLeave") {
+    const w = await getWaiting(user.id).catch(() => null);
     await leaveWaiting(user.id);
+    if (w && !w.room && w.status === "waiting" && w.invites?.length) waitUntil(closeInvites(w.base, w.invites));
     return json({ ok: true });
+  }
+
+  if (body.action === "inviteOff") {
+    await setInviteOff(user.id, body.off === true);
+    return json({ ok: true, off: body.off === true });
   }
 
   if (body.action === "liveState" || body.action === "liveResult") {
@@ -923,4 +946,25 @@ async function liveOutcome(chatId: number, m: LiveMatch, idx: 0 | 1) {
     status: "done" as const, outcome: res.outcome, forfeit: res.forfeit, total: m.total, coins, friend: Boolean(m.friend),
     me: me.done!, opp: { name: op.name, avatar: op.avatar, frame: op.frame, score: op.done?.score ?? op.score, time: op.done?.time ?? null, done: Boolean(op.done) },
   };
+}
+
+/** 🟢 Onlayn o'quvchilarga "raqib kutyapti" xabari; yuborilgan xabarlar kutish yozuviga yoziladi (keyin yopish uchun). */
+async function sendInvites(host: number, name: string | null, base: Lang, token: string, ids: number[]): Promise<void> {
+  const tx = t(base);
+  const url = appLink({ live: token });
+  if (!url) return;
+  const kb = [[{ text: tx.btnDuelCall, web_app: { url } }], [{ text: tx.btnInviteOff, callback_data: "io" }]];
+  const sent = (await Promise.all(ids.map(async (c) => {
+    const r = await tg.send(c, tx.duelCall(name), kb).catch(() => null);
+    return typeof r?.message_id === "number" ? { c, m: r.message_id as number } : null;
+  }))).filter((x): x is { c: number; m: number } => Boolean(x));
+  if (!sent.length) return;
+  // kutish shu orada tugagan bo'lsa — xabarlarni darhol yopamiz
+  if (!(await setInvites(host, token, sent).catch(() => false))) await closeInvites(base, sent);
+}
+
+/** Taklif endi kerak emas (raqib topildi yoki egasi chiqib ketdi) — xabarni "yopildi" deb o'zgartiramiz. */
+async function closeInvites(base: Lang, invites: { c: number; m: number }[], except?: number): Promise<void> {
+  const text = t(base).inviteOver;
+  await Promise.all(invites.filter((i) => i.c !== except).map((i) => tg.edit(i.c, i.m, text).catch(() => null)));
 }
