@@ -1,10 +1,11 @@
-import { checkAnswer, type PracticeItem } from "./practice.js";
+import { checkAnswer, levenshtein, normalizeAnswer, type PracticeItem } from "./practice.js";
+import type { Level } from "./types.js";
 
 /**
  * Mashq o'yinlari — serverda tekshiriladi. Ilova faqat savolni ko'radi (to'g'ri javob yo'q),
  * har bir javobni serverga yuboradi; ball va takrorlash jadvali faqat server hisobidan yoziladi.
  */
-export const GAMES = ["match", "listen", "cloze", "car", "review"] as const;
+export const GAMES = ["match", "listen", "cloze", "car", "review", "dictation"] as const;
 export type Game = (typeof GAMES)[number];
 export const isGame = (x: unknown): x is Game => (GAMES as readonly unknown[]).includes(x);
 
@@ -23,6 +24,8 @@ export interface GameItem {
   trans?: string;
   /** Juftlikning lug'at shakli (qiyin so'zlar ro'yxatiga shu shaklda yoziladi). */
   base?: { src: string; tr: string };
+  /** 💬 Eshit va yoz (A1): gapning so'zlari aralash tartibda — kartochka qilib yig'iladi. */
+  tiles?: string[];
 }
 
 export interface GameState {
@@ -33,8 +36,8 @@ export interface GameState {
   /** To'g'ri topilgan savollar (xato topilganlari oxirida qayta so'raladi). */
   solved: boolean[];
   mistakes: number;
-  /** review: "saved" — ⭐ saqlangan so'zlar takrorlashi (aks holda — qiyin so'zlar). */
-  mode?: "saved";
+  /** review: "saved" — ⭐ saqlangan so'zlar takrorlashi (aks holda — qiyin so'zlar). dictation: "tiles" — A1, kartochkalar. */
+  mode?: "saved" | "tiles";
   /** Har savolda nechta xato urinish (poyga va takrorlashda yordam harflari shunga qarab ochiladi). */
   tries?: number[];
   done: boolean;
@@ -133,6 +136,50 @@ export function buildGame(game: Game, items: PracticeItem[]): GameState | null {
   return { game, items: picked, first: picked.map(() => null), solved: picked.map(() => false), mistakes: 0, tries: picked.map(() => 0), done: false };
 }
 
+// ---------- 💬 Eshit va yoz: o'qilgan hikoyalardagi gapni eshitib yozish (A1 — kartochkalardan yig'ish) ----------
+
+/** Darajaga mos gap uzunligi (so'z soni). */
+const DICT_WORDS: Record<Level, [number, number]> = { A1: [3, 6], A2: [4, 9], B1: [6, 14], B2: [7, 18], C1: [8, 22] };
+const wordsOf = (s: string) => s.trim().split(/\s+/).filter(Boolean);
+/** Kartochka uchun so'z: chetdagi tinish belgilarisiz ("cat." → "cat"). */
+const tileWord = (w: string) => w.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, "");
+
+export function buildDictation(sents: { tr: string; src: string }[], level: Level): GameState | null {
+  const [lo, hi] = DICT_WORDS[level];
+  const seen = new Set<string>();
+  const pool = shuffle(sents).filter((x) => {
+    const k = normalizeAnswer(x.tr);
+    const n = wordsOf(x.tr).length;
+    if (!k || seen.has(k) || n < 3 || n > 22 || x.tr.length > 160) return false;
+    seen.add(k);
+    return true;
+  });
+  // avval darajaga mos uzunlikdagilar; yetmasa — eng yaqinlari
+  const dist = (x: { tr: string }) => { const n = wordsOf(x.tr).length; return n < lo ? lo - n : n > hi ? n - hi : 0; };
+  const picked = [...pool].sort((a, b) => dist(a) - dist(b)).slice(0, level === "A1" ? 5 : 6);
+  if (picked.length < 2) return null;
+  const tiles = level === "A1";
+  const items: GameItem[] = picked.map((x) => {
+    const it: GameItem = { tr: x.tr.trim(), src: x.src.trim() };
+    if (tiles) {
+      const ws = wordsOf(it.tr).map(tileWord).filter(Boolean);
+      let mixed = shuffle(ws);
+      for (let i = 0; i < 5 && mixed.join(" ") === ws.join(" "); i++) mixed = shuffle(ws);
+      it.tiles = mixed;
+    }
+    return it;
+  });
+  return { game: "dictation", items, first: items.map(() => null), solved: items.map(() => false), mistakes: 0, tries: items.map(() => 0), done: false, ...(tiles ? { mode: "tiles" as const } : {}) };
+}
+
+/** Gapni tekshirish: katta-kichik harf va tinish belgisi hisobga olinmaydi; uzun gapda 1–2 harf xatosi kechiriladi. */
+export function checkSentence(input: string, expected: string): "ok" | "close" | "wrong" {
+  const a = normalizeAnswer(input), b = normalizeAnswer(expected);
+  if (!a) return "wrong";
+  if (a === b) return "ok";
+  return levenshtein(a, b) <= Math.max(1, Math.floor(b.length / 15)) ? "close" : "wrong";
+}
+
 /** Tayyor so'zlar bilan poyga (duel: raqib bilan aynan bir xil so'zlar, bir xil tartibda). */
 export function fixedCar(items: GameItem[]): GameState {
   const picked = items.map((x) => ({ tr: x.tr, src: x.src, lemma: x.lemma, ...(x.base ? { base: x.base } : {}) }));
@@ -152,7 +199,7 @@ export function revealHint(word: string, n: number): string {
 }
 
 /** Yozma o'yinlar: xato yozilsa to'g'ri javob ko'rsatilmaydi (oxirida yordam harflari bilan yana so'raladi). */
-export const hidesAnswer = (game: Game) => game === "car" || game === "review" || game === "cloze";
+export const hidesAnswer = (game: Game) => game === "car" || game === "review" || game === "cloze" || game === "dictation";
 /** Shuncha xatodan keyin to'g'ri javob ko'rsatiladi (o'quvchi so'zni umuman bilmasa — tiqilib qolmasin). */
 export const REVEAL_AFTER = 3;
 
@@ -163,6 +210,8 @@ export function gameView(st: GameState) {
   if (st.game === "listen") return { qs: st.items.map((x, i) => ({ id: i, say: x.tr, options: x.options })) };
   if (st.game === "cloze") return { qs: st.items.map((x, i) => ({ id: i, before: x.before, after: x.after, src: x.src, hint: letterHint(x.tr), ...(x.trans ? { trans: x.trans } : {}) })) };
   if (st.game === "review") return { qs: st.items.map((x, i) => ({ id: i, src: x.src, hint: letterHint(x.tr) })) };
+  // eshit va yoz: gap ovoz uchun kerak; tarjimasi javobdan keyin ko'rsatiladi
+  if (st.game === "dictation") return { qs: st.items.map((x, i) => ({ id: i, say: x.tr, trans: x.src, ...(x.tiles ? { tiles: x.tiles } : {}) })) };
   return { qs: st.items.map((x, i) => ({ id: i, src: x.src })) };
 }
 
@@ -194,7 +243,7 @@ export function checkChoice(st: GameState, id: number, choice: number): { ok: bo
 export function checkTyped(st: GameState, id: number, answer: string): { result: "ok" | "close" | "wrong"; answer: string; hint?: string; left: number } | null {
   const it = st.items[id];
   if (!it || typeof answer !== "string" || st.solved[id]) return null;
-  const result = checkAnswer(answer.slice(0, 100), it.tr);
+  const result = st.game === "dictation" ? checkSentence(answer.slice(0, 300), it.tr) : checkAnswer(answer.slice(0, 100), it.tr);
   if (st.first[id] === null) st.first[id] = result === "ok";
   if (result !== "ok") st.mistakes++;
   if (result !== "wrong") st.solved[id] = true;
@@ -203,7 +252,8 @@ export function checkTyped(st: GameState, id: number, answer: string): { result:
     st.tries ??= st.items.map(() => 0);
     const n = ++st.tries[id];
     // to'ldirish va takrorlashda boshidan 1 harf ochiq — har xatoda yana bittadan; poygada boshida yordam yo'q
-    return n >= REVEAL_AFTER ? { result, answer: it.tr, left } : { result, answer: "", hint: revealHint(it.tr, st.game === "car" ? n : n + 1), left };
+    // eshit va yoz: 1-xatoda har so'zning birinchi harfi, keyin yana bittadan
+    return n >= REVEAL_AFTER ? { result, answer: it.tr, left } : { result, answer: "", hint: revealHint(it.tr, st.game === "car" || st.game === "dictation" ? n : n + 1), left };
   }
   return { result, answer: it.tr, left };
 }

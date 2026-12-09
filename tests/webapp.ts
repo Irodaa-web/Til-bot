@@ -277,6 +277,67 @@ assert.equal(ge.xp, 2);
 const stranger = signInit({ id: 777, first_name: "X" });
 assert.equal((await POST(req("POST", "", { action: "gameCheck", sid: gc.sid, id: 0, answer: "x" }, stranger))).status, 404);
 
+// ---- 💬 Eshit va yoz: gapni eshitib yozish (A1 — kartochkalar) ----
+{
+  const G = await import("../lib/games.js");
+  const { sentencesFromStory } = await import("../lib/practice.js");
+  const { weakWords } = await import("../lib/weak.js");
+  const sents = sentencesFromStory(offStory(0)!);
+  assert.ok(sents.length >= 4 && sents.every((x) => x.tr && x.src));
+  const words = (t: string) => t.split(/\s+/).length;
+  const a1 = G.buildDictation(sents, "A1")!;
+  assert.equal(a1.mode, "tiles");
+  assert.ok(a1.items.length >= 2 && a1.items.length <= 5);
+  for (const it of a1.items) {
+    assert.ok(it.tiles && it.tiles.length === words(it.tr), "har so'z bitta kartochka");
+    assert.ok(it.tiles.every((w) => !/[.,!?]$/.test(w)), "kartochkada tinish belgisi yo'q");
+    const right = it.tr.split(/\s+/).map((x) => x.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, "")).filter(Boolean);
+    assert.deepEqual([...it.tiles].sort(), [...right].sort(), "kartochkalar — gapning o'z so'zlari");
+    assert.equal(G.checkSentence(right.join(" "), it.tr), "ok", "kartochkalar to'g'ri tartibda — to'g'ri javob");
+  }
+  const b1 = G.buildDictation(sents, "B1")!;
+  assert.equal(b1.mode, undefined, "A2+ — o'zi yozadi");
+  assert.ok(b1.items.length <= 6 && b1.items.every((x) => !x.tiles));
+  const avg = (st: any) => st.items.reduce((a: number, x: any) => a + words(x.tr), 0) / st.items.length;
+  const many = Array.from({ length: 30 }, (_, i) => ({ tr: Array.from({ length: 3 + (i % 12) }, (_, k) => `w${i}x${k}`).join(" ") + ".", src: "s" + i }));
+  assert.ok(avg(G.buildDictation(many, "A1")) < avg(G.buildDictation(many, "B1")), "A1 da gaplar qisqaroq");
+  assert.ok(G.buildDictation(many, "A1")!.items.every((x) => words(x.tr) <= 6));
+  assert.equal(G.buildDictation(sents.slice(0, 1), "A2"), null, "1 ta gap — yetarli emas");
+  // tekshirish: harf katta-kichikligi va tinish belgisi muhim emas, uzun gapda 1 harf xatosi — "deyarli"
+  assert.equal(G.checkSentence("i went to the market", "I went to the market."), "ok");
+  assert.equal(G.checkSentence("I went to the markit", "I went to the market."), "close");
+  assert.equal(G.checkSentence("I like apples", "I went to the market."), "wrong");
+  assert.equal(G.checkSentence("", "I went."), "wrong");
+
+  // alohida o'quvchi (555 ning kunlik tanga chegarasiga tegmasin)
+  const d = signInit({ id: 779, first_name: "Dilnoza" });
+  const dj = async (body: object) => (await POST(req("POST", "", body, d))).json() as Promise<any>;
+  await (await GET(req("GET", "action=story&id=o3", undefined, d))).json(); // hikoyani ochdi → tarixda
+  for (const level of ["A1", "A2"] as const) {
+    await savePrefs(779, { level, step: 5, base: "uz", target: "en" });
+    const g = await dj({ action: "gameStart", game: "dictation", story: "o3" });
+    assert.equal(g.mode, level === "A1" ? "tiles" : null);
+    assert.ok(g.qs.length >= 2 && g.qs.every((q: any) => q.say && q.trans && q.tr === undefined && q.answer === undefined));
+    assert.ok(g.qs.every((q: any) => (level === "A1") === Array.isArray(q.tiles)));
+    const ss: any = await loadSession(779, "game", g.sid);
+    // xato: to'g'risi aytilmaydi, yordam beriladi (har so'zning bosh harfi)
+    const w = await dj({ action: "gameCheck", sid: g.sid, id: 0, answer: "zzz qqq" });
+    assert.equal(w.result, "wrong"); assert.equal(w.answer, "");
+    assert.equal(w.hint, G.revealHint(ss.data.items[0].tr, 1));
+    for (let i = 0; i < g.qs.length; i++) assert.equal((await dj({ action: "gameCheck", sid: g.sid, id: i, answer: ss.data.items[i].tr.toUpperCase() })).result, "ok");
+    const e = await dj({ action: "gameEnd", sid: g.sid });
+    assert.equal(e.score, g.qs.length - 1); assert.equal(e.xp, (g.qs.length - 1) * 2);
+  }
+  assert.equal((await weakWords(779, "en")).length, 0, "gap xatolari qiyin so'zlarga yozilmaydi");
+  // umumiy (hikoyasiz) — oxirgi o'qilgan hikoyalardan
+  const gAll = await dj({ action: "gameStart", game: "dictation" });
+  assert.ok(gAll.sid && gAll.qs.length >= 2);
+  // hikoya o'qimagan o'quvchi — yetarli gap yo'q
+  const newbie = signInit({ id: 778, first_name: "Y" });
+  await savePrefs(778, { level: "A2", step: 5, base: "uz", target: "en" });
+  assert.equal((await POST(req("POST", "", { action: "gameStart", game: "dictation" }, newbie))).status, 409);
+}
+
 // saqlangan so'z mashqda xato topilsa — takrorlash jadvali boshiga qaytadi
 const sw: any = await (await POST(req("POST", "", { action: "save", storyId: "o3", i: wi }))).json();
 await POST(req("POST", "", { action: "review", id: sw.word.id, known: true }));

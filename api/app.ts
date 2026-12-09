@@ -13,9 +13,9 @@ import { markSeen, masteryDue, normLemma, recordResults, storyPlan, syllabusProg
 import { GRAMMAR_EN, hasWordList } from "../lib/syllabus.js";
 import { randomOfflineStory } from "../lib/offline.js";
 import { newId, saveStory } from "../lib/store.js";
-import { itemsFromStory, itemsFromWords, mergeItems, type PracticeItem } from "../lib/practice.js";
+import { itemsFromStory, itemsFromWords, mergeItems, sentencesFromStory, type PracticeItem } from "../lib/practice.js";
 import { answerQuestion, bankKey, estimate, finishTest, isBankQuestion, makeTest, nextQuestion, startTest, TIME_LIMIT, withoutBad, type TestState } from "../lib/leveltest.js";
-import { baseOptions, buildGame, checkChoice, checkTyped, finishGame, fixedCar, gameView, isGame, usesBaseForm, type GameState } from "../lib/games.js";
+import { baseOptions, buildDictation, buildGame, checkChoice, checkTyped, finishGame, fixedCar, gameView, isGame, usesBaseForm, type GameState } from "../lib/games.js";
 import { addPlay, botRun, duelResult, findRun, getRun, myRuns, newRunId, oppView, saveRun, type DuelRun, type DuelState } from "../lib/duel.js";
 import { appLink, botUsername, duelLink, tg } from "../lib/telegram.js";
 import { t } from "../lib/i18n.js";
@@ -79,6 +79,17 @@ function auth(request: Request) {
 }
 
 /** Mashq uchun so'zlar: bitta hikoyadan yoki saqlangan so'zlar + oxirgi hikoyalardan. */
+/** 💬 Eshit va yoz uchun gaplar: shu hikoyadan yoki oxirgi o'qilgan hikoyalardan (shu tillarda). */
+async function dictationSentences(userId: number, prefs: Prefs, only: string | null) {
+  let stories: (Story | null)[];
+  if (only) stories = [await getStory(only)];
+  else {
+    const hist = await listHistory(userId, 10).catch(() => []);
+    stories = await Promise.all(hist.filter((h) => h.base === prefs.base && h.target === prefs.target).slice(0, 8).map((h) => getStory(h.storyId).catch(() => null)));
+  }
+  return stories.filter((x): x is Story => Boolean(x)).flatMap(sentencesFromStory);
+}
+
 async function practiceLists(userId: number, prefs: Prefs, only: string | null) {
     let lists;
     if (only) {
@@ -293,6 +304,13 @@ export async function POST(request: Request): Promise<Response> {
     if (!prefs) return json({ error: "no_prefs" }, 409);
     if (!isGame(body.game)) return json({ error: "bad_request" }, 400);
     const story = typeof body.story === "string" ? body.story : null;
+    if (body.game === "dictation") {
+      // 💬 eshit va yoz: o'qilgan hikoyalardagi gaplar (darajaga mos uzunlikda; A1 — kartochkalar)
+      const st = buildDictation(await dictationSentences(user.id, prefs, story), prefs.level);
+      if (!st) return json({ error: "too_few" }, 409);
+      const sid = await createSession(user.id, "game", st);
+      return json({ sid, game: st.game, mode: st.mode ?? null, target: prefs.target, ...gameView(st) });
+    }
     let items: PracticeItem[];
     const savedMode = body.game === "review" && body.mode === "saved";
     if (savedMode) {
@@ -540,7 +558,7 @@ export async function POST(request: Request): Promise<Response> {
       // 🔁 qiyin so'zlar: xato topilganlari ro'yxatga, ikki xil kunda to'g'ri topilganlari — ro'yxatdan chiqadi
       const weak = st.items.flatMap((it, i) => st.first[i] !== null
         ? [{ tr: it.base?.tr ?? it.tr, src: it.base?.src ?? it.src, ok: st.first[i] === true }] : []);
-      await recordWeak(user.id, prefs.target, weak, { review: st.game === "review" && st.mode !== "saved" }).catch((e) => console.error("weak: record failed", e));
+      if (st.game !== "dictation") await recordWeak(user.id, prefs.target, weak, { review: st.game === "review" && st.mode !== "saved" }).catch((e) => console.error("weak: record failed", e));
     }
     let xp = 0, levelUp = null;
     if (prefs && result.score > 0) {

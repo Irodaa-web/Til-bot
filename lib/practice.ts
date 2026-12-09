@@ -60,6 +60,14 @@ function usable(tr: string, src: string): boolean {
   return t.length >= 2 && /\p{L}/u.test(t) && t !== norm(src) && !STOP.has(t) && !STOP.has(norm(src));
 }
 
+/** 💬 Eshit va yoz: hikoyaning gaplari (o'rganilayotgan tilda) va ularning asosiy tildagi tarjimasi. */
+export function sentencesFromStory(story: Story): { tr: string; src: string }[] {
+  return (story.sentences ?? []).flatMap((tr, i) => {
+    const src = story.segments.filter((x) => x.s === i).map((x) => x.text).join("").trim();
+    return tr && src ? [{ tr, src }] : [];
+  });
+}
+
 export function itemsFromStory(story: Story): PracticeItem[] {
   const base: Lang = story.base ?? "uz";
   const ranked = story.segments.filter((s) => s.rank > 0);

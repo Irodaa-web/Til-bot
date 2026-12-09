@@ -233,6 +233,14 @@
   .cloze .trbtn .ic { width: 19px; height: 19px; margin: 0; }
   .cloze .trbtn.on { background: var(--accent); color: #fff; }
   .trans { margin-top: 10px; padding: 10px 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); font-size: 16.5px; line-height: 1.45; color: var(--hint); }
+  .dsay { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 10px 0 14px; }
+  .dline { min-height: 58px; display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; padding: 12px; border-radius: 16px; border: 1.5px dashed var(--stroke); margin-bottom: 12px; }
+  .dline.ok { border-color: var(--ok); border-style: solid; } .dline.bad { border-color: var(--bad); border-style: solid; }
+  .tiles { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 14px; }
+  .tile { transition: none; padding: 10px 14px; font-size: 17px; border-radius: 12px; min-height: 0; width: auto; }
+  .tile.used { visibility: hidden; transition: none; }
+  .slowb { width: auto; padding: 10px 16px; border-radius: 999px; font-size: 15px; }
+  .dans { font-size: 18px; font-weight: 600; margin: 4px 0; }
   .daily.rev .gi { background: var(--warn, #f08c00); }
   .qopts .opt.ok, .qopts .opt.bad { color: var(--ink); }
   .qopts .opt.bad:disabled { opacity: .8; }
@@ -477,6 +485,7 @@ const T = {
     dailyT: "Bugungi 5 daqiqa", dailyD: "Hikoya → mashq → takrorlash. Bitta tugma bilan", dailyAgain: "Bugun bajarildi! Yana bir marta?",
     dailyNext: (n) => ["", "", "Davom etish: mashq ›", "Davom etish: takrorlash ›", "Yakunlash ›"][n], dailyStep: (n) => `Bugungi 5 daqiqa · ${n}/3`,
     dailyExit: "Chiqish", dailyWin: "Bugungi 5 daqiqa bajarildi!", dailyWinText: "Hikoya o'qildi, so'zlar mashq qilindi va takrorlandi. Ertaga yana kuting!", dailyHome: "Bosh sahifa",
+    lsWord: "🔤 So'z", lsWordD: "So'zni eshiting va ma'nosini tanlang", lsSent: "💬 Gap", lsSentD: "Gapni eshiting va o'zingiz yozing", lsSentA1: "Gapni eshiting va so'zlardan yig'ing", gDict: "💬 Eshit va yoz", slow: "🐢 Sekinroq", dictType: "Eshitganingizni yozing", dictTiles: "So'zlarni eshitgan tartibda bosing", dictWrongOrder: "Tartib noto'g'ri — oxirida yana so'raladi", clearT: "Tozalash", dictHint: "Yordam:",
     gListen: "🎧 Tinglab top", gListenD: "So'zni eshiting va ma'nosini toping — yozish shart emas", listenHint: "Eshiting va ma'nosini tanlang", gCloze: "✍️ Gapni to'ldirish", gClozeD: "Tushib qolgan so'zni o'zingiz yozing",
     gCar: "🚗 Mashina poygasi", gCarD: "Qutidagi so'zni tarjima qiling — mashina yo'lda davom etadi", allWords2: "Barcha so'zlar",
     clozeHint: "Bo'sh joyga so'zni yozing — birinchi harfi va harflar soni berilgan", meaning: "Ma'nosi:", check: "Tekshirish", nextQ: "Keyingi ›",
@@ -601,6 +610,7 @@ const T = {
     dailyT: "5 минут сегодня", dailyD: "Рассказ → упражнение → повторение. Одной кнопкой", dailyAgain: "Сегодня выполнено! Ещё раз?",
     dailyNext: (n) => ["", "", "Дальше: упражнение ›", "Дальше: повторение ›", "Завершить ›"][n], dailyStep: (n) => `5 минут сегодня · ${n}/3`,
     dailyExit: "Выйти", dailyWin: "5 минут сегодня — выполнено!", dailyWinText: "Рассказ прочитан, слова отработаны и повторены. Ждём завтра!", dailyHome: "На главную",
+    lsWord: "🔤 Слово", lsWordD: "Послушайте слово и выберите значение", lsSent: "💬 Предложение", lsSentD: "Послушайте предложение и напишите его сами", lsSentA1: "Послушайте предложение и соберите его из слов", gDict: "💬 Слушай и пиши", slow: "🐢 Медленнее", dictType: "Напишите, что услышали", dictTiles: "Нажимайте слова в том порядке, как услышали", dictWrongOrder: "Порядок неверный — спросим ещё раз в конце", clearT: "Очистить", dictHint: "Подсказка:",
     gListen: "🎧 Послушай и найди", gListenD: "Послушайте слово и выберите его значение — писать не нужно", listenHint: "Послушайте и выберите значение", gCloze: "✍️ Вставь слово", gClozeD: "Напишите пропущенное слово сами",
     gCar: "🚗 Гонка", gCarD: "Переведите слово из коробки — машина поедет дальше", allWords2: "Все слова",
     clozeHint: "Впишите слово — дана первая буква и число букв", meaning: "Значение:", check: "Проверить", nextQ: "Дальше ›",
@@ -725,6 +735,7 @@ const T = {
     dailyT: "Today's 5 minutes", dailyD: "Story → exercise → review. One tap", dailyAgain: "Done today! Once more?",
     dailyNext: (n) => ["", "", "Next: exercise ›", "Next: review ›", "Finish ›"][n], dailyStep: (n) => `Today's 5 minutes · ${n}/3`,
     dailyExit: "Exit", dailyWin: "Today's 5 minutes — done!", dailyWinText: "You read a story, practised and reviewed the words. See you tomorrow!", dailyHome: "Home",
+    lsWord: "🔤 Word", lsWordD: "Listen to a word and pick its meaning", lsSent: "💬 Sentence", lsSentD: "Listen to a sentence and type it yourself", lsSentA1: "Listen to a sentence and build it from words", gDict: "💬 Listen and write", slow: "🐢 Slower", dictType: "Type what you heard", dictTiles: "Tap the words in the order you heard them", dictWrongOrder: "Wrong order — we'll ask again at the end", clearT: "Clear", dictHint: "Hint:",
     gListen: "🎧 Listen and find", gListenD: "Listen to the word and pick its meaning — no typing", listenHint: "Listen and pick the meaning", gCloze: "✍️ Fill the gap", gClozeD: "Type the missing word yourself",
     gCar: "🚗 Car race", gCarD: "Translate the word in the box — the car drives on", allWords2: "All words",
     clozeHint: "Type the word — the first letter and length are given", meaning: "Meaning:", check: "Check", nextQ: "Next ›",
@@ -929,14 +940,14 @@ const resetBtn = () => { if (speakingBtn) { speakingBtn.innerHTML = speakingBtn.
 audio.onplaying = resetBtn;
 audio.onerror = () => { resetBtn(); if (speakFail) speakFail(); else showSheet(L.noVoice); };
 let speakFail = null; // ovoz chiqmasa nima qilish (tinglash mashqida — so'z yozib ko'rsatiladi)
-function speak(text, lang, btn, auto = false, onFail = null) {
+function speak(text, lang, btn, auto = false, onFail = null, rate = 0.9) {
   speakFail = onFail;
   if (!text) return;
   const v = voiceFor(lang);
   if (v && typeof SpeechSynthesisUtterance !== "undefined") {
     try {
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = LOCALE[lang] || lang; u.voice = v; u.rate = 0.9;
+      u.lang = LOCALE[lang] || lang; u.voice = v; u.rate = rate;
       synth.cancel(); synth.speak(u);
       return;
     } catch {}
@@ -944,6 +955,8 @@ function speak(text, lang, btn, auto = false, onFail = null) {
   resetBtn();
   if (btn) { btn.dataset.label = btn.dataset.label || btn.innerHTML; speakingBtn = btn; btn.innerHTML = LOADER; btn.disabled = true; }
   audio.src = `/api/tts?lang=${lang}&text=${encodeURIComponent(text.slice(0, 300))}&init=${encodeURIComponent(tg.initData)}`;
+  audio.playbackRate = rate < 0.8 ? 0.75 : 1; // 🐢 sekinroq
+
   // o'zi ijro etilganda (tugma bosilmasdan) brauzer ruxsat bermasligi mumkin — unda xato ko'rsatilmaydi, tugma bor
   audio.play().catch((e) => {
     if (e?.name === "AbortError") return;
@@ -1331,10 +1344,22 @@ async function practiceHub(storyId = null) {
     ${restRev}`;
   bind();
   document.getElementById("gM").onclick = () => startGame("match");
-  document.getElementById("gL").onclick = () => startGame("listen");
+  document.getElementById("gL").onclick = () => listenMenu();
   document.getElementById("gC").onclick = () => startGame("cloze");
   document.getElementById("gR").onclick = () => startGame("car");
   document.getElementById("allw")?.addEventListener("click", (e) => { e.preventDefault(); practiceHub(null); });
+}
+
+/** 🎧 Tinglab top: ichida ikkita alohida mashq — so'z (ma'nosini tanlash) va gap (eshitib yozish). */
+function listenMenu() {
+  setBack(() => practiceHub(prac.storyId));
+  window.scrollTo(0, 0);
+  const a1 = state.me?.prefs?.level === "A1";
+  $app.innerHTML = `<h1>${esc(L.gListen)}</h1>
+    <button class="gamecard" id="lsW"><span class="gi" style="background:var(--t5)">${ic("headphones")}</span><span><b>${esc(L.lsWord)}</b><span class="hint">${esc(L.lsWordD)}</span></span></button>
+    <button class="gamecard" id="lsS"><span class="gi" style="background:var(--t2)">${ic("message-circle")}</span><span><b>${esc(L.lsSent)}</b><span class="hint">${esc(a1 ? L.lsSentA1 : L.lsSentD)}</span></span></button>`;
+  document.getElementById("lsW").onclick = () => startGame("listen");
+  document.getElementById("lsS").onclick = () => startGame("dictation");
 }
 
 /** Serverda yangi o'yin ochadi (savollar javobsiz keladi). */
@@ -1344,10 +1369,10 @@ async function startGame(game, mode = null) {
   try { g = await api("POST", "", { action: "gameStart", game, mode, story: prac.storyId }); }
   catch (e) {
     if (state.daily) return dailyNext(); // bu mashq uchun so'z yetmadi — keyingi qadamga
-    showSheet(e.status === 409 ? L.tooShort : L.error); return practiceHub(prac.storyId);
+    showSheet(e.status === 409 ? L.tooShort : L.error); return game === "dictation" ? listenMenu() : practiceHub(prac.storyId);
   }
   if (g.target) prac.target = g.target;
-  ({ match: matchGame, listen: matchGame, cloze: clozeGame, review: clozeGame, car: carGame })[game]({ ...g, game });
+  ({ match: matchGame, listen: matchGame, cloze: clozeGame, review: clozeGame, car: carGame, dictation: dictationGame })[game]({ ...g, game });
 }
 /** 🔁 Qiyin so'zlar takrorlashi (bosh sahifadagi karta yoki Telegram eslatmasidan). */
 function openReview() {
@@ -1539,6 +1564,83 @@ function clozeGame(g) {
     document.getElementById("go").onclick = () => { if ($ans.value.trim()) submit($ans.value); };
     $ans.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); if (state2 === "done") next(); else if ($ans.value.trim()) submit($ans.value); } };
     document.getElementById("skip").onclick = () => submit("");
+  }
+  ask();
+}
+
+// ---------- 💬 Eshit va yoz: gapni eshitib yozish (A1 — so'zlarni kartochkalardan yig'ish) ----------
+// Xato bo'lsa — oxirida yana so'raladi; yozishda har xatoda yordam harflari ko'payadi, 3-xatoda to'g'ri gap ko'rsatiladi.
+function dictationGame(g) {
+  setBack(() => listenMenu());
+  const tiles = g.mode === "tiles";
+  const qs = g.qs, total = qs.length;
+  const rq = retryQueue(total);
+  function ask() {
+    window.scrollTo(0, 0);
+    const k = rq.next();
+    if (k === null) return gameOver(g);
+    const it = qs[k];
+    $app.innerHTML = `<div class="row"><h1 class="grow">${esc(L.gDict)}</h1><span class="hint">${rq.solved}/${total}</span></div>
+      <div class="pbar"><div style="width:${(rq.solved / total) * 100}%"></div></div>
+      ${rq.retry ? `<p class="hint mretry">${esc(L.retryRound(rq.left))}</p>` : ""}
+      <div class="dsay"><button class="lsay" id="say" aria-label="${esc(L.listen)}">${ic("volume-2")}</button><button class="btn2 slowb" id="slow">${esc(L.slow)}</button></div>
+      <p class="hint" style="margin-top:0;text-align:center">${esc(tiles ? L.dictTiles : L.dictType)}</p>
+      ${tiles
+        ? `<div class="dline" id="line"></div><div class="tiles" id="tiles">${it.tiles.map((w, j) => `<button class="btn2 tile" data-j="${j}">${esc(w)}</button>`).join("")}</div>`
+        : `<input class="answer" type="text" id="ans" placeholder="${esc(L.typeHere)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
+           ${it.hint ? `<p class="hint">${esc(L.dictHint)} <b>${esc(it.hint)}</b></p>` : ""}`}
+      <div id="fb"></div>
+      <div class="two" style="margin-top:12px" id="btns"><button class="btn2" id="skip">${esc(tiles ? L.clearT : L.dontKnowW)}</button><button id="go">${esc(L.check)}</button></div>`;
+    // ovoz chiqmasa — mashq to'xtab qolmasin: gap yozib ko'rsatiladi
+    const noVoice = () => { const f = document.getElementById("fb"); if (f && !f.dataset.shown) { f.dataset.shown = "1"; f.innerHTML = `<p class="dans">${esc(it.say)}</p>`; } };
+    document.getElementById("say").onclick = () => { haptic(); speak(it.say, prac.target, null, false, noVoice); };
+    document.getElementById("slow").onclick = () => { haptic(); speak(it.say, prac.target, null, false, noVoice, 0.6); };
+    setTimeout(() => speak(it.say, prac.target, null, true, noVoice), 250);
+
+    let phase = "ask"; // ask -> wait -> done
+    const order = []; // kartochkalar: bosilgan tartib
+    const $line = document.getElementById("line"), $ans = document.getElementById("ans");
+    const drawLine = () => { $line.innerHTML = order.map((j, p) => `<button class="btn2 tile" data-p="${p}">${esc(it.tiles[j])}</button>`).join(""); };
+    if (tiles) {
+      document.getElementById("tiles").onclick = (e) => {
+        const b = e.target.closest(".tile"); if (!b || phase !== "ask" || b.classList.contains("used")) return;
+        haptic(); order.push(Number(b.dataset.j)); b.classList.add("used"); drawLine();
+      };
+      $line.onclick = (e) => { // bosilgan so'zni qaytarish
+        const b = e.target.closest(".tile"); if (!b || phase !== "ask") return;
+        const [j] = order.splice(Number(b.dataset.p), 1);
+        document.querySelector(`#tiles [data-j="${j}"]`)?.classList.remove("used"); drawLine();
+      };
+    } else setTimeout(() => $ans.focus(), 300);
+    const answerText = () => (tiles ? order.map((j) => it.tiles[j]).join(" ") : $ans.value);
+    const submit = async (text) => {
+      if (phase !== "ask") return; phase = "wait";
+      if ($ans) $ans.disabled = true;
+      let r;
+      try { r = await check(g, { id: it.id, answer: text }); } catch { phase = "ask"; if ($ans) $ans.disabled = false; return showSheet(L.error); }
+      phase = "done";
+      const ok = r.result === "ok";
+      rq.done(r.result !== "wrong");
+      haptic(ok ? "success" : r.result === "close" ? "warning" : "error");
+      if (r.hint) it.hint = r.hint;
+      if ($line) $line.classList.add(r.result === "wrong" ? "bad" : "ok");
+      const shown = r.answer ? `<p class="dans">${esc(r.answer)}</p><p class="hint">${esc(it.trans)}</p>` : "";
+      document.getElementById("fb").innerHTML = `<div class="fb ${r.result}">${esc(ok ? L.correct : r.result === "close" ? L.close(r.answer)
+        : r.answer ? L.wrongAns(r.answer) + " · " + L.willRepeat : tiles ? L.dictWrongOrder : L.wrongLater)}</div>${shown}
+        ${!r.answer && r.hint && !tiles ? `<p class="hint">${esc(L.dictHint)} <b>${esc(r.hint)}</b></p>` : ""}`;
+      if (ok || r.result === "close") speakQuiet(r.answer);
+      document.getElementById("skip").classList.add("hidden");
+      const go = document.getElementById("go");
+      go.style.gridColumn = "1 / -1";
+      go.textContent = L.nextQ; go.onclick = () => ask();
+      go.focus();
+    };
+    document.getElementById("go").onclick = () => { const t = answerText(); if (t.trim()) submit(t); };
+    if ($ans) $ans.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); if (phase === "done") ask(); else if ($ans.value.trim()) submit($ans.value); } };
+    document.getElementById("skip").onclick = () => {
+      if (!tiles) return submit("");
+      order.splice(0); document.querySelectorAll("#tiles .tile").forEach((b) => b.classList.remove("used")); drawLine();
+    };
   }
   ask();
 }
